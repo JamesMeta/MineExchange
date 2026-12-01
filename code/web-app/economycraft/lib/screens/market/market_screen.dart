@@ -1,8 +1,25 @@
+import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/common_widgets/base_screen_widget.dart';
 import 'package:economycraft/common_widgets/screen_central_body.dart';
-import 'package:flutter/material.dart';
+import 'package:economycraft/screens/market/widgets/buy_product_dialog_widget.dart';
+import 'package:economycraft/screens/market/widgets/buy_product_list_tile_widget.dart';
+import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
+import 'package:economycraft/screens/market/widgets/sell_product_dialog_widget.dart';
+import 'package:economycraft/screens/market/widgets/sell_product_list_tile_widget.dart';
 import 'package:economycraft/services/supabase_helper.dart';
+import 'package:flutter/material.dart';
+import 'package:shimmer/shimmer.dart';
+
+class _MarketData {
+  final List<Product> products;
+  final Map<int, InventoryItem> inventoryByMarketItemId;
+
+  const _MarketData({
+    required this.products,
+    required this.inventoryByMarketItemId,
+  });
+}
 
 class MarketScreen extends StatefulWidget {
   const MarketScreen({super.key});
@@ -12,13 +29,159 @@ class MarketScreen extends StatefulWidget {
 }
 
 class _MarketScreenState extends State<MarketScreen> {
-  late Future<List<Product>?> productsFuture;
+  late Future<_MarketData> _marketDataFuture;
+  late Future<double> _balanceFuture;
+
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  /// `true` = viewing items being sold (`isSell == true`, Emerald Green).
+  /// `false` = viewing items being bought (`isSell == false`, Diamond Blue).
+  bool _showSellListings = false;
+  bool _isRefreshing = false;
+  double? _userBalance;
+
+  Color get _activePrimary => MarketTheme.primary(_showSellListings);
+  Color get _activeLight => MarketTheme.light(_showSellListings);
+  Color get _activeDark => MarketTheme.dark(_showSellListings);
 
   @override
   void initState() {
-    productsFuture = fetchProducts();
     super.initState();
+    _marketDataFuture = _fetchMarketData();
+    _balanceFuture = _fetchUserBalance();
+    _searchController.addListener(_onSearchChanged);
   }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  // ── Data Loading ───────────────────────────────────────────────────────────
+
+  Future<_MarketData> _fetchMarketData() async {
+    final results = await Future.wait([
+      SupabaseHelper.product.getAllProducts(),
+      SupabaseHelper.inventory.getUserInventory(),
+    ]);
+
+    final products = results[0] as List<Product>;
+    final inventory = (results[1] as List<InventoryItem>?) ?? [];
+
+    return _MarketData(
+      products: products,
+      inventoryByMarketItemId: _indexInventoryByMarketItemId(inventory),
+    );
+  }
+
+  Future<double> _fetchUserBalance() async {
+    final balance = await SupabaseHelper.player.getUserBalance();
+    if (mounted) {
+      setState(() {
+        _userBalance = balance;
+      });
+    }
+    return balance;
+  }
+
+  Map<int, InventoryItem> _indexInventoryByMarketItemId(
+    List<InventoryItem> items,
+  ) {
+    final Map<int, InventoryItem> indexed = {};
+    for (final item in items) {
+      final existing = indexed[item.marketItem.id];
+      if (existing == null) {
+        indexed[item.marketItem.id] = item;
+      } else {
+        indexed[item.marketItem.id] = InventoryItem(
+          id: existing.id,
+          createdAt: existing.createdAt,
+          marketItem: existing.marketItem,
+          quantity: existing.quantity + item.quantity,
+          userId: existing.userId,
+        );
+      }
+    }
+    return indexed;
+  }
+
+  Future<void> _refreshData() async {
+    if (_isRefreshing) return;
+
+    final marketFuture = _fetchMarketData();
+    final balanceFuture = _fetchUserBalance();
+
+    setState(() {
+      _isRefreshing = true;
+      _marketDataFuture = marketFuture;
+      _balanceFuture = balanceFuture;
+    });
+
+    try {
+      await Future.wait([marketFuture, balanceFuture]);
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshing = false);
+      }
+    }
+  }
+
+  // ── Actions ────────────────────────────────────────────────────────────────
+
+  /// Placeholder action for adding a new listing from the AppBar.
+  void _onAddListingPressed() {}
+
+  void _onSearchChanged() {
+    setState(() {
+      _searchQuery = _searchController.text.trim().toLowerCase();
+    });
+  }
+
+  void _setListingMode(bool showSellListings) {
+    if (_showSellListings == showSellListings) return;
+    setState(() {
+      _showSellListings = showSellListings;
+    });
+  }
+
+  void _openProductDialog(
+    Product product,
+    Map<int, InventoryItem> inventoryByMarketItemId,
+  ) {
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        if (product.isSell) {
+          return SellProductDialogWidget(
+            product: product,
+            userBalance: _userBalance ?? 0.0,
+            userBalanceFuture: _balanceFuture,
+          );
+        }
+        return BuyProductDialogWidget(
+          product: product,
+          userInventoryItem: inventoryByMarketItemId[product.marketItem.id],
+        );
+      },
+    );
+  }
+
+  List<Product> _filterProducts(List<Product> allProducts) {
+    return allProducts.where((product) {
+      if (product.isSell != _showSellListings) return false;
+      if (_searchQuery.isEmpty) return true;
+
+      final matchesName = product.name.toLowerCase().contains(_searchQuery);
+      final matchesTag = product.marketItem.minecraftTag.toLowerCase().contains(
+        _searchQuery,
+      );
+      return matchesName || matchesTag;
+    }).toList();
+  }
+
+  // ── Build ──────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -26,17 +189,528 @@ class _MarketScreenState extends State<MarketScreen> {
     final double screenHeight = MediaQuery.of(context).size.height;
 
     return BaseScreenWidget(
-      appBarTitle: Text("Market"),
+      appBarTitle: const Text(
+        'Market',
+        style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
+      ),
+      appBarBackgroundColor: _activeLight,
+      appBarActions: [_buildNewListingAppBarButton()],
       child: ScreenCentralBody(
-        screenWidth: screenWidth * 0.8,
-        screenHeight: screenHeight * 0.8,
-        child: Column(children: []),
+        screenWidth: screenWidth * 0.78,
+        screenHeight: screenHeight * 0.85,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: _activePrimary.withValues(alpha: 0.45),
+              width: 1.5,
+            ),
+          ),
+          child: Column(
+            children: [
+              _buildHeader(),
+              Expanded(child: _buildListingContent()),
+              _buildFooter(),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  Future<List<Product>?> fetchProducts() async {
-    final products = await SupabaseHelper.product.getAllProducts();
-    return products;
+  Widget _buildNewListingAppBarButton() {
+    return Padding(
+      padding: const EdgeInsets.only(right: 16),
+      child: ElevatedButton.icon(
+        onPressed: _onAddListingPressed,
+        icon: const Icon(Icons.add, size: 18),
+        label: const Text('New Listing'),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: _activeDark,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          elevation: 0,
+        ),
+      ),
+    );
+  }
+
+  // ── Card Header ────────────────────────────────────────────────────────────
+
+  Widget _buildHeader() {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: MarketTheme.headerBg,
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(14),
+          topRight: Radius.circular(14),
+        ),
+        border: Border(bottom: BorderSide(color: _activePrimary, width: 2.5)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _buildModeHeaderIcon(),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _showSellListings ? 'Items For Sale' : 'Buy Listings',
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: MarketTheme.textDark,
+                      ),
+                    ),
+                    Text(
+                      _showSellListings
+                          ? 'Browse items players are currently selling'
+                          : 'Browse requests from players looking to buy items',
+                      style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              _buildBalanceDisplay(),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: _buildSearchBar()),
+              const SizedBox(width: 14),
+              _buildModeSwitcher(),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModeHeaderIcon() {
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: _activeLight,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: _activePrimary.withValues(alpha: 0.6)),
+      ),
+      child: Icon(
+        _showSellListings
+            ? Icons.storefront_outlined
+            : Icons.shopping_bag_outlined,
+        color: _activeDark,
+        size: 24,
+      ),
+    );
+  }
+
+  Widget _buildBalanceDisplay() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: _activePrimary.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.account_balance_wallet_outlined,
+            size: 18,
+            color: _activeDark,
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Your Balance',
+                style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+              ),
+              FutureBuilder<double>(
+                future: _balanceFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return Shimmer.fromColors(
+                      baseColor: Colors.grey[300]!,
+                      highlightColor: Colors.grey[100]!,
+                      child: Container(
+                        width: 72,
+                        height: 16,
+                        margin: const EdgeInsets.only(top: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return const Text(
+                      'Unavailable',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.red,
+                      ),
+                    );
+                  }
+                  return Text(
+                    formatMarketCurrency(snapshot.data ?? 0.0),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: _activeDark,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return TextField(
+      controller: _searchController,
+      decoration: InputDecoration(
+        hintText: 'Search by product name or Minecraft tag...',
+        prefixIcon: Icon(Icons.search, color: _activeDark),
+        suffixIcon:
+            _searchQuery.isNotEmpty
+                ? IconButton(
+                  icon: const Icon(Icons.clear, size: 18),
+                  onPressed: () => _searchController.clear(),
+                )
+                : null,
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: MarketTheme.borderColor),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: MarketTheme.borderColor),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: _activePrimary, width: 2),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModeSwitcher() {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: MarketTheme.borderColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildModeSegmentButton(
+            label: 'For Sale',
+            icon: Icons.sell_outlined,
+            selected: _showSellListings,
+            activeColor: MarketTheme.emeraldGreenDark,
+            activeBg: MarketTheme.emeraldGreenLight,
+            onTap: () => _setListingMode(true),
+          ),
+          const SizedBox(width: 4),
+          _buildModeSegmentButton(
+            label: 'Buying',
+            icon: Icons.shopping_bag_outlined,
+            selected: !_showSellListings,
+            activeColor: MarketTheme.diamondBlueDark,
+            activeBg: MarketTheme.diamondBlueLight,
+            onTap: () => _setListingMode(false),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModeSegmentButton({
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required Color activeColor,
+    required Color activeBg,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? activeColor : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? Colors.white : Colors.grey[700],
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: selected ? Colors.white : Colors.grey[700],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Listing Content ────────────────────────────────────────────────────────
+
+  Widget _buildListingContent() {
+    return FutureBuilder<_MarketData>(
+      future: _marketDataFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return _buildLoadingShimmer();
+        }
+        if (snapshot.hasError) {
+          return _buildErrorState(snapshot.error.toString());
+        }
+
+        final marketData = snapshot.data;
+        if (marketData == null || marketData.products.isEmpty) {
+          return _buildEmptyState(hasSearch: false);
+        }
+
+        final filteredProducts = _filterProducts(marketData.products);
+        if (filteredProducts.isEmpty) {
+          return _buildEmptyState(hasSearch: _searchQuery.isNotEmpty);
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: filteredProducts.length,
+          itemBuilder: (context, index) {
+            final product = filteredProducts[index];
+            if (product.isSell) {
+              return SellProductListTileWidget(
+                product: product,
+                onTap:
+                    () => _openProductDialog(
+                      product,
+                      marketData.inventoryByMarketItemId,
+                    ),
+              );
+            }
+            return BuyProductListTileWidget(
+              product: product,
+              userInventoryItem:
+                  marketData.inventoryByMarketItemId[product.marketItem.id],
+              onTap:
+                  () => _openProductDialog(
+                    product,
+                    marketData.inventoryByMarketItemId,
+                  ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildLoadingShimmer() {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          LinearProgressIndicator(
+            minHeight: 3,
+            backgroundColor: _activeLight,
+            valueColor: AlwaysStoppedAnimation<Color>(_activePrimary),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: ListView.builder(
+              itemCount: 5,
+              itemBuilder:
+                  (context, index) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Shimmer.fromColors(
+                      baseColor: Colors.grey[200]!,
+                      highlightColor: Colors.grey[50]!,
+                      child: Container(
+                        height: 98,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: MarketTheme.borderColor),
+                        ),
+                      ),
+                    ),
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState(String error) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.error_outline, color: Colors.red, size: 56),
+          const SizedBox(height: 12),
+          const Text(
+            'Error loading market listings',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            error,
+            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            onPressed: _isRefreshing ? null : _refreshData,
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('Retry'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _activeDark,
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState({required bool hasSearch}) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            hasSearch
+                ? Icons.search_off
+                : (_showSellListings
+                    ? Icons.storefront_outlined
+                    : Icons.shopping_bag_outlined),
+            color: Colors.grey[400],
+            size: 58,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            hasSearch
+                ? 'No listings match "$_searchQuery"'
+                : (_showSellListings
+                    ? 'No items currently for sale'
+                    : 'No active buy listings'),
+            style: const TextStyle(fontSize: 17, color: Colors.grey),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            hasSearch
+                ? 'Try a different product name or Minecraft tag.'
+                : 'Check back soon or switch between For Sale and Buying.',
+            style: TextStyle(fontSize: 13, color: Colors.grey[500]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Footer ─────────────────────────────────────────────────────────────────
+
+  Widget _buildFooter() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: _activeLight, width: 1.5)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: _activePrimary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                _showSellListings
+                    ? 'Selling Listings (Emerald Green)'
+                    : 'Buying Listings (Diamond Blue)',
+                style: TextStyle(
+                  color: Colors.grey[700],
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          TextButton.icon(
+            onPressed: _isRefreshing ? null : _refreshData,
+            icon:
+                _isRefreshing
+                    ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(_activeDark),
+                      ),
+                    )
+                    : Icon(Icons.refresh, size: 18, color: _activeDark),
+            label: Text(
+              _isRefreshing ? 'Refreshing...' : 'Refresh',
+              style: TextStyle(color: _activeDark),
+            ),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

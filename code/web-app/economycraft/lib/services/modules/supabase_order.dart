@@ -199,16 +199,14 @@ class SupabaseOrder {
             products:product_id(
               id,
               created_at,
-              company_id,
               market_item_id,
               name,
               description,
               price,
               quantity,
-              valid_market_items:market_item_id(*)
-              users:user_id(*)
-              is_sell
-            )''')
+              valid_market_items:market_item_id(*),
+              users:user_id(*),
+              is_sell)''')
           .eq('company_id', companyId)
           .order('created_at', ascending: false);
       if (response.isEmpty) {
