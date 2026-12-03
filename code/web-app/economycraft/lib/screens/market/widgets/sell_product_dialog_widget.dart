@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
+import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
 
 /// Dialog shown when tapping a sell listing (`product.isSell == true`).
@@ -71,7 +72,26 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
   }
 
   /// Blank action handler for purchasing a sell listing.
-  Future<void> _completeSellOrder() async {}
+  Future<void> _completeSellOrder() async {
+    final result = await _purchaseProduct();
+
+    if (!mounted) return;
+    if (result) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Order Placed Successfully!'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Purchase failed. Please try again.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -193,5 +213,15 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
         ],
       ),
     );
+  }
+
+  Future<bool> _purchaseProduct() async {
+    final productId = widget.product.id;
+    final quantity = _selectedQuantity;
+
+    final success = await SupabaseHelper.order.createOrder({
+      productId: quantity,
+    });
+    return success;
   }
 }

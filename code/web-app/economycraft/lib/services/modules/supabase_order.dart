@@ -11,8 +11,7 @@ class SupabaseOrder {
   static final _client = Supabase.instance.client;
 
   Future<bool> createOrder(
-    Map<int, int> products,
-    String deliveryAddress,
+    Map<int, int> products, // <productId, quantity>
   ) async {
     final user = _client.auth.currentUser;
     if (user == null) {
@@ -30,7 +29,8 @@ class SupabaseOrder {
             'input_user_uuid': user.id,
             'input_product_id': productId,
             'input_quantity': quantity,
-            'input_delivery_address': deliveryAddress,
+            'input_delivery_address':
+                "NONE", // Deprecated, but still required by the RPC function
           },
         );
         developer.log('Order created for product ID: $productId');

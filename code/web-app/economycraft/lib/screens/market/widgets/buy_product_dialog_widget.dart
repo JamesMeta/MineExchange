@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
+import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
 
 /// Dialog shown when tapping a buy-order listing (`product.isSell == false`).
@@ -27,11 +28,9 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget> {
 
   int get _ownedQuantity => widget.userInventoryItem?.quantity ?? 0;
 
-  int get _maxSellQuantity =>
-      math.min(_ownedQuantity, widget.product.quantity).clamp(
-            0,
-            widget.product.quantity > 0 ? widget.product.quantity : 0,
-          );
+  int get _maxSellQuantity => math
+      .min(_ownedQuantity, widget.product.quantity)
+      .clamp(0, widget.product.quantity > 0 ? widget.product.quantity : 0);
 
   @override
   void initState() {

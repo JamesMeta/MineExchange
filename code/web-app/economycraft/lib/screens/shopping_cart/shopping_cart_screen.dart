@@ -1011,10 +1011,7 @@ class _ShoppingCartScreenState extends State<ShoppingCartScreen> {
           }
         }
 
-        bool success = await SupabaseHelper.order.createOrder(
-          productCount,
-          address,
-        );
+        bool success = await SupabaseHelper.order.createOrder(productCount);
         if (success) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(

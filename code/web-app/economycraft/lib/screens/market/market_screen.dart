@@ -9,6 +9,7 @@ import 'package:economycraft/screens/market/widgets/sell_product_dialog_widget.d
 import 'package:economycraft/screens/market/widgets/sell_product_list_tile_widget.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
 class _MarketData {
@@ -37,7 +38,7 @@ class _MarketScreenState extends State<MarketScreen> {
 
   /// `true` = viewing items being sold (`isSell == true`, Emerald Green).
   /// `false` = viewing items being bought (`isSell == false`, Diamond Blue).
-  bool _showSellListings = false;
+  bool _showSellListings = true;
   bool _isRefreshing = false;
   double? _userBalance;
 
@@ -237,7 +238,6 @@ class _MarketScreenState extends State<MarketScreen> {
       ),
     );
   }
-
   // ── Card Header ────────────────────────────────────────────────────────────
 
   Widget _buildHeader() {
