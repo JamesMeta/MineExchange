@@ -9,7 +9,6 @@ import 'package:economycraft/screens/market/widgets/sell_product_dialog_widget.d
 import 'package:economycraft/screens/market/widgets/sell_product_list_tile_widget.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
 class _MarketData {
@@ -134,6 +133,111 @@ class _MarketScreenState extends State<MarketScreen> {
   /// Placeholder action for adding a new listing from the AppBar.
   void _onAddListingPressed() {}
 
+  void _showHowItWorksDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Row(
+            children: [
+              Icon(Icons.info_outline, color: _activeDark),
+              const SizedBox(width: 10),
+              const Text('How the Market Works'),
+            ],
+          ),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHowItWorksSection(
+                    title: 'Overview',
+                    body:
+                        'The market is a semi-real-time, automatic marketplace '
+                        'where users and AI players can post listings to buy or sell items. '
+                        'When an order is placed to buy or sell an item, the system creates '
+                        'an Order that can be viewed on the Orders screen.\n\n'
+                        'If automatic order fulfillment is enabled, an order can be fulfilled '
+                        'automatically within 30 seconds of being placed, provided both sides '
+                        'of the deal can complete their part. If the seller has disabled '
+                        'automatic order fulfillment, they have 2 days to fulfill the order.',
+                  ),
+                  const SizedBox(height: 18),
+                  _buildHowItWorksSection(
+                    title: 'For Users and AI Players',
+                    body:
+                        'Users and bots can set their prices however they choose, but prices '
+                        'should remain realistic for the item and current market conditions. '
+                        'Check the going rate for an item, then adjust your price based on '
+                        'how quickly you want to sell it.\n\n'
+                        'There is no guarantee that an item will sell. In general, setting a '
+                        'price below the market rate will cause an item to sell much faster '
+                        'than setting a price above the market rate.',
+                  ),
+                  const SizedBox(height: 18),
+                  _buildHowItWorksSection(
+                    title: 'For Colony Owners',
+                    body:
+                        'This is the marketplace where your citizens buy and sell goods. How '
+                        'well citizens can trade depends heavily on how you manage the colony\'s '
+                        'foreign policy.\n\n'
+                        'A low reputation can severely reduce your citizens\' ability to sell '
+                        'goods. Increasing the visibility of your colony can improve your '
+                        'citizens\' ability to move goods.\n\n'
+                        'An item\'s displayed price is determined by the price set by the buyer '
+                        'or seller, plus the sales tax you set and any tariffs you or another '
+                        'colony has placed against you. High sales taxes or tariffs can '
+                        'significantly reduce commerce.',
+                  ),
+                ],
+              ),
+            ),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              style: TextButton.styleFrom(foregroundColor: _activeDark),
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildHowItWorksSection({
+    required String title,
+    required String body,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: _activeDark,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          body,
+          style: const TextStyle(
+            fontSize: 14,
+            height: 1.45,
+            color: MarketTheme.textDark,
+          ),
+        ),
+      ],
+    );
+  }
+
   void _onSearchChanged() {
     setState(() {
       _searchQuery = _searchController.text.trim().toLowerCase();
@@ -200,7 +304,10 @@ class _MarketScreenState extends State<MarketScreen> {
         style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
       ),
       appBarBackgroundColor: _activeLight,
-      appBarActions: [_buildNewListingAppBarButton()],
+      appBarActions: [
+        _buildHowItWorksAppBarButton(),
+        _buildNewListingAppBarButton(),
+      ],
       child: ScreenCentralBody(
         screenWidth: screenWidth * 0.78,
         screenHeight: screenHeight * 0.85,
@@ -218,6 +325,24 @@ class _MarketScreenState extends State<MarketScreen> {
               Expanded(child: _buildListingContent()),
               _buildFooter(),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHowItWorksAppBarButton() {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: TextButton.icon(
+        onPressed: _showHowItWorksDialog,
+        icon: const Icon(Icons.info_outline, size: 18),
+        label: const Text('How It Works'),
+        style: TextButton.styleFrom(
+          foregroundColor: _activeDark,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
           ),
         ),
       ),
