@@ -23,7 +23,7 @@ class Player {
           map['id'] is int
               ? map['id'] as int
               : int.tryParse(map['id'].toString()) ?? 0,
-      name: map['name']?.toString() ?? '',
+      name: map['minecraft_username']?.toString() ?? '',
       deliveryAddress:
           map['delivery_address']?.toString() ??
           map['deliveryAddress']?.toString() ??

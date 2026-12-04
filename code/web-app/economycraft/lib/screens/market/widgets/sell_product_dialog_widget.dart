@@ -4,6 +4,7 @@ import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 /// Dialog shown when tapping a sell listing (`product.isSell == true`).
 /// Styled in Emerald Green and lets the user select how many items to buy,
@@ -83,6 +84,10 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
           duration: Duration(seconds: 2),
         ),
       );
+
+      context.pop(
+        true,
+      ); // Close the dialog and return true to indicate success.
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -100,9 +105,9 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
     return MarketDialogFrame(
       title: widget.product.name,
       badgeLabel: 'For Sale • ${widget.product.quantity} available',
-      accentColor: MarketTheme.emeraldGreen,
-      lightTintColor: MarketTheme.emeraldGreenLight,
-      darkAccentColor: MarketTheme.emeraldGreenDark,
+      accentColor: MarketTheme.diamondBlue,
+      lightTintColor: MarketTheme.diamondBlueLight,
+      darkAccentColor: MarketTheme.diamondBlueDark,
       actionLabel: 'Buy Item',
       actionIcon: Icons.shopping_cart_checkout,
       isActionEnabled: maxQty > 0,
@@ -112,8 +117,8 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
           product: widget.product,
           playerRoleLabel: 'Seller',
           quantityLabel: 'Available Qty',
-          lightTintColor: MarketTheme.emeraldGreenLight,
-          darkAccentColor: MarketTheme.emeraldGreenDark,
+          lightTintColor: MarketTheme.diamondBlueLight,
+          darkAccentColor: MarketTheme.diamondBlueDark,
         ),
         const SizedBox(height: 16),
         _buildBalanceCard(),
@@ -126,9 +131,9 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
           maxQuantity: maxQty,
           quantity: _selectedQuantity,
           unitPrice: widget.product.price,
-          accentColor: MarketTheme.emeraldGreen,
-          lightTintColor: MarketTheme.emeraldGreenLight,
-          darkAccentColor: MarketTheme.emeraldGreenDark,
+          accentColor: MarketTheme.diamondBlue,
+          lightTintColor: MarketTheme.diamondBlueLight,
+          darkAccentColor: MarketTheme.diamondBlueDark,
           disabledMessage:
               widget.product.quantity <= 0
                   ? 'This listing is currently out of stock.'
@@ -144,9 +149,9 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
   Widget _buildBalanceCard() {
     final bool canAffordOne = _maxBuyQuantity > 0;
     final Color bgColor =
-        canAffordOne ? MarketTheme.emeraldGreenLight : Colors.grey.shade100;
+        canAffordOne ? MarketTheme.diamondBlueLight : Colors.grey.shade100;
     final Color accentColor =
-        canAffordOne ? MarketTheme.emeraldGreenDark : Colors.grey.shade600;
+        canAffordOne ? MarketTheme.diamondBlueDark : Colors.grey.shade600;
 
     return Container(
       width: double.infinity,
@@ -219,7 +224,7 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
     final productId = widget.product.id;
     final quantity = _selectedQuantity;
 
-    final success = await SupabaseHelper.order.createOrder({
+    final success = await SupabaseHelper.order.createProductBuyOrder({
       productId: quantity,
     });
     return success;

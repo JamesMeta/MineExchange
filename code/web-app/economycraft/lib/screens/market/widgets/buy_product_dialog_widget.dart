@@ -5,6 +5,7 @@ import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 /// Dialog shown when tapping a buy-order listing (`product.isSell == false`).
 /// Styled in Diamond Blue and lets the user select how many items from their
@@ -39,7 +40,36 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget> {
   }
 
   /// Blank action handler for fulfilling a buy listing.
-  Future<void> _completeBuyOrder() async {}
+  Future<void> _completeBuyOrder() async {
+    final productId = widget.product.id;
+    final quantity = _selectedQuantity;
+
+    final result = await SupabaseHelper.order.createProductSellOrder({
+      productId: quantity,
+    });
+
+    if (!mounted) return;
+    if (result) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Successfully fulfilled the buy listing!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        context.pop(
+          true,
+        ); // Close the dialog and return true to indicate success.
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to fulfill the buy listing.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,20 +78,21 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget> {
     return MarketDialogFrame(
       title: widget.product.name,
       badgeLabel: 'Buy Listing • Wants ${widget.product.quantity}',
-      accentColor: MarketTheme.diamondBlue,
-      lightTintColor: MarketTheme.diamondBlueLight,
-      darkAccentColor: MarketTheme.diamondBlueDark,
+      accentColor: MarketTheme.emeraldGreen,
+      lightTintColor: MarketTheme.emeraldGreenLight,
+      darkAccentColor: MarketTheme.emeraldGreenDark,
       actionLabel: 'Sell Item',
       actionIcon: Icons.sell_outlined,
-      isActionEnabled: maxQty > 0,
+      isActionEnabled:
+          _ownedQuantity > 0 && _selectedQuantity > 0 && maxQty > 0,
       onCompleteAction: _completeBuyOrder,
       bodyChildren: [
         MarketDialogProductSummary(
           product: widget.product,
           playerRoleLabel: 'Buyer',
           quantityLabel: 'Requested Qty',
-          lightTintColor: MarketTheme.diamondBlueLight,
-          darkAccentColor: MarketTheme.diamondBlueDark,
+          lightTintColor: MarketTheme.emeraldGreenLight,
+          darkAccentColor: MarketTheme.emeraldGreenDark,
         ),
         const SizedBox(height: 16),
         _buildUserInventoryCard(),
@@ -74,12 +105,12 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget> {
           maxQuantity: maxQty,
           quantity: _selectedQuantity,
           unitPrice: widget.product.price,
-          accentColor: MarketTheme.diamondBlue,
-          lightTintColor: MarketTheme.diamondBlueLight,
-          darkAccentColor: MarketTheme.diamondBlueDark,
+          accentColor: MarketTheme.emeraldGreen,
+          lightTintColor: MarketTheme.emeraldGreenLight,
+          darkAccentColor: MarketTheme.emeraldGreenDark,
           disabledMessage:
-              _ownedQuantity <= 0
-                  ? 'You have none of this item in your inventory to sell.'
+              _ownedQuantity <= _selectedQuantity
+                  ? 'You do not have enough of this item in your inventory to sell.'
                   : 'This listing is no longer requesting any quantity.',
           onQuantityChanged: (value) {
             setState(() => _selectedQuantity = value);
@@ -98,13 +129,13 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget> {
     final Color bgColor =
         hasItems
             ? (canFulfillAll
-                ? MarketTheme.diamondBlueLight
+                ? MarketTheme.emeraldGreenLight
                 : MarketTheme.warningAmberLight)
             : Colors.grey.shade100;
     final Color accentColor =
         hasItems
             ? (canFulfillAll
-                ? MarketTheme.diamondBlueDark
+                ? MarketTheme.emeraldGreenDark
                 : MarketTheme.warningAmber)
             : Colors.grey.shade600;
 

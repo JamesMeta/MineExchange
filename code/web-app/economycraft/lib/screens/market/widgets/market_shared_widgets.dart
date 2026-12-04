@@ -32,13 +32,13 @@ class MarketTheme {
   static const Color warningAmberLight = Color.fromARGB(255, 255, 243, 224);
 
   static Color primary(bool isSellMode) =>
-      isSellMode ? emeraldGreen : diamondBlue;
+      isSellMode ? diamondBlue : emeraldGreen;
 
   static Color light(bool isSellMode) =>
-      isSellMode ? emeraldGreenLight : diamondBlueLight;
+      isSellMode ? diamondBlueLight : emeraldGreenLight;
 
   static Color dark(bool isSellMode) =>
-      isSellMode ? emeraldGreenDark : diamondBlueDark;
+      isSellMode ? diamondBlueDark : emeraldGreenDark;
 }
 
 final NumberFormat _currencyFormatter = NumberFormat.currency(
@@ -807,7 +807,9 @@ class _MarketDialogFrameState extends State<MarketDialogFrame> {
           bottomLeft: Radius.circular(16),
           bottomRight: Radius.circular(16),
         ),
-        border: Border(top: BorderSide(color: widget.lightTintColor, width: 1.5)),
+        border: Border(
+          top: BorderSide(color: widget.lightTintColor, width: 1.5),
+        ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
@@ -933,9 +935,10 @@ class _MarketQuantitySelectorState extends State<MarketQuantitySelector> {
       return;
     }
     final parsed = int.tryParse(_controller.text);
-    final clamped = (parsed == null || parsed < 1)
-        ? 1
-        : math.min(parsed, widget.maxQuantity);
+    final clamped =
+        (parsed == null || parsed < 1)
+            ? 1
+            : math.min(parsed, widget.maxQuantity);
     _setControllerText(clamped.toString());
     if (clamped != widget.quantity) {
       widget.onQuantityChanged(clamped);
@@ -1016,9 +1019,7 @@ class _MarketQuantitySelectorState extends State<MarketQuantitySelector> {
                 height: 32,
                 decoration: BoxDecoration(
                   color:
-                      _isEnabled
-                          ? widget.lightTintColor
-                          : Colors.grey.shade200,
+                      _isEnabled ? widget.lightTintColor : Colors.grey.shade200,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(

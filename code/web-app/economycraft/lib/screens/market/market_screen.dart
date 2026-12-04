@@ -150,8 +150,8 @@ class _MarketScreenState extends State<MarketScreen> {
   void _openProductDialog(
     Product product,
     Map<int, InventoryItem> inventoryByMarketItemId,
-  ) {
-    showDialog<void>(
+  ) async {
+    final response = await showDialog<bool?>(
       context: context,
       builder: (context) {
         if (product.isSell) {
@@ -167,6 +167,11 @@ class _MarketScreenState extends State<MarketScreen> {
         );
       },
     );
+
+    if (response == true) {
+      // Refresh the market data and user balance after a successful transaction.
+      _refreshData();
+    }
   }
 
   List<Product> _filterProducts(List<Product> allProducts) {
@@ -263,7 +268,7 @@ class _MarketScreenState extends State<MarketScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _showSellListings ? 'Items For Sale' : 'Buy Listings',
+                      _showSellListings ? 'Items For Sale' : 'Items Wanted',
                       style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
@@ -432,20 +437,20 @@ class _MarketScreenState extends State<MarketScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           _buildModeSegmentButton(
-            label: 'For Sale',
+            label: 'Buy Items',
             icon: Icons.sell_outlined,
             selected: _showSellListings,
-            activeColor: MarketTheme.emeraldGreenDark,
-            activeBg: MarketTheme.emeraldGreenLight,
+            activeColor: MarketTheme.diamondBlueDark,
+            activeBg: MarketTheme.diamondBlueLight,
             onTap: () => _setListingMode(true),
           ),
           const SizedBox(width: 4),
           _buildModeSegmentButton(
-            label: 'Buying',
+            label: 'Sell Items',
             icon: Icons.shopping_bag_outlined,
             selected: !_showSellListings,
-            activeColor: MarketTheme.diamondBlueDark,
-            activeBg: MarketTheme.diamondBlueLight,
+            activeColor: MarketTheme.emeraldGreenDark,
+            activeBg: MarketTheme.emeraldGreenLight,
             onTap: () => _setListingMode(false),
           ),
         ],

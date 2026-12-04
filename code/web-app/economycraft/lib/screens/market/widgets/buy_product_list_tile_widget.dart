@@ -23,9 +23,9 @@ class BuyProductListTileWidget extends StatelessWidget {
       product: product,
       playerRoleLabel: 'Buyer',
       quantityLabel: 'Requested',
-      accentColor: MarketTheme.diamondBlue,
-      lightTintColor: MarketTheme.diamondBlueLight,
-      darkAccentColor: MarketTheme.diamondBlueDark,
+      accentColor: MarketTheme.emeraldGreen,
+      lightTintColor: MarketTheme.emeraldGreenLight,
+      darkAccentColor: MarketTheme.emeraldGreenDark,
       onTap: onTap,
       extraBadge: _buildInventoryFulfillmentBadge(),
     );
@@ -67,7 +67,7 @@ class BuyProductListTileWidget extends StatelessWidget {
             ? MarketTheme.diamondBlueLight
             : MarketTheme.warningAmberLight;
     final Color textColor =
-        canFulfillAll ? MarketTheme.diamondBlueDark : MarketTheme.warningAmber;
+        canFulfillAll ? MarketTheme.emeraldGreenDark : MarketTheme.warningAmber;
     final IconData icon =
         canFulfillAll ? Icons.check_circle_outline : Icons.inventory_2_outlined;
     final String label =

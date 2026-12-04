@@ -2,6 +2,7 @@ import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/player.dart';
 import 'package:economycraft/classes/modals/product.dart';
+import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
 import 'package:economycraft/classes/modals/order.dart';
@@ -10,7 +11,7 @@ import 'dart:math';
 class SupabaseOrder {
   static final _client = Supabase.instance.client;
 
-  Future<bool> createOrder(
+  Future<bool> createProductBuyOrder(
     Map<int, int> products, // <productId, quantity>
   ) async {
     final user = _client.auth.currentUser;
@@ -31,6 +32,38 @@ class SupabaseOrder {
             'input_quantity': quantity,
             'input_delivery_address':
                 "NONE", // Deprecated, but still required by the RPC function
+          },
+        );
+        developer.log('Order created for product ID: $productId');
+      }
+      return true;
+    } catch (e) {
+      developer.log('Error creating order: $e');
+      return false;
+    }
+  }
+
+  Future<bool> createProductSellOrder(
+    Map<int, int> products, // <productId, quantity>
+  ) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      return false;
+    }
+
+    try {
+      final userRowId = await SupabaseHelper.player.getPlayerId();
+
+      for (var product in products.entries) {
+        final productId = product.key;
+        final quantity = product.value;
+
+        await _client.rpc(
+          'create_product_sell_order',
+          params: {
+            'input_user_id': userRowId,
+            'input_product_id': productId,
+            'input_quantity': quantity,
           },
         );
         developer.log('Order created for product ID: $productId');

@@ -19,9 +19,9 @@ class SellProductListTileWidget extends StatelessWidget {
       product: product,
       playerRoleLabel: 'Seller',
       quantityLabel: 'Available',
-      accentColor: MarketTheme.emeraldGreen,
-      lightTintColor: MarketTheme.emeraldGreenLight,
-      darkAccentColor: MarketTheme.emeraldGreenDark,
+      accentColor: MarketTheme.diamondBlue,
+      lightTintColor: MarketTheme.diamondBlueLight,
+      darkAccentColor: MarketTheme.diamondBlueDark,
       onTap: onTap,
     );
   }
