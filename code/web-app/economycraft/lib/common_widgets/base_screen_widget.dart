@@ -6,6 +6,7 @@ class BaseScreenWidget extends StatelessWidget {
   final Widget? child;
   final Text? appBarTitle;
   final List<Widget>? appBarActions;
+  final Color? appBarBackgroundColor;
 
   const BaseScreenWidget({
     super.key,
@@ -13,6 +14,7 @@ class BaseScreenWidget extends StatelessWidget {
     this.child,
     this.appBarTitle,
     this.appBarActions,
+    this.appBarBackgroundColor,
   });
 
   static const Color _accentTealLight = Color.fromARGB(255, 229, 255, 252);
@@ -28,10 +30,10 @@ class BaseScreenWidget extends StatelessWidget {
   AppBar _buildAppBar(BuildContext context) {
     return AppBar(
       title: Row(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const SizedBox(width: 16),
           appBarTitle ??
               const Text(
                 '',
@@ -40,7 +42,8 @@ class BaseScreenWidget extends StatelessWidget {
         ],
       ),
       centerTitle: true,
-      backgroundColor: _accentTealLight,
+      backgroundColor: appBarBackgroundColor ?? _accentTealLight,
+      actions: appBarActions,
       leading: IconButton(
         icon: const Icon(Icons.arrow_back),
         onPressed: () {
