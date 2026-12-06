@@ -1,3 +1,6 @@
+import 'package:economycraft/classes/modals/market_item.dart';
+import 'package:economycraft/classes/modals/player.dart';
+import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
 import 'package:economycraft/classes/modals/product.dart';
@@ -5,6 +8,8 @@ import 'package:economycraft/classes/modals/product.dart';
 class SupabaseProduct {
   static final _client = Supabase.instance.client;
 
+  //TODO
+  // Migrate the following method to use MarketItem instead of individual fields
   Future<void> addProductToCompany(
     int companyId,
     String name,
@@ -29,6 +34,8 @@ class SupabaseProduct {
     }
   }
 
+  //TODO
+  // Migrate the following method to use MarketItem instead of individual fields
   Future<void> updateProduct(
     int productId,
     String name,
@@ -66,7 +73,7 @@ class SupabaseProduct {
     try {
       final response = await _client
           .from('products')
-          .select()
+          .select('*, valid_market_items:market_item_id(*), users:user_id(*)')
           .eq('company_id', companyId)
           .order('price', ascending: true);
       if (response.isEmpty) {
@@ -80,10 +87,10 @@ class SupabaseProduct {
               description: product['description'],
               price: product['price'],
               quantity: product['quantity'],
-              avatarUrl: product['avatar_url'],
-              companyId: product['company_id'],
-              minecraftTag: product['minecraft_tag'],
-              createdAt: DateTime.parse(product['created_at']),
+              marketItem: MarketItem.fromMap(product['valid_market_items']),
+              player: Player.fromMap(product['users']),
+              createdAt: product['created_at'],
+              isSell: product['is_sell'] ?? false,
             );
           }).toList();
       return products;
@@ -95,7 +102,10 @@ class SupabaseProduct {
 
   Future<List<Product>> getAllProducts() async {
     try {
-      final response = await _client.from('products').select();
+      final response = await _client
+          .from('products')
+          .select('*, valid_market_items:market_item_id(*), users:user_id(*)')
+          .order('created_at', ascending: false);
       if (response.isEmpty) {
         return [];
       }
@@ -107,10 +117,10 @@ class SupabaseProduct {
               description: product['description'],
               price: product['price'],
               quantity: product['quantity'],
-              avatarUrl: product['avatar_url'],
-              companyId: product['company_id'],
-              minecraftTag: product['minecraft_tag'],
-              createdAt: DateTime.parse(product['created_at']),
+              marketItem: MarketItem.fromMap(product['valid_market_items']),
+              player: Player.fromMap(product['users']),
+              createdAt: product['created_at'],
+              isSell: product['is_sell'] ?? false,
             );
           }).toList();
       return products;
@@ -125,7 +135,9 @@ class SupabaseProduct {
       final response =
           await _client
               .from('products')
-              .select()
+              .select(
+                '*, valid_market_items:market_item_id(*), users:user_id(*)',
+              )
               .eq('id', productId)
               .limit(1)
               .single();
@@ -138,10 +150,10 @@ class SupabaseProduct {
         description: response['description'],
         price: response['price'],
         quantity: response['quantity'],
-        avatarUrl: response['avatar_url'],
-        companyId: response['company_id'],
-        minecraftTag: response['minecraft_tag'],
-        createdAt: DateTime.parse(response['created_at']),
+        marketItem: MarketItem.fromMap(response['valid_market_items']),
+        player: Player.fromMap(response['users']),
+        createdAt: response['created_at'],
+        isSell: response['is_sell'] ?? false,
       );
     } catch (e) {
       developer.log('Error fetching product by ID: $e');
@@ -207,6 +219,48 @@ class SupabaseProduct {
       return isOwner;
     } catch (e) {
       developer.log('Error checking product ownership: $e');
+      return false;
+    }
+  }
+
+  Future<bool?> addProductToMarket({
+    required String name,
+    required String description,
+    required double price,
+    required int quantity,
+    required int marketItemId,
+    required bool isSell,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      return null;
+    }
+
+    final playerId = await SupabaseHelper.player.getPlayerId();
+
+    try {
+      final response =
+          await _client
+              .from('products')
+              .insert({
+                'name': name,
+                'description': description,
+                'price': price,
+                'quantity': quantity,
+                'market_item_id': marketItemId,
+                'is_sell': isSell,
+                'user_id': playerId,
+              })
+              .select('id')
+              .single();
+
+      if (response == null || response['id'] == null) {
+        developer.log('Error adding product to market: No ID returned');
+        return false;
+      }
+      return true;
+    } catch (e) {
+      developer.log('Error adding product to market: $e');
       return false;
     }
   }
