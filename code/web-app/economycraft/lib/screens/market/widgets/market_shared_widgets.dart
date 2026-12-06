@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
+import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -399,11 +401,37 @@ class MarketProductListTileShell extends StatelessWidget {
   }
 }
 
-/// Placeholder price history chart backed by [Linegraph1Widget] with shimmer loading.
-class MarketPriceHistoryChart extends StatefulWidget {
-  final Product product;
+/// Hours of price data each time-range option represents.
+/// Each [PriceVsTime] is a 1-hour average, so 24 entries = 1 day.
+enum _PriceTimeRange {
+  oneDay('1D', 24),
+  fiveDays('5D', 24 * 5),
+  oneMonth('1M', 24 * 30),
+  sixMonths('6M', 24 * 180),
+  oneYear('1Y', 24 * 365),
+  allTime('All', -1);
 
-  const MarketPriceHistoryChart({super.key, required this.product});
+  const _PriceTimeRange(this.label, this.hours);
+
+  final String label;
+
+  /// Number of hourly data-points to display. -1 means show everything.
+  final int hours;
+}
+
+/// Price history chart backed by [SupabaseHelper.inventory.getMarketItemPriceHistory]
+/// and [Linegraph1Widget] with time-range scaling and shimmer loading.
+class MarketPriceHistoryChart extends StatefulWidget {
+  final MarketItem marketItem;
+  final Color accentColor;
+  final Future<List<PriceVsTime>>? priceHistoryFuture;
+
+  const MarketPriceHistoryChart({
+    super.key,
+    required this.marketItem,
+    this.accentColor = MarketTheme.diamondBlue,
+    this.priceHistoryFuture,
+  });
 
   @override
   State<MarketPriceHistoryChart> createState() =>
@@ -412,76 +440,161 @@ class MarketPriceHistoryChart extends StatefulWidget {
 
 class _MarketPriceHistoryChartState extends State<MarketPriceHistoryChart> {
   late Future<List<PriceVsTime>> _priceHistoryFuture;
+  _PriceTimeRange _selectedRange = _PriceTimeRange.oneMonth;
 
   @override
   void initState() {
     super.initState();
-    _priceHistoryFuture = _fetchPlaceholderPriceHistory();
+    _priceHistoryFuture = _resolvePriceHistoryFuture();
   }
 
-  /// Placeholder price history generator until the Market price history API is added.
-  Future<List<PriceVsTime>> _fetchPlaceholderPriceHistory() async {
-    // TODO: Replace with real market item price history API call.
-    await Future.delayed(const Duration(milliseconds: 350));
+  @override
+  void didUpdateWidget(covariant MarketPriceHistoryChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.marketItem.id != widget.marketItem.id ||
+        oldWidget.priceHistoryFuture != widget.priceHistoryFuture) {
+      _priceHistoryFuture = _resolvePriceHistoryFuture();
+    }
+  }
 
-    final basePrice = widget.product.price > 0 ? widget.product.price : 10.0;
-    final now = DateTime.now();
-    const pointCount = 7;
+  Future<List<PriceVsTime>> _resolvePriceHistoryFuture() {
+    return widget.priceHistoryFuture ?? _getPriceHistory();
+  }
 
-    return List<PriceVsTime>.generate(pointCount, (index) {
-      final daysAgo = pointCount - 1 - index;
-      final wave = math.sin((index + widget.product.id) * 0.9) * 0.08;
-      final samplePrice = double.parse(
-        math.max(0.01, basePrice * (1 + wave)).toStringAsFixed(2),
-      );
-      return PriceVsTime(
-        time: now.subtract(Duration(days: daysAgo)),
-        price: samplePrice,
-      );
-    });
+  Future<List<PriceVsTime>> _getPriceHistory() async {
+    final response = await SupabaseHelper.inventory.getMarketItemPriceHistory(
+      widget.marketItem.id,
+    );
+    return response ?? [];
+  }
+
+  List<PriceVsTime> _applyTimeRange(List<PriceVsTime> all) {
+    if (all.isEmpty || _selectedRange == _PriceTimeRange.allTime) return all;
+
+    final cutoff = DateTime.now().subtract(
+      Duration(hours: _selectedRange.hours),
+    );
+
+    return all.where((p) => p.time.isAfter(cutoff)).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 260,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: MarketTheme.borderColor),
-        boxShadow: const [
-          BoxShadow(
-            color: Color.fromARGB(20, 0, 0, 0),
-            blurRadius: 4,
-            offset: Offset(0, 2),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildTimeRangeSelector(),
+        const SizedBox(height: 12),
+        Container(
+          height: 280,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: MarketTheme.borderColor),
+            boxShadow: const [
+              BoxShadow(
+                color: Color.fromARGB(20, 0, 0, 0),
+                blurRadius: 4,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: FutureBuilder<List<PriceVsTime>>(
+            future: _priceHistoryFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return _buildChartShimmer();
+              }
+              if (snapshot.hasError) {
+                return _buildChartError();
+              }
+
+              final data = _applyTimeRange(snapshot.data ?? []);
+
+              if (data.isEmpty) {
+                return _buildChartEmpty();
+              }
+
+              return Linegraph1Widget(
+                title: 'Price History',
+                subtitle: widget.marketItem.name,
+                data: data,
+                xAxisLabel: 'Date',
+                yAxisLabel: 'Price (\$)',
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTimeRangeSelector() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children:
+          _PriceTimeRange.values.map((range) {
+            final isSelected = range == _selectedRange;
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: ChoiceChip(
+                label: Text(
+                  range.label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: isSelected ? Colors.white : MarketTheme.textDark,
+                  ),
+                ),
+                selected: isSelected,
+                selectedColor: widget.accentColor,
+                backgroundColor: Colors.grey[100],
+                side: BorderSide.none,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onSelected: (_) {
+                  setState(() {
+                    _selectedRange = range;
+                  });
+                },
+              ),
+            );
+          }).toList(),
+    );
+  }
+
+  Widget _buildChartError() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.error_outline, color: Colors.red[300], size: 36),
+          const SizedBox(height: 8),
+          Text(
+            'Error fetching price history',
+            style: TextStyle(fontSize: 13, color: Colors.grey[600]),
           ),
         ],
       ),
-      child: FutureBuilder<List<PriceVsTime>>(
-        future: _priceHistoryFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return _buildChartShimmer();
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Text(
-                'Unable to load price history',
-                style: TextStyle(fontSize: 13, color: Colors.grey[600]),
-              ),
-            );
-          }
+    );
+  }
 
-          final data = snapshot.data ?? [];
-          return Linegraph1Widget(
-            title: 'Price History (Placeholder)',
-            subtitle: widget.product.marketItem.name,
-            data: data,
-            xAxisLabel: 'Date',
-            yAxisLabel: 'Price (\$)',
-          );
-        },
+  Widget _buildChartEmpty() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.show_chart, color: Colors.grey[300], size: 36),
+          const SizedBox(height: 8),
+          Text(
+            'No price data for this range',
+            style: TextStyle(fontSize: 13, color: Colors.grey[500]),
+          ),
+        ],
       ),
     );
   }
@@ -491,34 +604,71 @@ class _MarketPriceHistoryChartState extends State<MarketPriceHistoryChart> {
       baseColor: Colors.grey[200]!,
       highlightColor: Colors.grey[50]!,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 160,
+              width: 140,
               height: 16,
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: List.generate(8, (i) {
-                  final height = 45.0 + (i % 3) * 28.0 + (i * 9 % 40);
-                  return Container(
-                    width: 18,
-                    height: height,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(4),
+                children: [
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: List.generate(
+                      5,
+                      (_) => Container(
+                        width: 30,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
                     ),
-                  );
-                }),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: List.generate(10, (i) {
+                        final height = 40.0 + (i % 3) * 30.0 + (i * 7 % 50);
+                        return Container(
+                          width: 16,
+                          height: height,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: List.generate(
+                5,
+                (_) => Container(
+                  width: 36,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
               ),
             ),
           ],

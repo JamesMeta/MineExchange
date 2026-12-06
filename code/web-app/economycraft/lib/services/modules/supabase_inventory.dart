@@ -1,4 +1,5 @@
 import 'package:economycraft/classes/modals/inventory_item.dart';
+import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -78,6 +79,19 @@ class SupabaseInventory {
       developer.log(
         'Error fetching price history for market item $marketItemId: $e',
       );
+      return null;
+    }
+  }
+
+  Future<List<MarketItem>?> getMarketItems() async {
+    try {
+      final response = await _client.from("valid_market_items").select("*");
+
+      return response
+          .map((marketItemMap) => MarketItem.fromMap(marketItemMap))
+          .toList();
+    } catch (e) {
+      developer.log('Error fetching market items: $e');
       return null;
     }
   }

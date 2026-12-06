@@ -1,10 +1,12 @@
 import 'package:economycraft/classes/modals/inventory_item.dart';
+import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/common_widgets/base_screen_widget.dart';
 import 'package:economycraft/common_widgets/screen_central_body.dart';
 import 'package:economycraft/screens/market/widgets/buy_product_dialog_widget.dart';
 import 'package:economycraft/screens/market/widgets/buy_product_list_tile_widget.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
+import 'package:economycraft/screens/market/widgets/new_product_listing_dialog.dart';
 import 'package:economycraft/screens/market/widgets/sell_product_dialog_widget.dart';
 import 'package:economycraft/screens/market/widgets/sell_product_list_tile_widget.dart';
 import 'package:economycraft/services/supabase_helper.dart';
@@ -31,6 +33,7 @@ class MarketScreen extends StatefulWidget {
 class _MarketScreenState extends State<MarketScreen> {
   late Future<_MarketData> _marketDataFuture;
   late Future<double> _balanceFuture;
+  late Future<List<MarketItem>?> _validMarketItemsFuture;
 
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -39,6 +42,7 @@ class _MarketScreenState extends State<MarketScreen> {
   /// `false` = viewing items being bought (`isSell == false`, Diamond Blue).
   bool _showSellListings = true;
   bool _isRefreshing = false;
+  bool _isOpeningNewListing = false;
   double? _userBalance;
 
   Color get _activePrimary => MarketTheme.primary(_showSellListings);
@@ -50,6 +54,7 @@ class _MarketScreenState extends State<MarketScreen> {
     super.initState();
     _marketDataFuture = _fetchMarketData();
     _balanceFuture = _fetchUserBalance();
+    _validMarketItemsFuture = _fetchValidMarketItems();
     _searchController.addListener(_onSearchChanged);
   }
 
@@ -107,6 +112,11 @@ class _MarketScreenState extends State<MarketScreen> {
     return indexed;
   }
 
+  Future<List<MarketItem>?> _fetchValidMarketItems() async {
+    final response = await SupabaseHelper.inventory.getMarketItems();
+    return response;
+  }
+
   Future<void> _refreshData() async {
     if (_isRefreshing) return;
 
@@ -130,8 +140,30 @@ class _MarketScreenState extends State<MarketScreen> {
 
   // ── Actions ────────────────────────────────────────────────────────────────
 
-  /// Placeholder action for adding a new listing from the AppBar.
-  void _onAddListingPressed() {}
+  Future<void> _onAddListingPressed() async {
+    if (_isOpeningNewListing) return;
+    _isOpeningNewListing = true;
+
+    try {
+      final created = await showDialog<bool?>(
+        context: context,
+        builder:
+            (context) => NewProductListingDialog(
+              validMarketItems: _validMarketItemsFuture.then(
+                (items) => items ?? <MarketItem>[],
+              ),
+              initialIsSell: _showSellListings,
+            ),
+      );
+
+      if (!mounted) return;
+      if (created == true) {
+        _refreshData();
+      }
+    } finally {
+      _isOpeningNewListing = false;
+    }
+  }
 
   void _showHowItWorksDialog() {
     showDialog<void>(

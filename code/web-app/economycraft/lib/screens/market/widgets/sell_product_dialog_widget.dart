@@ -123,7 +123,10 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
         const SizedBox(height: 16),
         _buildBalanceCard(),
         const SizedBox(height: 20),
-        MarketPriceHistoryChart(product: widget.product),
+        MarketPriceHistoryChart(
+          marketItem: widget.product.marketItem,
+          accentColor: MarketTheme.diamondBlue,
+        ),
         const SizedBox(height: 16),
         MarketQuantitySelector(
           title: 'Quantity to Buy',
