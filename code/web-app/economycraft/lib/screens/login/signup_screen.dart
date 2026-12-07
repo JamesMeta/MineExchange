@@ -1,3 +1,11 @@
+import 'package:economycraft/classes/mixins/snackbar_service.dart';
+import 'package:economycraft/screens/login/widgets/auth_card_shell.dart';
+import 'package:economycraft/screens/login/widgets/auth_email_field.dart';
+import 'package:economycraft/screens/login/widgets/auth_password_field.dart';
+import 'package:economycraft/screens/login/widgets/auth_primary_button.dart';
+import 'package:economycraft/screens/login/widgets/remember_password_field.dart';
+import 'package:economycraft/services/supabase_helper.dart';
+import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,234 +17,170 @@ class SignupScreen extends StatefulWidget {
   State<SignupScreen> createState() => _SignupScreenState();
 }
 
-class _SignupScreenState extends State<SignupScreen> {
-  TextEditingController usernameController = TextEditingController();
-  TextEditingController emailController = TextEditingController();
-  TextEditingController passwordController = TextEditingController();
-  TextEditingController confirmPasswordController = TextEditingController();
+class _SignupScreenState extends State<SignupScreen> with SnackbarService {
+  // ── State & Controllers ────────────────────────────────────────────────────
+
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _confirmPasswordController =
+      TextEditingController();
 
   bool _isLoading = false;
+
+  // ── Lifecycle ──────────────────────────────────────────────────────────────
 
   @override
   void initState() {
     super.initState();
-    // Initialize any necessary data or state here
   }
 
-  @override
-  void dispose() {
-    // Dispose of any controllers or resources here
-    usernameController.dispose();
-    emailController.dispose();
-    passwordController.dispose();
-    confirmPasswordController.dispose();
-    super.dispose();
-  }
+  // ── Build ──────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          Container(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage(
-                  'assets/images/background_images/quartz_background.png',
-                ),
-                fit: BoxFit.cover,
-              ),
+    return AuthCardShell(
+      title: 'Create Your Account',
+      subtitle:
+          'Sign up with your email and password before linking your Minecraft account.',
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AuthEmailField(controller: _emailController),
+            const SizedBox(height: 14),
+            AuthPasswordField(
+              controller: _passwordController,
+              labelText: 'Password',
+              prefixIcon: Icons.lock_outline,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.newPassword],
+              validator: _validatePassword,
             ),
-          ),
-          Center(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.8),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              padding: const EdgeInsets.all(20),
-              constraints: const BoxConstraints(maxWidth: 400, maxHeight: 600),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 160,
-                      height: 110,
-                      decoration: const BoxDecoration(
-                        image: DecorationImage(
-                          image: AssetImage('assets/images/logo.png'),
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text(
-                          'Mine',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Color.fromARGB(255, 74, 237, 217),
-                          ),
-                        ),
-                        const Text(
-                          'Exchange',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Color.fromARGB(255, 23, 221, 97),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: usernameController,
-                      decoration: InputDecoration(
-                        labelText: 'Minecraft Username',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: emailController,
-                      decoration: InputDecoration(
-                        labelText: 'Email',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      keyboardType: TextInputType.emailAddress,
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: passwordController,
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      obscureText: true,
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: confirmPasswordController,
-                      decoration: InputDecoration(
-                        labelText: 'Confirm Password',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      obscureText: true,
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton(
-                      onPressed: () {
-                        if (_isLoading) return; // Prevent multiple taps
-                        _signup();
-                      },
-                      child:
-                          !_isLoading
-                              ? const Text('Sign Up')
-                              : const CircularProgressIndicator(
-                                color: Colors.white,
-                              ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextButton(
-                      onPressed: () {
-                        context.go('/login');
-                      },
-                      child: const Text('Already have an account? Login'),
-                    ),
-                  ],
-                ),
-              ),
+            const SizedBox(height: 14),
+            AuthPasswordField(
+              controller: _confirmPasswordController,
+              labelText: 'Confirm Password',
+              prefixIcon: Icons.lock_reset_outlined,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.newPassword],
+              validator: _validateConfirmPassword,
+              onSubmitted: (_) => _handleSignup(),
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            const RememberPasswordField(),
+            const SizedBox(height: 18),
+            AuthPrimaryButton(
+              label: 'Continue to Account Setup',
+              isLoading: _isLoading,
+              onPressed: _handleSignup,
+            ),
+            const SizedBox(height: 12),
+            _buildLoginRedirectButton(),
+          ],
+        ),
       ),
     );
   }
 
-  Future<void> _signup() async {
+  Widget _buildLoginRedirectButton() {
+    return TextButton(
+      onPressed: _isLoading ? null : () => context.go('/login'),
+      style: TextButton.styleFrom(foregroundColor: AppColors.diamondBlueDark),
+      child: const Text('Already have an account? Login'),
+    );
+  }
+
+  // ── Validation & Actions ───────────────────────────────────────────────────
+
+  String? _validatePassword(String? value) {
+    final password = value ?? '';
+    if (password.isEmpty) {
+      return 'Please enter a password';
+    }
+    if (password.length < 6) {
+      return 'Password must be at least 6 characters';
+    }
+    return null;
+  }
+
+  String? _validateConfirmPassword(String? value) {
+    final confirmPassword = value ?? '';
+    if (confirmPassword.isEmpty) {
+      return 'Please confirm your password';
+    }
+    if (confirmPassword != _passwordController.text) {
+      return 'Passwords do not match';
+    }
+    return null;
+  }
+
+  Future<void> _handleSignup() async {
+    if (_isLoading) return;
+
+    final isValid = _formKey.currentState?.validate() ?? false;
+    if (!isValid) {
+      showErrorSnackbar(context, 'Please fix the highlighted fields');
+      return;
+    }
+
     setState(() {
       _isLoading = true;
     });
 
-    final username = usernameController.text.trim();
-    final email = emailController.text.trim();
-    final password = passwordController.text.trim();
-    final confirmPassword = confirmPasswordController.text.trim();
-
-    if (username.isEmpty ||
-        email.isEmpty ||
-        password.isEmpty ||
-        confirmPassword.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill in all fields')),
-      );
-      setState(() {
-        _isLoading = false;
-      });
-      return;
-    }
-
-    if (password != confirmPassword) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Passwords do not match')));
-      setState(() {
-        _isLoading = false;
-      });
-      return;
-    }
-
-    if (password.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password must be at least 6 characters')),
-      );
-      setState(() {
-        _isLoading = false;
-      });
-      return;
-    }
-
-    final supabase = Supabase.instance.client;
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
 
     try {
-      final response = await supabase.auth.signUp(
+      final response = await SupabaseHelper.player.signUpWithEmail(
         email: email,
         password: password,
       );
 
-      final userId = response.user?.id;
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
 
-      if (userId != null) {
-        await supabase.from('users').insert({'minecraft_username': username});
+      if (response.user == null) {
+        showErrorSnackbar(context, 'Signup failed. Please try again.');
+        return;
       }
 
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-        context.go('/home');
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Signup failed. Please try again. Error: $e')),
+      if (response.session == null) {
+        showInfoSnackbar(
+          context,
+          'Account created! Please check your email to confirm before logging in.',
+          duration: const Duration(seconds: 4),
         );
-        setState(() {
-          _isLoading = false;
-        });
+        context.go('/login');
+        return;
       }
+
+      showSuccessSnackbar(context, 'Account created! Complete your setup.');
+      context.go('/login/signup/account_setup');
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      showErrorSnackbar(context, e.message);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      showErrorSnackbar(context, 'Signup failed. Please try again.');
     }
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
   }
 }

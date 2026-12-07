@@ -1,3 +1,11 @@
+import 'package:economycraft/classes/mixins/snackbar_service.dart';
+import 'package:economycraft/screens/login/widgets/auth_card_shell.dart';
+import 'package:economycraft/screens/login/widgets/auth_email_field.dart';
+import 'package:economycraft/screens/login/widgets/auth_password_field.dart';
+import 'package:economycraft/screens/login/widgets/auth_primary_button.dart';
+import 'package:economycraft/screens/login/widgets/remember_password_field.dart';
+import 'package:economycraft/services/supabase_helper.dart';
+import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,201 +17,156 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
-  TextEditingController emailController = TextEditingController();
-  TextEditingController passwordController = TextEditingController();
+class _LoginScreenState extends State<LoginScreen> with SnackbarService {
+  // ── State & Controllers ────────────────────────────────────────────────────
 
-  bool _isloading = false;
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+
+  bool _isLoading = false;
+
+  // ── Lifecycle ──────────────────────────────────────────────────────────────
 
   @override
   void initState() {
     super.initState();
-    // Initialize any necessary data or state here
   }
 
-  @override
-  void dispose() {
-    // Dispose of any controllers or resources here
-    emailController.dispose();
-    passwordController.dispose();
-    super.dispose();
-  }
+  // ── Build ──────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          Container(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage(
-                  'assets/images/background_images/quartz_background.png',
-                ),
-                fit: BoxFit.cover,
-              ),
+    return AuthCardShell(
+      title: 'Welcome Back',
+      subtitle: 'Log in with your email and password to access your account.',
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AuthEmailField(controller: _emailController),
+            const SizedBox(height: 14),
+            AuthPasswordField(
+              controller: _passwordController,
+              labelText: 'Password',
+              prefixIcon: Icons.lock_outline,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.password],
+              validator: _validatePassword,
+              onSubmitted: (_) => _handleLogin(),
             ),
-          ),
-          Center(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.8),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              padding: const EdgeInsets.all(20),
-              constraints: const BoxConstraints(maxWidth: 400, maxHeight: 600),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 160,
-                    height: 110,
-                    decoration: const BoxDecoration(
-                      image: DecorationImage(
-                        image: AssetImage('assets/images/logo.png'),
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text(
-                        'Mine',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Color.fromARGB(255, 74, 237, 217),
-                        ),
-                      ),
-                      const Text(
-                        'Exchange',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Color.fromARGB(255, 23, 221, 97),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: emailController,
-                    decoration: InputDecoration(
-                      labelText: 'Email',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: passwordController,
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    obscureText: true,
-                  ),
-                  const SizedBox(height: 20),
-                  ElevatedButton(
-                    onPressed: () async {
-                      if (_isloading) return; // Prevent multiple taps
-                      await _login();
-                    },
-                    child:
-                        !_isloading
-                            ? Text('Login')
-                            : const CircularProgressIndicator(
-                              color: Colors.white,
-                            ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextButton(
-                    onPressed: () {
-                      // Handle sign up logic here
-                      // For example, navigate to the sign-up screen
-                      context.go('/login/signup');
-                    },
-                    child: const Text('Sign Up'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextButton(
-                    onPressed: () {
-                      // Handle forgot password logic here
-                      // For example, navigate to the forgot password screen
-                    },
-                    child: const Text('Forgot Password?'),
-                  ),
-                ],
-              ),
+            const SizedBox(height: 8),
+            _buildOptionsRow(),
+            const SizedBox(height: 18),
+            AuthPrimaryButton(
+              label: 'Login',
+              isLoading: _isLoading,
+              onPressed: _handleLogin,
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            _buildSignupRedirectButton(),
+          ],
+        ),
       ),
     );
   }
 
-  Future<void> _login() async {
-    setState(() {
-      _isloading = true;
-    });
+  Widget _buildOptionsRow() {
+    return Row(
+      children: [
+        const Expanded(child: RememberPasswordField()),
+        TextButton(
+          onPressed: _isLoading ? null : _handleForgotPassword,
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.diamondBlueDark,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
+          child: const Text('Forgot Password?'),
+        ),
+      ],
+    );
+  }
 
-    final email = emailController.text.trim();
-    final password = passwordController.text.trim();
+  Widget _buildSignupRedirectButton() {
+    return TextButton(
+      onPressed: _isLoading ? null : () => context.go('/login/signup'),
+      style: TextButton.styleFrom(foregroundColor: AppColors.diamondBlueDark),
+      child: const Text("Don't have an account? Sign Up"),
+    );
+  }
 
-    if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your email and password')),
-      );
+  // ── Validation & Actions ───────────────────────────────────────────────────
 
-      setState(() {
-        _isloading = false;
-      });
+  String? _validatePassword(String? value) {
+    if ((value ?? '').isEmpty) {
+      return 'Please enter your password';
+    }
+    return null;
+  }
 
+  void _handleForgotPassword() {
+    showInfoSnackbar(
+      context,
+      'Password reset is not available yet. Please contact an admin.',
+    );
+  }
+
+  Future<void> _handleLogin() async {
+    if (_isLoading) return;
+
+    final isValid = _formKey.currentState?.validate() ?? false;
+    if (!isValid) {
+      showErrorSnackbar(context, 'Please enter your email and password');
       return;
     }
 
+    setState(() {
+      _isLoading = true;
+    });
+
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
     try {
-      // Perform login using Supabase or your authentication method
-      final response = await Supabase.instance.client.auth.signInWithPassword(
+      final response = await SupabaseHelper.player.signInWithEmail(
         email: email,
         password: password,
       );
 
-      if (mounted) {
-        if (response.user != null) {
-          setState(() {
-            _isloading = false;
-          });
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
 
-          // Login successful, navigate to home screen
-          context.go('/home');
-        } else {
-          // Handle login error
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Login failed. Please check your credentials.'),
-            ),
-          );
-          setState(() {
-            _isloading = false;
-          });
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        // Handle any exceptions that occur during login
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('An error occurred. Please try again.')),
+      if (response.user != null) {
+        context.go('/home');
+      } else {
+        showErrorSnackbar(
+          context,
+          'Login failed. Please check your credentials.',
         );
       }
+    } on AuthException catch (e) {
+      if (!mounted) return;
       setState(() {
-        _isloading = false;
+        _isLoading = false;
       });
+      showErrorSnackbar(context, e.message);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      showErrorSnackbar(context, 'An error occurred. Please try again.');
     }
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 }

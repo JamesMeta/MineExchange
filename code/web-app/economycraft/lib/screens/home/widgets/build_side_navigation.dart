@@ -1,3 +1,4 @@
+import 'package:economycraft/common_widgets/confirmation_dialog_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -204,50 +205,12 @@ class _BuildSideNavigationState extends State<BuildSideNavigation> {
     showDialog(
       context: context,
       builder: (context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.red[50],
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(Icons.logout, color: Colors.red[400], size: 20),
-              ),
-              const SizedBox(width: 12),
-              const Text('Confirm Logout'),
-            ],
-          ),
-          content: const Text(
-            'Are you sure you want to logout from MineExchange? Any unsaved changes may be lost.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              style: TextButton.styleFrom(foregroundColor: Colors.grey[700]),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton.icon(
-              onPressed: () {
-                Navigator.of(context).pop();
-                logout();
-              },
-              icon: const Icon(Icons.logout, size: 16),
-              label: const Text('Logout'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red[400],
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-              ),
-            ),
-          ],
+        return ConfirmationDialogWidget(
+          title: "Logout?",
+          content: "Are you sure you want to logout?",
+          confirmButtonText: "Logout",
+          cancelButtonText: "Cancel",
+          isDestructiveAction: false,
         );
       },
     );

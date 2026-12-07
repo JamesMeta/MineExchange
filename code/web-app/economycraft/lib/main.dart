@@ -5,6 +5,7 @@ import 'package:economycraft/screens/inventory/view_inventory_screen.dart';
 import 'package:economycraft/screens/loan/create/create_loan_screen.dart';
 import 'package:economycraft/screens/loan/loan_screen.dart';
 import 'package:economycraft/screens/loan/view/view_loan_screen.dart';
+import 'package:economycraft/screens/login/account_setup_screen.dart';
 import 'package:economycraft/screens/stock_market/stock_market_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -239,6 +240,14 @@ final GoRouter _router = GoRouter(
           builder: (BuildContext context, GoRouterState state) {
             return const SignupScreen();
           },
+          routes: [
+            GoRoute(
+              path: 'account_setup',
+              builder: (BuildContext context, GoRouterState state) {
+                return const AccountSetupScreen();
+              },
+            ),
+          ],
         ),
       ],
     ),
@@ -247,14 +256,22 @@ final GoRouter _router = GoRouter(
     final session = Supabase.instance.client.auth.currentSession;
 
     final isLoggingIn = state.matchedLocation.startsWith('/login');
+    final isAccountSetup =
+        state.matchedLocation == '/login/signup/account_setup';
 
     // If user is not logged in, and they're NOT at a login-related route -> redirect to login
     if (session == null && !isLoggingIn) {
       return '/login';
     }
 
-    // If user IS logged in, and they are trying to access a login-related route -> redirect to home
-    if (session != null && isLoggingIn) {
+    // Require completing signup before accessing account setup
+    if (session == null && isAccountSetup) {
+      return '/login/signup';
+    }
+
+    // If user IS logged in, and they are trying to access a login-related route
+    // other than account setup -> redirect to home
+    if (session != null && isLoggingIn && !isAccountSetup) {
       return '/home';
     }
 

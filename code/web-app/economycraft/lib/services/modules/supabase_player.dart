@@ -501,4 +501,40 @@ class SupabasePlayer {
       return null;
     }
   }
+
+  //These are the names of all players that have joined the server, not just users that have logged into the web app.
+  Future<List<String>?> getAllJoinedPlayerNames() async {
+    try {
+      final response = await _client
+          .from('server_joins')
+          .select('minecraft_username');
+
+      if (response.isEmpty) {
+        return [];
+      }
+
+      return response
+          .map<String>((player) => player['minecraft_username'] ?? '')
+          .toList();
+    } catch (e) {
+      developer.log('Error fetching all joined player names: $e');
+      return null;
+    }
+  }
+
+  /// Registers a new user account with [email] and [password].
+  Future<AuthResponse> signUpWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    return _client.auth.signUp(email: email, password: password);
+  }
+
+  /// Signs in an existing user with [email] and [password].
+  Future<AuthResponse> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    return _client.auth.signInWithPassword(email: email, password: password);
+  }
 }
