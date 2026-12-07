@@ -537,4 +537,34 @@ class SupabasePlayer {
   }) async {
     return _client.auth.signInWithPassword(email: email, password: password);
   }
+
+  Future<bool> isUserSignupComplete() async {
+    try {
+      final user = _client.auth.currentUser;
+      if (user == null) {
+        return false;
+      }
+
+      final response =
+          await _client
+              .from('users')
+              .select('account_setup_complete')
+              .eq('user_id', user.id)
+              .limit(1)
+              .single();
+
+      if (response.isEmpty) {
+        return false;
+      }
+
+      return response['account_setup_complete'] as bool? ?? false;
+    } catch (e) {
+      developer.log('Error checking if user signup is complete: $e');
+      return false;
+    }
+  }
+
+  Future<bool> getCachedOrFetchSignupComplete() async {
+    return true;
+  }
 }

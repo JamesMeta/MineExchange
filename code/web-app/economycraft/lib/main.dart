@@ -252,30 +252,35 @@ final GoRouter _router = GoRouter(
       ],
     ),
   ],
-  redirect: (context, state) {
+  redirect: (context, state) async {
     final session = Supabase.instance.client.auth.currentSession;
+    final location = state.matchedLocation;
 
-    final isLoggingIn = state.matchedLocation.startsWith('/login');
-    final isAccountSetup =
-        state.matchedLocation == '/login/signup/account_setup';
+    final isLoginRootOrSignup =
+        location == '/login' || location == '/login/signup';
+    final isAccountSetup = location.startsWith('/login/signup/account_setup');
+    final isAnyLoginRoute = location.startsWith('/login');
 
-    // If user is not logged in, and they're NOT at a login-related route -> redirect to login
-    if (session == null && !isLoggingIn) {
-      return '/login';
+    // 1. Unauthenticated user trying to access protected or account-setup routes
+    if (session == null) {
+      if (isAccountSetup) return '/login/signup';
+      if (!isAnyLoginRoute) return '/login';
+      return null; // Stay on /login or /login/signup
     }
 
-    // Require completing signup before accessing account setup
-    if (session == null && isAccountSetup) {
-      return '/login/signup';
+    // 2. Authenticated user: check cached setup flag first before hitting Supabase
+    final isSignupComplete =
+        await SupabaseHelper.player.getCachedOrFetchSignupComplete();
+
+    if (!isSignupComplete) {
+      return isAccountSetup ? null : '/login/signup/account_setup';
     }
 
-    // If user IS logged in, and they are trying to access a login-related route
-    // other than account setup -> redirect to home
-    if (session != null && isLoggingIn && !isAccountSetup) {
+    // 3. Signup is complete: keep them off account_setup and /login routes
+    if (isAccountSetup || isAnyLoginRoute) {
       return '/home';
     }
 
-    // No redirect needed
     return null;
   },
   errorBuilder: (context, state) => const ErrorScreen(),
