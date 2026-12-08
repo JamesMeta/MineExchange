@@ -2,6 +2,7 @@ import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
 import 'package:economycraft/classes/modals/player.dart';
+import 'package:web/web.dart';
 
 class SupabasePlayer {
   static final _client = Supabase.instance.client;
@@ -564,7 +565,17 @@ class SupabasePlayer {
     }
   }
 
+  //TODO: Implement caching logic for signup completion status
   Future<bool> getCachedOrFetchSignupComplete() async {
-    return true;
+    final bool? response =
+        window.localStorage.getItem('signup_complete') == 'true';
+
+    if (response != null) {
+      return response;
+    } else {
+      final bool isComplete = await isUserSignupComplete();
+      window.localStorage.setItem('signup_complete', isComplete.toString());
+      return isComplete;
+    }
   }
 }
