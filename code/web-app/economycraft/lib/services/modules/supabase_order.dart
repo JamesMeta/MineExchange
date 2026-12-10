@@ -144,14 +144,14 @@ class SupabaseOrder {
     }
   }
 
-  Future<List<Order>> getOrdersMadeByUser(int userId) async {
+  Future<List<Order>> getOrdersUserIsBuyer() async {
     try {
-      final userRowId = userId;
+      final userRowId = await SupabaseHelper.player.getPlayerId();
       final response = await _client
           .from('orders')
           .select('''
       *,
-      companies:company_id(id, created_at, name, reputation, avatar_url, evaluation, slogan, is_public, user_id, verified, lot_number),
+      companies:company_id(id, created_at, name, reputation, avatar_url, evaluation, is_public, user_id, verified, visibility_factor, tax_rate, tax_income_daily, population),
       products:product_id(
         id,
         created_at,
@@ -200,19 +200,7 @@ class SupabaseOrder {
                 player: Player.fromMap(product['users']),
                 isSell: product['is_sell'] ?? false,
               ),
-              company: Company(
-                id: company['id'],
-                name: company['name'],
-                slogan: company['slogan'],
-                avatarUrl: company['avatar_url'],
-                reputation: company['reputation'],
-                evaluation: company['evaluation'],
-                isPublic: company['is_public'],
-                userId: company['user_id'],
-                createdAt: DateTime.parse(company['created_at']),
-                lotNumber: company['lot_number'],
-                verified: company['verified'],
-              ),
+              company: Company.fromMap(company),
             );
           }).toList();
       return orders;
@@ -222,13 +210,15 @@ class SupabaseOrder {
     }
   }
 
-  Future<List<Order>> getOrdersMadeForCompany(int companyId) async {
+  Future<List<Order>> getOrdersUserIsSeller() async {
+    final rowId = await SupabaseHelper.player.getPlayerId();
+
     try {
       final response = await _client
           .from('orders')
           .select('''
             *,
-            companies:company_id(id, created_at, name, reputation, avatar_url, evaluation, slogan, is_public, user_id, verified, lot_number),
+            companies:company_id(id, created_at, name, reputation, avatar_url, evaluation, is_public, user_id, verified, visibility_factor, tax_rate, tax_income_daily, population),
             products:product_id(
               id,
               created_at,
@@ -240,7 +230,7 @@ class SupabaseOrder {
               valid_market_items:market_item_id(*),
               users:user_id(*),
               is_sell)''')
-          .eq('company_id', companyId)
+          .eq("seller_id", rowId)
           .order('created_at', ascending: false);
       if (response.isEmpty) {
         return [];
@@ -273,19 +263,7 @@ class SupabaseOrder {
                 player: Player.fromMap(product['users']),
                 isSell: product['is_sell'] ?? false,
               ),
-              company: Company(
-                id: company['id'],
-                name: company['name'],
-                slogan: company['slogan'],
-                avatarUrl: company['avatar_url'],
-                reputation: company['reputation'],
-                evaluation: company['evaluation'],
-                isPublic: company['is_public'],
-                userId: company['user_id'],
-                createdAt: DateTime.parse(company['created_at']),
-                lotNumber: company['lot_number'],
-                verified: company['verified'],
-              ),
+              company: Company.fromMap(company),
             );
           }).toList();
       return orders;

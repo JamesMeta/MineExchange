@@ -265,26 +265,6 @@ class _CompanyPageBackendScreenState extends State<CompanyPageBackendScreen> {
                                     ),
                                     const SizedBox(height: 16),
 
-                                    // Company slogan with edit button
-                                    BuildEditableFieldWidget(
-                                      label: 'Company Slogan',
-                                      value: widget.company?.slogan ?? '',
-                                      onEdit: () {
-                                        showDialog(
-                                          context: context,
-                                          builder:
-                                              (
-                                                context,
-                                              ) => BuildEditDialogWidget(
-                                                title: 'Update Company Slogan',
-                                                initialValue:
-                                                    widget.company?.slogan ??
-                                                    '',
-                                                onSave: _updateCompanySlogan,
-                                              ),
-                                        );
-                                      },
-                                    ),
                                     const SizedBox(height: 16),
 
                                     // Company status with toggle button
@@ -853,24 +833,6 @@ class _CompanyPageBackendScreenState extends State<CompanyPageBackendScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Company name updated successfully')),
-        );
-      }
-    }
-  }
-
-  Future<void> _updateCompanySlogan(String newSlogan) async {
-    if (widget.company != null) {
-      await SupabaseHelper.company.updateCompanySlogan(
-        widget.company!.id,
-        newSlogan,
-      );
-      setState(() {
-        widget.company!.slogan = newSlogan;
-      });
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Company slogan updated successfully')),
         );
       }
     }

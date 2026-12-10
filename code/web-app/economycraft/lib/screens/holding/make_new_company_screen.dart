@@ -11,8 +11,6 @@ class MakeNewCompanyScreen extends StatefulWidget {
 
 class _MakeNewCompanyScreenState extends State<MakeNewCompanyScreen> {
   final TextEditingController companyNameController = TextEditingController();
-  final TextEditingController sloganController = TextEditingController();
-  final TextEditingController lotNumberController = TextEditingController();
   bool notificationEnabled = false;
   bool isLoading = false;
   String companyAvatarUrl =
@@ -21,8 +19,6 @@ class _MakeNewCompanyScreenState extends State<MakeNewCompanyScreen> {
   @override
   void dispose() {
     companyNameController.dispose();
-    sloganController.dispose();
-    lotNumberController.dispose();
     super.dispose();
   }
 
@@ -242,29 +238,6 @@ class _MakeNewCompanyScreenState extends State<MakeNewCompanyScreen> {
                                 icon: Icons.business,
                                 isRequired: true,
                               ),
-                              const SizedBox(height: 16),
-
-                              // Company Slogan Field
-                              _buildFormField(
-                                controller: sloganController,
-                                label: 'Company Slogan',
-                                hint: 'A catchy phrase about your business',
-                                icon: Icons.format_quote,
-                                isRequired: true,
-                              ),
-                              const SizedBox(height: 16),
-
-                              // Lot Number Field
-                              _buildFormField(
-                                controller: lotNumberController,
-                                label: 'Lot Number',
-                                hint: 'Enter your in-game lot number',
-                                icon: Icons.place,
-                                isRequired: true,
-                                keyboardType: TextInputType.number,
-                                helperText:
-                                    'The lot identifier for your company in-game',
-                              ),
                               const SizedBox(height: 25),
 
                               // Notifications toggle
@@ -334,12 +307,8 @@ class _MakeNewCompanyScreenState extends State<MakeNewCompanyScreen> {
                                           ? null
                                           : () async {
                                             if (companyNameController
-                                                    .text
-                                                    .isEmpty ||
-                                                sloganController.text.isEmpty ||
-                                                lotNumberController
-                                                    .text
-                                                    .isEmpty) {
+                                                .text
+                                                .isEmpty) {
                                               ScaffoldMessenger.of(
                                                 context,
                                               ).showSnackBar(
@@ -356,8 +325,6 @@ class _MakeNewCompanyScreenState extends State<MakeNewCompanyScreen> {
                                             setState(() {
                                               isLoading = true;
                                             });
-
-                                            await _createCompany();
 
                                             if (mounted) {
                                               setState(() {
@@ -526,85 +493,6 @@ class _MakeNewCompanyScreenState extends State<MakeNewCompanyScreen> {
         );
       }
     });
-  }
-
-  Future<void> _createCompany() async {
-    String companyName = companyNameController.text;
-    String slogan = sloganController.text;
-    String lotNumber = lotNumberController.text;
-
-    try {
-      // Validate inputs
-      int? lotNumberInt = int.tryParse(lotNumber);
-      if (lotNumberInt == null) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please enter a valid lot number (numbers only).'),
-            backgroundColor: Colors.red,
-          ),
-        );
-        return;
-      }
-
-      // Check for existing lot number and company name
-      final validLot = await SupabaseHelper.company.checkForLotNumber(
-        lotNumberInt,
-      );
-      if (!mounted) return;
-
-      final validCompanyName = await SupabaseHelper.company.checkForCompanyName(
-        companyName,
-      );
-      if (!mounted) return;
-
-      if (validLot && validCompanyName) {
-        // Create the company in the database
-        await SupabaseHelper.company.createCompany(
-          companyName,
-
-          companyAvatarUrl,
-        );
-
-        if (!mounted) return;
-
-        // Show success message
-        _showInformationDialog();
-      } else {
-        // Show error messages
-        if (!validLot && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Lot number is already taken by another company. If you believe this is an error, please contact an administrator.',
-              ),
-              backgroundColor: Colors.red,
-              duration: Duration(seconds: 5),
-            ),
-          );
-        }
-
-        if (!validCompanyName && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Company name already exists. Please choose a different name.',
-              ),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error creating company: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
   }
 
   void _showInformationDialog() {

@@ -162,16 +162,7 @@ class _SellHoldingScreenState extends State<SellHoldingScreen> {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                widget.share.company?.slogan ?? '',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey[600],
-                  fontStyle: FontStyle.italic,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+
               const SizedBox(height: 8),
               Row(
                 children: [

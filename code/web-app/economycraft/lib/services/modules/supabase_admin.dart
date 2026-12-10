@@ -92,20 +92,7 @@ class SupabaseAdmin {
       }
       final List<Company> companies =
           response.map<Company>((company) {
-            return Company(
-              id: company['id'],
-              name: company['name'],
-              slogan: company['slogan'],
-              avatarUrl: company['avatar_url'],
-              reputation: company['reputation']?.toDouble() ?? 0.0,
-              evaluation: company['evaluation']?.toDouble() ?? 0.0,
-              isPublic: company['is_public'] ?? false,
-              userId: company['user_id'],
-              createdAt: DateTime.parse(company['created_at']),
-              lotNumber: company['lot_number'] ?? 0,
-              verified: company['verified'] ?? false,
-              visibilityFactor: company['visibility_factor']?.toDouble() ?? 0.0,
-            );
+            return Company.fromMap(company);
           }).toList();
       return companies;
     } catch (e) {

@@ -58,32 +58,11 @@ final GoRouter _router = GoRouter(
       },
       routes: [
         GoRoute(
-          path: 'holdings',
+          path: 'colony',
           builder: (BuildContext context, GoRouterState state) {
-            return const HoldingsScreen();
+            final data = state.extra as Company;
+            return CompanyPageBackendScreen(company: data);
           },
-          routes: [
-            GoRoute(
-              path: 'backend',
-              builder: (BuildContext context, GoRouterState state) {
-                final data = state.extra as Company;
-                return CompanyPageBackendScreen(company: data);
-              },
-            ),
-            GoRoute(
-              path: 'make_new_company',
-              builder: (BuildContext context, GoRouterState state) {
-                return const MakeNewCompanyScreen();
-              },
-            ),
-            GoRoute(
-              path: 'sell_share',
-              builder: (BuildContext context, GoRouterState state) {
-                final data = state.extra as Share;
-                return SellHoldingScreen(share: data);
-              },
-            ),
-          ],
         ),
         GoRoute(
           path: 'admin',
@@ -163,31 +142,8 @@ final GoRouter _router = GoRouter(
           builder: (BuildContext context, GoRouterState state) {
             return const MarketScreen();
           },
-          routes: [
-            GoRoute(
-              path: 'company_page',
-              builder: (BuildContext context, GoRouterState state) {
-                final data = state.extra as Company;
-                return CompanyPageScreen(company: data);
-              },
-            ),
-          ],
         ),
-        GoRoute(
-          path: 'stock_market',
-          builder: (BuildContext context, GoRouterState state) {
-            return const StockMarketScreen();
-          },
-          routes: [
-            GoRoute(
-              path: 'sell_share',
-              builder: (BuildContext context, GoRouterState state) {
-                final data = state.extra as Share;
-                return SellHoldingScreen(share: data);
-              },
-            ),
-          ],
-        ),
+
         GoRoute(
           path: 'profile',
           builder: (BuildContext context, GoRouterState state) {
@@ -198,19 +154,6 @@ final GoRouter _router = GoRouter(
           path: 'server_info',
           builder: (BuildContext context, GoRouterState state) {
             return const ServerInfoScreen();
-          },
-        ),
-        GoRoute(
-          path: 'withdrawl_deposit_funds',
-          builder: (BuildContext context, GoRouterState state) {
-            return const WithdrawlDepositFundsScreen();
-          },
-        ),
-
-        GoRoute(
-          path: 'shopping_cart',
-          builder: (BuildContext context, GoRouterState state) {
-            return const ShoppingCartScreen();
           },
         ),
       ],
