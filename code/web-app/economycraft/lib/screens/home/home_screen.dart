@@ -5,7 +5,6 @@ import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:economycraft/common_widgets/shopping_cart_widget.dart';
 import 'package:intl/intl.dart';
 import 'dart:developer' as developer;
 
@@ -19,15 +18,9 @@ class MyHomePage extends StatefulWidget {
 class _MyHomePageState extends State<MyHomePage> {
   final currencyFormat = NumberFormat.currency(symbol: '\$', decimalDigits: 2);
 
-  // Cached data to prevent unnecessary database calls
-  late double? _userBalance;
-  late String? _userName;
-  late String? _userAvatarUrl;
-
   @override
   void initState() {
     super.initState();
-    fetchUserData();
   }
 
   @override
@@ -70,10 +63,6 @@ class _MyHomePageState extends State<MyHomePage> {
   Future<Map<String, dynamic>?> fetchUserData() async {
     final response = await SupabaseHelper.player.getUserData();
 
-    _userBalance = response?['balance'] as double?;
-    _userName = response?['name'] as String?;
-    _userAvatarUrl = response?['avatar_url'] as String?;
-
     return response;
   }
 
@@ -96,7 +85,7 @@ class _MyHomePageState extends State<MyHomePage> {
     return await SupabaseHelper.home.getNetworthvsTime();
   }
 
-  Future<Company?> fetchUserCompanies() async {
+  Future<Company?> fetchUserColony() async {
     final response = await SupabaseHelper.company.getUsersColony();
     return response;
   }
