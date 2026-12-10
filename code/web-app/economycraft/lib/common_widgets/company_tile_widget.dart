@@ -129,12 +129,7 @@ class CompanyTileWidget extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      company.slogan,
-                      style: const TextStyle(fontSize: 14, color: Colors.grey),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 2,
-                    ),
+
                     const SizedBox(height: 8),
                     Row(
                       children: [

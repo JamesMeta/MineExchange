@@ -94,9 +94,9 @@ class SupabaseShare {
           .select('''
           *,
           companies:company_id (
-            id, name, slogan, avatar_url, reputation, 
-            evaluation, is_public, user_id, created_at, 
-            lot_number, verified
+            id, name, avatar_url, reputation,
+            evaluation, is_public, user_id, created_at,
+            verified, visibility_factor, tax_rate, tax_income_daily, population
           ),
           company_share:share_id (
             id, value, number_of_shares, is_public
@@ -125,21 +125,7 @@ class SupabaseShare {
               isPublic: companyShareData['is_public'] ?? false,
               numberOfShares: companyShareData['number_of_shares'] ?? 0,
               company:
-                  companyData != null
-                      ? Company(
-                        id: companyData['id'],
-                        name: companyData['name'],
-                        slogan: companyData['slogan'],
-                        avatarUrl: companyData['avatar_url'],
-                        reputation: companyData['reputation'],
-                        evaluation: companyData['evaluation'],
-                        isPublic: companyData['is_public'],
-                        userId: companyData['user_id'],
-                        createdAt: DateTime.parse(companyData['created_at']),
-                        lotNumber: companyData['lot_number'] ?? 0,
-                        verified: companyData['verified'] ?? false,
-                      )
-                      : null,
+                  companyData != null ? Company.fromMap(companyData) : null,
               companyShareId: companyShareData['id'],
             );
           }).toList();
@@ -278,9 +264,9 @@ class SupabaseShare {
           .select('''
           *,
           companies:company_id (
-            id, name, slogan, avatar_url, reputation, 
-            evaluation, is_public, user_id, created_at, 
-            lot_number, verified
+            id, name, avatar_url, reputation,
+            evaluation, is_public, user_id, created_at,
+            verified, visibility_factor, tax_rate, tax_income_daily, population
           ),
           company_share:share_id (
             id, value, number_of_shares, is_public
@@ -311,21 +297,7 @@ class SupabaseShare {
               isPublic: companyShareData['is_public'] ?? false,
               numberOfShares: companyShareData['number_of_shares'] ?? 0,
               company:
-                  companyData != null
-                      ? Company(
-                        id: companyData['id'],
-                        name: companyData['name'],
-                        slogan: companyData['slogan'],
-                        avatarUrl: companyData['avatar_url'],
-                        reputation: companyData['reputation'],
-                        evaluation: companyData['evaluation'],
-                        isPublic: companyData['is_public'],
-                        userId: companyData['user_id'],
-                        createdAt: DateTime.parse(companyData['created_at']),
-                        lotNumber: companyData['lot_number'] ?? 0,
-                        verified: companyData['verified'] ?? false,
-                      )
-                      : null,
+                  companyData != null ? Company.fromMap(companyData) : null,
               companyShareId: companyShareData['id'],
             );
           }).toList();
@@ -564,7 +536,7 @@ class SupabaseShare {
           await _client
               .from('shares')
               .select(
-                "*, company_share:share_id (id, value, is_public, number_of_shares), companies:company_id (id, name, slogan, avatar_url, reputation, evaluation, is_public, user_id, created_at, lot_number, verified)",
+                "*, company_share:share_id (id, value, is_public, number_of_shares), companies:company_id (id, name, avatar_url, reputation, evaluation, is_public, user_id, created_at, verified, visibility_factor, tax_rate, tax_income_daily, population)",
               )
               .eq('id', shareId)
               .limit(1)
@@ -588,22 +560,7 @@ class SupabaseShare {
         userId: response['user_id'],
         isPublic: companyShareData['is_public'] ?? false,
         numberOfShares: companyShareData['number_of_shares'] ?? 0,
-        company:
-            companyData != null
-                ? Company(
-                  id: companyData['id'],
-                  name: companyData['name'],
-                  slogan: companyData['slogan'],
-                  avatarUrl: companyData['avatar_url'],
-                  reputation: companyData['reputation'],
-                  evaluation: companyData['evaluation'],
-                  isPublic: companyData['is_public'],
-                  userId: companyData['user_id'],
-                  createdAt: DateTime.parse(companyData['created_at']),
-                  lotNumber: companyData['lot_number'] ?? 0,
-                  verified: companyData['verified'] ?? false,
-                )
-                : null,
+        company: companyData != null ? Company.fromMap(companyData) : null,
         companyShareId: companyShareData['id'],
       );
     } catch (e) {

@@ -21,9 +21,6 @@ class _AdminScreenState extends State<AdminScreen>
 
   // Form controllers
   final TextEditingController _companyNameController = TextEditingController();
-  final TextEditingController _companyDescriptionController =
-      TextEditingController();
-  final TextEditingController _lotNumberController = TextEditingController();
   final TextEditingController _userIdController = TextEditingController();
   final TextEditingController _splitFactorController = TextEditingController();
   final TextEditingController _visibilityFactorController =
@@ -65,8 +62,6 @@ class _AdminScreenState extends State<AdminScreen>
   void dispose() {
     _tabController.dispose();
     _companyNameController.dispose();
-    _companyDescriptionController.dispose();
-    _lotNumberController.dispose();
     _userIdController.dispose();
     _splitFactorController.dispose();
     _visibilityFactorController.dispose();
@@ -228,13 +223,6 @@ class _AdminScreenState extends State<AdminScreen>
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
-                                    Text(
-                                      company.slogan,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        color: Colors.grey,
-                                      ),
-                                    ),
                                   ],
                                 ),
                               ),
@@ -264,13 +252,6 @@ class _AdminScreenState extends State<AdminScreen>
                           const Divider(height: 24),
                           Row(
                             children: [
-                              Expanded(
-                                child: ListTile(
-                                  title: const Text('Lot Number'),
-                                  subtitle: Text('${company.lotNumber}'),
-                                  dense: true,
-                                ),
-                              ),
                               Expanded(
                                 child: ListTile(
                                   title: const Text('Visibility Factor'),
@@ -641,41 +622,13 @@ class _AdminScreenState extends State<AdminScreen>
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
-                      controller: _companyDescriptionController,
+                      controller: _userIdController,
                       decoration: const InputDecoration(
-                        labelText: 'Company Slogan',
+                        labelText: 'User ID',
                         border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.description),
+                        prefixIcon: Icon(Icons.person),
                       ),
-                      maxLines: 2,
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _lotNumberController,
-                            decoration: const InputDecoration(
-                              labelText: 'Lot Number',
-                              border: OutlineInputBorder(),
-                              prefixIcon: Icon(Icons.place),
-                            ),
-                            keyboardType: TextInputType.number,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _userIdController,
-                            decoration: const InputDecoration(
-                              labelText: 'User ID',
-                              border: OutlineInputBorder(),
-                              prefixIcon: Icon(Icons.person),
-                            ),
-                            keyboardType: TextInputType.number,
-                          ),
-                        ),
-                      ],
+                      keyboardType: TextInputType.number,
                     ),
                     const SizedBox(height: 24),
                     SwitchListTile(
@@ -700,8 +653,6 @@ class _AdminScreenState extends State<AdminScreen>
                         label: const Text('Create Company'),
                         onPressed: () {
                           if (_companyNameController.text.isEmpty ||
-                              _companyDescriptionController.text.isEmpty ||
-                              _lotNumberController.text.isEmpty ||
                               _userIdController.text.isEmpty) {
                             _showErrorSnackbar(
                               'Please fill in all required fields',
@@ -709,17 +660,7 @@ class _AdminScreenState extends State<AdminScreen>
                             return;
                           }
 
-                          final lotNumber = int.tryParse(
-                            _lotNumberController.text,
-                          );
                           final userId = int.tryParse(_userIdController.text);
-
-                          if (lotNumber == null) {
-                            _showErrorSnackbar(
-                              'Please enter a valid lot number',
-                            );
-                            return;
-                          }
 
                           if (userId == null) {
                             _showErrorSnackbar('Please enter a valid user ID');
@@ -728,17 +669,13 @@ class _AdminScreenState extends State<AdminScreen>
 
                           createCompanyForUser(
                             _companyNameController.text,
-                            _companyDescriptionController.text,
                             _companyAvatarUrl,
-                            lotNumber,
                             _notificationEnabled,
                             userId,
                           );
 
                           // Clear form fields after submission
                           _companyNameController.clear();
-                          _companyDescriptionController.clear();
-                          _lotNumberController.clear();
                           _userIdController.clear();
                           setState(() {
                             _companyAvatarUrl =
@@ -1877,16 +1814,13 @@ class _AdminScreenState extends State<AdminScreen>
 
   Future<void> createCompanyForUser(
     String name,
-    String slogan,
     String companyAvatarUrl,
-    int lotNumber,
     bool notificationEnabled,
     int userId,
   ) async {
     try {
       final success = await SupabaseHelper.company.createCompany(
         name,
-
         companyAvatarUrl,
       );
       if (success) {

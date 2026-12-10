@@ -65,7 +65,7 @@ class SupabaseHome {
       final response = await _client
           .from('shares')
           .select(
-            "*, company_share:share_id (id, value, is_public, number_of_shares), companies:company_id (id, name, slogan, avatar_url, reputation, evaluation, is_public, user_id, created_at, lot_number, verified)",
+            "*, company_share:share_id (id, value, is_public, number_of_shares), companies:company_id (id, name, avatar_url, reputation, evaluation, is_public, user_id, created_at, verified, visibility_factor, tax_rate, tax_income_daily, population)",
           )
           .eq('share_id', companyShareId)
           .limit(1);
@@ -85,22 +85,7 @@ class SupabaseHome {
         userId: responseData['user_id'],
         isPublic: companyShareData['is_public'] ?? false,
         numberOfShares: companyShareData['number_of_shares'] ?? 0,
-        company:
-            companyData != null
-                ? Company(
-                  id: companyData['id'],
-                  name: companyData['name'],
-                  slogan: companyData['slogan'],
-                  avatarUrl: companyData['avatar_url'],
-                  reputation: companyData['reputation'],
-                  evaluation: companyData['evaluation'],
-                  isPublic: companyData['is_public'],
-                  userId: companyData['user_id'],
-                  createdAt: DateTime.parse(companyData['created_at']),
-                  lotNumber: companyData['lot_number'] ?? 0,
-                  verified: companyData['verified'] ?? false,
-                )
-                : null,
+        company: companyData != null ? Company.fromMap(companyData) : null,
         companyShareId: companyShareData['id'],
       );
     } catch (e) {
@@ -238,7 +223,7 @@ class SupabaseHome {
 
       final List<Future<List<Order>>> futures =
           companies.map((company) {
-            return SupabaseHelper.order.getOrdersMadeForCompany(company.id);
+            return SupabaseHelper.order.getOrdersUserIsSeller();
           }).toList();
 
       final List<List<Order>> nestedOrders = await Future.wait(futures);
