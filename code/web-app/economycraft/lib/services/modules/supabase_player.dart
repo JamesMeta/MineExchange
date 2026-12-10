@@ -2,7 +2,6 @@ import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
 import 'package:economycraft/classes/modals/player.dart';
-import 'package:web/web.dart';
 
 class SupabasePlayer {
   static final _client = Supabase.instance.client;
@@ -500,82 +499,6 @@ class SupabasePlayer {
     } catch (e) {
       developer.log('Error fetching player weekly income: $e');
       return null;
-    }
-  }
-
-  //These are the names of all players that have joined the server, not just users that have logged into the web app.
-  Future<List<String>?> getAllJoinedPlayerNames() async {
-    try {
-      final response = await _client
-          .from('server_joins')
-          .select('minecraft_username');
-
-      if (response.isEmpty) {
-        return [];
-      }
-
-      return response
-          .map<String>((player) => player['minecraft_username'] ?? '')
-          .toList();
-    } catch (e) {
-      developer.log('Error fetching all joined player names: $e');
-      return null;
-    }
-  }
-
-  /// Registers a new user account with [email] and [password].
-  Future<AuthResponse> signUpWithEmail({
-    required String email,
-    required String password,
-  }) async {
-    return _client.auth.signUp(email: email, password: password);
-  }
-
-  /// Signs in an existing user with [email] and [password].
-  Future<AuthResponse> signInWithEmail({
-    required String email,
-    required String password,
-  }) async {
-    return _client.auth.signInWithPassword(email: email, password: password);
-  }
-
-  Future<bool> isUserSignupComplete() async {
-    try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
-        return false;
-      }
-
-      final response =
-          await _client
-              .from('users')
-              .select('account_setup_complete')
-              .eq('user_id', user.id)
-              .limit(1)
-              .single();
-
-      if (response.isEmpty) {
-        return false;
-      }
-
-      return response['account_setup_complete'] as bool? ?? false;
-    } catch (e) {
-      developer.log('Error checking if user signup is complete: $e');
-      return false;
-    }
-  }
-
-  //TODO: Implement caching logic for signup completion status
-  Future<bool> getCachedOrFetchSignupComplete() async {
-    final bool? response =
-        window.localStorage.getItem('signup_complete') == 'true';
-
-    if (response != null) {
-      return response;
-    } else {
-      final bool isComplete = await isUserSignupComplete();
-      window.localStorage.setItem('signup_complete', isComplete.toString());
-      return isComplete;
     }
   }
 }

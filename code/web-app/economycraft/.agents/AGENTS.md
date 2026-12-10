@@ -14,3 +14,4 @@ These are the rules I expect you to follow when working on the EconomyCraft proj
 13. Define widgets that can be used across the app in /lib/common_widgets
 14. Use router APIs instead of Navigator: Navigate with context.go (and standard router helpers used in the project) rather than imperative Navigator calls, reuse existing route definitions/paths, and check context.mounted after any await before navigating.
 15. Use /lib/common_widgets/confirmation_dialog_widget.dart for any simple true or false confirmation dialog.
+16. This project now uses colonies to reference what is still called companies in the postgres table. There will still be alot of functions that use company instead of colony but they are functionally the same thing just from a previous version of this app.

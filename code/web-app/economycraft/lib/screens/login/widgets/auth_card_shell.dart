@@ -62,9 +62,7 @@ class AuthCardShell extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         image: DecorationImage(
-          image: AssetImage(
-            'assets/images/background_images/quartz_background.png',
-          ),
+          image: AssetImage('assets/images/sofm.png'),
           fit: BoxFit.cover,
         ),
       ),

@@ -270,7 +270,7 @@ final GoRouter _router = GoRouter(
 
     // 2. Authenticated user: check cached setup flag first before hitting Supabase
     final isSignupComplete =
-        await SupabaseHelper.player.getCachedOrFetchSignupComplete();
+        await SupabaseHelper.login.getCachedOrFetchSignupComplete();
 
     if (!isSignupComplete) {
       return isAccountSetup ? null : '/login/signup/account_setup';
@@ -294,20 +294,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp.router(
       title: 'EconomyCraft',
       routerConfig: _router,
-      theme: ThemeData(
-        fontFamily: 'Minecraft',
-        // colorScheme: ColorScheme(
-        //   brightness: Brightness.light,
-        //   primary: Color.fromARGB(255, 74, 237, 217),
-        //   onPrimary: Colors.white,
-        //   secondary: Color.fromARGB(255, 23, 221, 97),
-        //   onSecondary: Colors.white,
-        //   error: Colors.red,
-        //   onError: Colors.white,
-        //   surface: Colors.white,
-        //   onSurface: Colors.black,
-        // ),
-      ),
+      theme: ThemeData(fontFamily: 'Minecraft'),
     );
   }
 }

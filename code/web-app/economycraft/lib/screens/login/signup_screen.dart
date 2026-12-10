@@ -134,7 +134,7 @@ class _SignupScreenState extends State<SignupScreen> with SnackbarService {
     final password = _passwordController.text;
 
     try {
-      final response = await SupabaseHelper.player.signUpWithEmail(
+      final response = await SupabaseHelper.login.signUpWithEmail(
         email: email,
         password: password,
       );
@@ -149,17 +149,14 @@ class _SignupScreenState extends State<SignupScreen> with SnackbarService {
         return;
       }
 
+      await SupabaseHelper.login.createNewPlayer();
+      if (!mounted) return;
+
       if (response.session == null) {
-        showInfoSnackbar(
-          context,
-          'Account created! Please check your email to confirm before logging in.',
-          duration: const Duration(seconds: 4),
-        );
         context.go('/login');
         return;
       }
 
-      showSuccessSnackbar(context, 'Account created! Complete your setup.');
       context.go('/login/signup/account_setup');
     } on AuthException catch (e) {
       if (!mounted) return;

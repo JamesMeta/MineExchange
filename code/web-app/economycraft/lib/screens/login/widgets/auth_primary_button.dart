@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 class AuthPrimaryButton extends StatelessWidget {
   final String label;
   final bool isLoading;
-  final VoidCallback onPressed;
+
+  /// Passing null disables the button.
+  final VoidCallback? onPressed;
 
   const AuthPrimaryButton({
     super.key,

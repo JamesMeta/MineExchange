@@ -130,7 +130,7 @@ class _LoginScreenState extends State<LoginScreen> with SnackbarService {
     final password = _passwordController.text;
 
     try {
-      final response = await SupabaseHelper.player.signInWithEmail(
+      final response = await SupabaseHelper.login.signInWithEmail(
         email: email,
         password: password,
       );

@@ -78,6 +78,9 @@ flutter:
     - assets/images/diamond.png
     - assets/images/bisrope.png
     - assets/images/illager_symbol.png
+    - assets/images/sofm.png
+    - assets/images/new.png
+    - assets/images/returning.png
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

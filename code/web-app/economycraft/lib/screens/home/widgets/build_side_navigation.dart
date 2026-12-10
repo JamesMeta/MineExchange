@@ -164,7 +164,7 @@ class _BuildSideNavigationState extends State<BuildSideNavigation> {
               color: const Color.fromARGB(25, 244, 67, 54),
             ),
             child: InkWell(
-              onTap: () {
+              onTap: () async {
                 _showLogoutDialog(context);
               },
               borderRadius: BorderRadius.circular(12),
@@ -201,8 +201,8 @@ class _BuildSideNavigationState extends State<BuildSideNavigation> {
     );
   }
 
-  void _showLogoutDialog(BuildContext context) {
-    showDialog(
+  void _showLogoutDialog(BuildContext context) async {
+    final response = await showDialog(
       context: context,
       builder: (context) {
         return ConfirmationDialogWidget(
@@ -214,6 +214,10 @@ class _BuildSideNavigationState extends State<BuildSideNavigation> {
         );
       },
     );
+
+    if (response == true) {
+      await logout();
+    }
   }
 
   // Keep your existing methods
