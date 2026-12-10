@@ -95,4 +95,43 @@ class SupabaseInventory {
       return null;
     }
   }
+
+  // This function should only be used during the account setup phase
+  // List<Map<minecraft_tag:String, quantity:Int, market_item_id:Int>> items should be a list of maps with the keys "minecraft_tag" and "quantity"
+  Future<bool?> forceAddItemToInventory(
+    List<Map<String, dynamic>> items,
+  ) async {
+    try {
+      final userRowId = await SupabaseHelper.player.getPlayerId();
+
+      final rows = [
+        for (final item in items)
+          {
+            "user_id": userRowId,
+            "quantity": item["quantity"],
+            "market_item_id": item["market_item_id"],
+          },
+      ];
+
+      // Single insert so either every item is added or none are. `.select()`
+      // is required, otherwise Supabase returns null instead of the rows.
+      final response = await _client
+          .from("inventory")
+          .insert(rows)
+          .select('id');
+
+      if (response.length != items.length) {
+        developer.log(
+          'Error adding items to inventory: expected ${items.length}, '
+          'inserted ${response.length}',
+        );
+        return false;
+      }
+
+      return true;
+    } catch (e) {
+      developer.log('Error adding items to inventory: $e');
+      return false;
+    }
+  }
 }

@@ -88,41 +88,30 @@ class SupabaseCompany {
     }
   }
 
-  Future<bool> createCompany(
-    String name,
-    String slogan,
-    String companyAvatarUrl,
-    int lotNumber,
-    bool notificationEnabled, [
-    int userId = -1,
-  ]) async {
+  Future<bool> createCompany(String name, String companyAvatarUrl) async {
     final user = _client.auth.currentUser;
     if (user == null) {
       return false;
     }
 
     try {
-      final userRowId =
-          userId == -1 ? await SupabaseHelper.player.getPlayerId() : userId;
+      final userRowId = await SupabaseHelper.player.getPlayerId();
       final companyRowId = await _client
           .from('companies')
           .insert({
             'name': name,
-            'slogan': slogan,
             'avatar_url': companyAvatarUrl,
-            'lot_number': lotNumber,
             'user_id': userRowId,
-            'notification': notificationEnabled,
           })
           .select('id');
       if (companyRowId.isEmpty) {
         developer.log('Error: Company creation failed');
         return false;
       }
-      await SupabaseHelper.share.newCompanyStockOptions(
-        userRowId,
-        companyRowId[0]['id'],
-      );
+      // await SupabaseHelper.share.newCompanyStockOptions(
+      //   userRowId,
+      //   companyRowId[0]['id'],
+      // );
       return true;
     } catch (e) {
       developer.log('Error creating company: $e');

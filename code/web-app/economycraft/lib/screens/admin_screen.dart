@@ -1886,11 +1886,8 @@ class _AdminScreenState extends State<AdminScreen>
     try {
       final success = await SupabaseHelper.company.createCompany(
         name,
-        slogan,
+
         companyAvatarUrl,
-        lotNumber,
-        notificationEnabled,
-        userId,
       );
       if (success) {
         //snackBar to show success message

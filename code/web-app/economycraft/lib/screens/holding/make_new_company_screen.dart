@@ -562,10 +562,8 @@ class _MakeNewCompanyScreenState extends State<MakeNewCompanyScreen> {
         // Create the company in the database
         await SupabaseHelper.company.createCompany(
           companyName,
-          slogan,
+
           companyAvatarUrl,
-          lotNumberInt,
-          notificationEnabled,
         );
 
         if (!mounted) return;

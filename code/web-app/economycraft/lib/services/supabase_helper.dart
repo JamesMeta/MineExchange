@@ -3,6 +3,7 @@ import 'package:economycraft/services/modules/supabase_company.dart';
 import 'package:economycraft/services/modules/supabase_home.dart';
 import 'package:economycraft/services/modules/supabase_inventory.dart';
 import 'package:economycraft/services/modules/supabase_loan.dart';
+import 'package:economycraft/services/modules/supabase_login.dart';
 import 'package:economycraft/services/modules/supabase_order.dart';
 import 'package:economycraft/services/modules/supabase_product.dart';
 import 'package:economycraft/services/modules/supabase_share.dart';
@@ -24,4 +25,5 @@ class SupabaseHelper {
   static final home = SupabaseHome();
   static final loan = SupabaseLoan();
   static final inventory = SupabaseInventory();
+  static final login = SupabaseLogin();
 }

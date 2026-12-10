@@ -5,6 +5,7 @@ import 'package:economycraft/screens/inventory/view_inventory_screen.dart';
 import 'package:economycraft/screens/loan/create/create_loan_screen.dart';
 import 'package:economycraft/screens/loan/loan_screen.dart';
 import 'package:economycraft/screens/loan/view/view_loan_screen.dart';
+import 'package:economycraft/screens/login/account_setup_screen.dart';
 import 'package:economycraft/screens/stock_market/stock_market_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -239,26 +240,47 @@ final GoRouter _router = GoRouter(
           builder: (BuildContext context, GoRouterState state) {
             return const SignupScreen();
           },
+          routes: [
+            GoRoute(
+              path: 'account_setup',
+              builder: (BuildContext context, GoRouterState state) {
+                return const AccountSetupScreen();
+              },
+            ),
+          ],
         ),
       ],
     ),
   ],
-  redirect: (context, state) {
+  redirect: (context, state) async {
     final session = Supabase.instance.client.auth.currentSession;
+    final location = state.matchedLocation;
 
-    final isLoggingIn = state.matchedLocation.startsWith('/login');
+    final isLoginRootOrSignup =
+        location == '/login' || location == '/login/signup';
+    final isAccountSetup = location.startsWith('/login/signup/account_setup');
+    final isAnyLoginRoute = location.startsWith('/login');
 
-    // If user is not logged in, and they're NOT at a login-related route -> redirect to login
-    if (session == null && !isLoggingIn) {
-      return '/login';
+    // 1. Unauthenticated user trying to access protected or account-setup routes
+    if (session == null) {
+      if (isAccountSetup) return '/login/signup';
+      if (!isAnyLoginRoute) return '/login';
+      return null; // Stay on /login or /login/signup
     }
 
-    // If user IS logged in, and they are trying to access a login-related route -> redirect to home
-    if (session != null && isLoggingIn) {
+    // 2. Authenticated user: check cached setup flag first before hitting Supabase
+    final isSignupComplete =
+        await SupabaseHelper.login.getCachedOrFetchSignupComplete();
+
+    if (!isSignupComplete) {
+      return isAccountSetup ? null : '/login/signup/account_setup';
+    }
+
+    // 3. Signup is complete: keep them off account_setup and /login routes
+    if (isAccountSetup || isAnyLoginRoute) {
       return '/home';
     }
 
-    // No redirect needed
     return null;
   },
   errorBuilder: (context, state) => const ErrorScreen(),
@@ -272,20 +294,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp.router(
       title: 'EconomyCraft',
       routerConfig: _router,
-      theme: ThemeData(
-        fontFamily: 'Minecraft',
-        // colorScheme: ColorScheme(
-        //   brightness: Brightness.light,
-        //   primary: Color.fromARGB(255, 74, 237, 217),
-        //   onPrimary: Colors.white,
-        //   secondary: Color.fromARGB(255, 23, 221, 97),
-        //   onSecondary: Colors.white,
-        //   error: Colors.red,
-        //   onError: Colors.white,
-        //   surface: Colors.white,
-        //   onSurface: Colors.black,
-        // ),
-      ),
+      theme: ThemeData(fontFamily: 'Minecraft'),
     );
   }
 }

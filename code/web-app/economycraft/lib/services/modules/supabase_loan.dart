@@ -173,7 +173,7 @@ class SupabaseLoan {
             "principal": principal,
             "starting_principal": principal,
             "remaining_installments": durationWeeks,
-            "interest_rate": interestRate,
+            "current_interest_rate": interestRate,
             "next_payment_due": oneWeekFromNow.toIso8601String(),
             "fixed_rate": fixedRate,
             "auto_pay": autoPay,
