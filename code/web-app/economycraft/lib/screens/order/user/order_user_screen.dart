@@ -206,7 +206,6 @@ class _OrderUserScreenState extends State<OrderUserScreen> {
   }
 
   Future<List<Order>> getOrderData() async {
-    final rowID = await SupabaseHelper.player.getPlayerId();
-    return await SupabaseHelper.order.getOrdersMadeByUser(rowID);
+    return await SupabaseHelper.order.getOrdersUserIsBuyer();
   }
 }

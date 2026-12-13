@@ -1,16 +1,22 @@
+import 'package:economycraft/classes/modals/company.dart';
+import 'package:economycraft/classes/modals/loan.dart';
+import 'package:economycraft/classes/modals/order.dart';
+import 'package:economycraft/classes/price_vs_time.dart';
+import 'package:economycraft/screens/home/widgets/colony_summary_card.dart';
+import 'package:economycraft/screens/home/widgets/economy_metrics_card.dart';
+import 'package:economycraft/screens/home/widgets/home_navigation_bar.dart';
+import 'package:economycraft/screens/home/widgets/loans_summary_card.dart';
+import 'package:economycraft/screens/home/widgets/networth_graph_card.dart';
+import 'package:economycraft/screens/home/widgets/orders_summary_card.dart';
+import 'package:economycraft/screens/home/widgets/player_summary_card.dart';
 import 'package:economycraft/services/supabase_helper.dart';
-import 'package:economycraft/screens/home/widgets/build_side_navigation.dart';
-import 'package:economycraft/screens/home/widgets/market_movers.dart';
-import 'package:economycraft/screens/home/widgets/networth_graph.dart';
-import 'package:economycraft/screens/home/widgets/pending_orders.dart';
-import 'package:economycraft/screens/home/widgets/quick_access.dart';
-import 'package:economycraft/screens/home/widgets/snp500_graph.dart';
+import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:economycraft/common_widgets/shopping_cart_widget.dart';
-import 'package:intl/intl.dart';
 import 'dart:developer' as developer;
 
+/// The dashboard: a side navigation bar to every `/home` sub-route and a grid
+/// of blocks with quick insights from each part of the app.
 class MyHomePage extends StatefulWidget {
   const MyHomePage({super.key});
 
@@ -18,97 +24,62 @@ class MyHomePage extends StatefulWidget {
   State<MyHomePage> createState() => _MyHomePageState();
 }
 
-class _MyHomePageState extends State<MyHomePage>
-    with SingleTickerProviderStateMixin {
-  final currencyFormat = NumberFormat.currency(symbol: '\$', decimalDigits: 2);
-  late TabController _tabController;
-  bool _isNavExpanded = false;
+class _MyHomePageState extends State<MyHomePage> {
+  /// Below this width the navigation bar moves into a drawer.
+  static const double _sideNavBreakpoint = 900;
 
-  // Cached data to prevent unnecessary database calls
-  double? _userBalance;
-  String? _userName;
-  String? _userAvatarUrl;
-  DateTime? _lastDataRefresh;
+  /// Content widths at which the grid switches from 1 → 2 → 3 columns.
+  static const double _twoColumnBreakpoint = 700;
+  static const double _threeColumnBreakpoint = 1100;
+
+  static const double _maxContentWidth = 1500;
+  static const double _gap = 16;
+
+  late Future<bool> _isAdminFuture;
+  late Future<Map<String, dynamic>?> _userDataFuture;
+  late Future<List<Order>> _buyerOrdersFuture;
+  late Future<List<Order>> _sellerOrdersFuture;
+  late Future<List<Loan>?> _loansFuture;
+  late Future<List<PriceVsTime>> _networthFuture;
+  late Future<Company?> _colonyFuture;
+  late Future<({double interestRate, double inflation})?> _economyFuture;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-    _tabController.addListener(() {
-      if (!_tabController.indexIsChanging) {
-        setState(() {});
-      }
-    });
-    updateUserData();
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
+    _loadDashboard();
   }
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.of(context).size.height;
-    final screenWidth = MediaQuery.of(context).size.width;
+    final useSideNav = MediaQuery.sizeOf(context).width >= _sideNavBreakpoint;
 
     return Scaffold(
+      appBar: useSideNav ? null : _buildCompactAppBar(),
+      drawer:
+          useSideNav
+              ? null
+              : Drawer(
+                child: SafeArea(
+                  child: HomeNavigationBar(
+                    isAdminFuture: _isAdminFuture,
+                    colonyFuture: _colonyFuture,
+                    isCollapsible: false,
+                  ),
+                ),
+              ),
       body: Stack(
         children: [
-          // Background image
-          Container(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage(
-                  'assets/images/background_images/quartz_background.png',
-                ),
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-
-          // Main content layout
-          Column(
+          _buildBackground(),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // App Bar
-              _buildAppBar(screenWidth),
-
-              // Main content
-              Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Side Navigation
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeInOut,
-                      width: _isNavExpanded ? 220 : 80,
-                      child: Card(
-                        margin: const EdgeInsets.all(12),
-                        elevation: 4,
-                        shadowColor: const Color.fromARGB(51, 70, 51, 51),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: BuildSideNavigation(flipNav: modifyNavBool),
-                      ),
-                    ),
-
-                    // Main dashboard content
-                    Expanded(
-                      child: Container(
-                        margin: const EdgeInsets.only(
-                          top: 12,
-                          right: 12,
-                          bottom: 12,
-                        ),
-                        child: _buildDashboardContent(screenHeight),
-                      ),
-                    ),
-                  ],
+              if (useSideNav)
+                HomeNavigationBar(
+                  isAdminFuture: _isAdminFuture,
+                  colonyFuture: _colonyFuture,
                 ),
-              ),
+              Expanded(child: _buildDashboard()),
             ],
           ),
         ],
@@ -116,405 +87,233 @@ class _MyHomePageState extends State<MyHomePage>
     );
   }
 
-  Widget _buildAppBar(double screenWidth) {
-    return Container(
-      height: 70, // Slightly reduced height
-      decoration: BoxDecoration(
-        color: const Color.fromARGB(255, 229, 255, 252),
-        boxShadow: [
-          BoxShadow(
-            color: const Color.fromARGB(13, 0, 0, 0),
-            blurRadius: 6,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Row(
-        children: [
-          // App logo and title
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color.fromARGB(25, 0, 0, 0),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Image.asset(
-                  'assets/images/diamond.png',
-                  width: 28,
-                  height: 28,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                'Mine',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Color.fromARGB(255, 74, 237, 217),
-                ),
-              ),
-              const Text(
-                'Exchange',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Color.fromARGB(255, 23, 221, 97),
-                ),
-              ),
-            ],
-          ),
+  // ── Layout ────────────────────────────────────────────────────────────────
 
-          // Admin button (only visible to admins)
-          FutureBuilder(
-            future: isAdmin(),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const SizedBox.shrink(); // Show nothing while loading
-              }
-              final isAdmin = snapshot.data ?? false;
-              return Visibility(
-                visible: isAdmin,
-                child: Tooltip(
-                  message: 'Admin Panel',
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.admin_panel_settings,
-                      color: Color.fromARGB(255, 23, 221, 97),
-                    ),
-                    onPressed: () {
-                      context.go('/home/admin');
-                    },
-                  ),
-                ),
+  AppBar _buildCompactAppBar() {
+    return AppBar(
+      backgroundColor: AppColors.diamondBlueLight,
+      title: const Text('MineExchange'),
+      centerTitle: true,
+      actions: [_buildRefreshButton()],
+    );
+  }
+
+  Widget _buildBackground() {
+    return Container(
+      decoration: const BoxDecoration(
+        image: DecorationImage(
+          image: AssetImage(
+            'assets/images/background_images/quartz_background.png',
+          ),
+          fit: BoxFit.cover,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDashboard() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final columns =
+                  width >= _threeColumnBreakpoint
+                      ? 3
+                      : width >= _twoColumnBreakpoint
+                      ? 2
+                      : 1;
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildDashboardHeader(),
+                  const SizedBox(height: _gap),
+                  ..._buildBlockRows(columns),
+                ],
               );
             },
           ),
-
-          const Spacer(),
-
-          // Last refresh indicator
-          if (_lastDataRefresh != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    'Last refreshed:',
-                    style: TextStyle(fontSize: 11, color: Colors.grey[600]),
-                  ),
-                  Text(
-                    DateFormat('HH:mm:ss').format(_lastDataRefresh!),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Color.fromARGB(255, 74, 237, 217),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-          // Refresh button
-          IconButton(
-            tooltip: 'Refresh data',
-            onPressed: updateUserData,
-            icon: const Icon(
-              Icons.refresh,
-              color: Color.fromARGB(255, 74, 237, 217),
-              size: 22,
-            ),
-          ),
-
-          const SizedBox(width: 8),
-
-          // User balance display
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color.fromARGB(13, 0, 0, 0),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.account_balance_wallet,
-                  color: Color.fromARGB(255, 23, 221, 97),
-                  size: 18,
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Balance',
-                      style: TextStyle(fontSize: 10, color: Colors.grey),
-                    ),
-                    Text(
-                      currencyFormat.format(_userBalance ?? 0),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: Color.fromARGB(255, 23, 221, 97),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(width: 16),
-
-          // Shopping cart
-          const ShoppingCartWidget(),
-
-          const SizedBox(width: 16),
-
-          // Profile button with avatar
-          Tooltip(
-            message: 'My Profile',
-            child: InkWell(
-              onTap: () {
-                context.go('/home/profile');
-              },
-              borderRadius: BorderRadius.circular(30),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.grey[200],
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color.fromARGB(13, 0, 0, 0),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                  image:
-                      _userAvatarUrl != null && _userAvatarUrl!.isNotEmpty
-                          ? DecorationImage(
-                            image: NetworkImage(_userAvatarUrl!),
-                            fit: BoxFit.cover,
-                          )
-                          : null,
-                ),
-                child:
-                    _userAvatarUrl == null || _userAvatarUrl!.isEmpty
-                        ? const Icon(
-                          Icons.person,
-                          color: Color.fromARGB(255, 74, 237, 217),
-                        )
-                        : null,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildDashboardContent(double screenHeight) {
-    return Card(
-      elevation: 4,
-      margin: EdgeInsets.zero,
-      shadowColor: const Color.fromARGB(51, 112, 16, 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Dashboard header
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.dashboard,
-                  size: 24,
-                  color: Color.fromARGB(255, 74, 237, 217),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Dashboard',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      'Welcome back, ${_userName ?? 'Trader'}',
-                      style: TextStyle(fontSize: 14, color: Colors.grey[700]),
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                _buildDateTimeDisplay(),
-              ],
+  Widget _buildDashboardHeader() {
+    return Row(
+      children: [
+        const Expanded(
+          child: Text(
+            'Dashboard',
+            style: TextStyle(
+              fontSize: 32,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
             ),
           ),
-
-          const Divider(height: 1),
-
-          // Tab bar for switching between Portfolio and Market views
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.grey[100],
-              border: Border(bottom: BorderSide(color: Colors.grey[200]!)),
-            ),
-            child: TabBar(
-              controller: _tabController,
-              labelColor: const Color.fromARGB(255, 74, 237, 217),
-              unselectedLabelColor: Colors.grey[700],
-              indicatorColor: const Color.fromARGB(255, 74, 237, 217),
-              indicatorWeight: 3,
-              tabs: const [
-                Tab(text: 'YOUR PORTFOLIO'),
-                Tab(text: 'MARKET ACTIVITY'),
-              ],
-            ),
-          ),
-
-          // Tab content
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildPortfolioTab(screenHeight),
-                _buildMarketActivityTab(screenHeight),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+        _buildRefreshButton(),
+      ],
     );
   }
 
-  Widget _buildDateTimeDisplay() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.grey[100],
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: StreamBuilder(
-        stream: Stream.periodic(const Duration(seconds: 1)),
-        builder: (context, snapshot) {
-          final now = DateTime.now();
-          final dateFormat = DateFormat('MMM d, yyyy • HH:mm');
-          return Row(
-            children: [
-              const Icon(
-                Icons.access_time,
-                size: 16,
-                color: Color.fromARGB(255, 74, 237, 217),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                dateFormat.format(now),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey[800],
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+  Widget _buildRefreshButton() {
+    return IconButton(
+      tooltip: 'Refresh dashboard',
+      icon: const Icon(Icons.refresh, color: AppColors.diamondBlueDark),
+      onPressed: _onRefreshPressed,
     );
   }
 
-  Widget _buildPortfolioTab(double screenHeight) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Net worth chart - increased height
-          Expanded(flex: 60, child: NetworthGraph()),
+  /// Arranges the blocks into rows. Block sizes reflect how much each shows:
+  /// the networth graph is the widest, list-style blocks are medium, and the
+  /// single-figure blocks are the narrowest.
+  List<Widget> _buildBlockRows(int columns) {
+    final playerSummary = PlayerSummaryCard(
+      userDataFuture: _userDataFuture,
+      onViewProfile: () => context.go('/home/profile'),
+    );
+    final economyMetrics = EconomyMetricsCard(metricsFuture: _economyFuture);
+    final networthGraph = NetworthGraphCard(networthFuture: _networthFuture);
+    final colonySummary = ColonySummaryCard(
+      colonyFuture: _colonyFuture,
+      onViewColony: (colony) => context.go('/home/colony', extra: colony),
+    );
+    final loansSummary = LoansSummaryCard(
+      loansFuture: _loansFuture,
+      onViewAllLoans: () => context.go('/home/loans'),
+      onCreateLoan: () => context.go('/home/loans/create'),
+      onViewLoan: (loan) => context.go('/home/loans/view', extra: loan),
+    );
+    final purchases = OrdersSummaryCard(
+      title: 'My Purchases',
+      icon: Icons.shopping_bag,
+      colorTheme: AppColorThemes.diamond,
+      overdueColorTheme: AppColorThemes.errorSoft,
+      ordersFuture: _buyerOrdersFuture,
+      emptyMessage: 'You have not placed any orders yet.',
+      onViewAll: () => context.go('/home/orders/user_orders'),
+    );
+    final sales = OrdersSummaryCard(
+      title: 'Orders To Fulfil',
+      icon: Icons.local_shipping,
+      colorTheme: AppColorThemes.emerald,
+      ordersFuture: _sellerOrdersFuture,
+      emptyMessage: 'No one has ordered your products yet.',
+      onViewAll: () => context.go('/home/orders/company_orders'),
+    );
 
-          const SizedBox(height: 16),
+    if (columns == 1) {
+      return _spaced([
+        playerSummary,
+        economyMetrics,
+        networthGraph,
+        loansSummary,
+        colonySummary,
+        purchases,
+        sales,
+      ]);
+    }
 
-          // Pending Orders
-          Expanded(flex: 40, child: PendingOrders()),
-        ],
-      ),
+    if (columns == 2) {
+      return _spaced([
+        _buildRow([(1, playerSummary), (1, economyMetrics)]),
+        networthGraph,
+        _buildRow([(1, loansSummary), (1, colonySummary)]),
+        _buildRow([(1, purchases), (1, sales)]),
+      ]);
+    }
+
+    return _spaced([
+      _buildRow([(3, playerSummary), (2, economyMetrics)]),
+      _buildRow([(2, networthGraph), (1, colonySummary)]),
+      _buildRow([(1, loansSummary), (1, purchases), (1, sales)]),
+    ]);
+  }
+
+  /// A horizontal row of blocks, each taking [flex] share of the width.
+  Widget _buildRow(List<(int flex, Widget block)> blocks) {
+    final children = <Widget>[];
+    for (final (flex, block) in blocks) {
+      if (children.isNotEmpty) children.add(const SizedBox(width: _gap));
+      children.add(Expanded(flex: flex, child: block));
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
     );
   }
 
-  Widget _buildMarketActivityTab(double screenHeight) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // S&P 500 chart - increased height
-          Expanded(flex: 6, child: Snp500Graph()),
-          const SizedBox(height: 16),
-
-          // Bottom section: Share Changes and Quick Access
-          Expanded(
-            flex: 4,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Share Changes - moved from portfolio to market tab
-                Expanded(flex: 3, child: MarketMovers()),
-
-                const SizedBox(width: 16),
-
-                // Quick access buttons - more compact layout
-                Expanded(flex: 2, child: QuickAccess()),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+  List<Widget> _spaced(List<Widget> rows) {
+    final spaced = <Widget>[];
+    for (final row in rows) {
+      if (spaced.isNotEmpty) spaced.add(const SizedBox(height: _gap));
+      spaced.add(row);
+    }
+    return spaced;
   }
 
-  void modifyNavBool() {
-    setState(() {
-      _isNavExpanded = !_isNavExpanded;
-    });
+  // ── Actions ───────────────────────────────────────────────────────────────
+
+  void _onRefreshPressed() {
+    setState(_loadDashboard);
   }
 
-  Future<bool> isAdmin() async {
+  // ── Data ──────────────────────────────────────────────────────────────────
+
+  /// Starts every dashboard query. Each block awaits only its own future.
+  void _loadDashboard() {
+    _isAdminFuture = _isAdmin();
+    _userDataFuture = _fetchUserData();
+    _buyerOrdersFuture = _fetchUserIsBuyerOrders();
+    _sellerOrdersFuture = _fetchUserIsSellerOrders();
+    _loansFuture = _fetchUserLoans();
+    _networthFuture = _fetchNetWorthHistory();
+    _colonyFuture = _fetchUserColony();
+    _economyFuture = _getEconomyMetrics();
+  }
+
+  Future<bool> _isAdmin() async {
     final response = await SupabaseHelper.admin.isAdmin();
     developer.log('Is admin: $response');
     return response;
   }
 
-  Future<void> updateUserData() async {
-    final data = await SupabaseHelper.player.getUserData();
+  Future<Map<String, dynamic>?> _fetchUserData() async {
+    final response = await SupabaseHelper.player.getUserData();
 
-    setState(() {
-      _userBalance = data["money"];
-      _userName = data["minecraft_username"];
-      _userAvatarUrl = data["avatar_url"];
-    });
+    return response;
+  }
+
+  Future<List<Order>> _fetchUserIsBuyerOrders() async {
+    final response = await SupabaseHelper.order.getOrdersUserIsBuyer();
+    return response;
+  }
+
+  Future<List<Order>> _fetchUserIsSellerOrders() async {
+    final response = await SupabaseHelper.order.getOrdersUserIsSeller();
+    return response;
+  }
+
+  Future<List<Loan>?> _fetchUserLoans() async {
+    final response = await SupabaseHelper.loan.getUsersLoans();
+    return response;
+  }
+
+  Future<List<PriceVsTime>> _fetchNetWorthHistory() async {
+    return await SupabaseHelper.home.getNetworthvsTime();
+  }
+
+  Future<Company?> _fetchUserColony() async {
+    final response = await SupabaseHelper.company.getUsersColony();
+    return response;
+  }
+
+  Future<({double interestRate, double inflation})?>
+  _getEconomyMetrics() async {
+    return await SupabaseHelper.loan.getEconomyMetrics();
   }
 }

@@ -1,36 +1,36 @@
+import 'package:economycraft/classes/modals/player.dart';
 import 'package:economycraft/classes/modals/product.dart';
-import 'package:economycraft/classes/modals/company.dart';
 
 class Order {
   final int id;
   final int productId;
-  final int companyId;
   final int userId;
+  final int sellerId;
   final int quantity;
   final double payment;
-  final String deliveryAddress;
   final DateTime orderTimeout;
   final DateTime createdAt;
   bool complete;
   bool received;
 
   Product? product;
-  Company? company;
+  Player? seller;
 
   Order({
     required this.id,
     required this.productId,
-    required this.companyId,
+
     required this.userId,
+    required this.sellerId,
     required this.quantity,
     required this.payment,
-    required this.deliveryAddress,
+
     required this.orderTimeout,
     required this.createdAt,
     required this.complete,
     required this.received,
     this.product,
-    this.company,
+    this.seller,
   });
 
   factory Order.fromMap(Map<String, dynamic> map) {
@@ -43,10 +43,6 @@ class Order {
           map['product_id'] is int
               ? map['product_id'] as int
               : int.tryParse(map['product_id'].toString()) ?? 0,
-      companyId:
-          map['company_id'] is int
-              ? map['company_id'] as int
-              : int.tryParse(map['company_id'].toString()) ?? 0,
       userId:
           map['user_id'] is int
               ? map['user_id'] as int
@@ -59,10 +55,7 @@ class Order {
           map['payment'] is num
               ? (map['payment'] as num).toDouble()
               : double.tryParse(map['payment'].toString()) ?? 0.0,
-      deliveryAddress:
-          map['delivery_address']?.toString() ??
-          map['deliveryAddress']?.toString() ??
-          '',
+
       orderTimeout: DateTime.parse(
         map['order_timeout']?.toString() ?? DateTime.now().toIso8601String(),
       ),
@@ -81,9 +74,13 @@ class Order {
           map['product'] is Map<String, dynamic>
               ? Product.fromMap(map['product'] as Map<String, dynamic>)
               : null,
-      company:
-          map['company'] is Map<String, dynamic>
-              ? Company.fromMap(map['company'] as Map<String, dynamic>)
+      sellerId:
+          map['seller_id'] is int
+              ? map['seller_id'] as int
+              : int.tryParse(map['seller_id'].toString()) ?? 0,
+      seller:
+          map['seller'] is Map<String, dynamic>
+              ? Player.fromMap(map['seller'] as Map<String, dynamic>)
               : null,
     );
   }

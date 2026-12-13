@@ -185,7 +185,6 @@ class CompanyOrderDetailsDialog extends StatelessWidget {
                 ),
                 const Divider(),
                 _buildDetailRow('Customer ID', '${order.userId}'),
-                _buildDetailRow('Delivery Address', order.deliveryAddress),
                 _buildDetailRow(
                   'Order Date',
                   dateFormat.format(order.createdAt),

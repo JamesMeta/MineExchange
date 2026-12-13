@@ -21,9 +21,6 @@ class _AdminScreenState extends State<AdminScreen>
 
   // Form controllers
   final TextEditingController _companyNameController = TextEditingController();
-  final TextEditingController _companyDescriptionController =
-      TextEditingController();
-  final TextEditingController _lotNumberController = TextEditingController();
   final TextEditingController _userIdController = TextEditingController();
   final TextEditingController _splitFactorController = TextEditingController();
   final TextEditingController _visibilityFactorController =
@@ -65,8 +62,6 @@ class _AdminScreenState extends State<AdminScreen>
   void dispose() {
     _tabController.dispose();
     _companyNameController.dispose();
-    _companyDescriptionController.dispose();
-    _lotNumberController.dispose();
     _userIdController.dispose();
     _splitFactorController.dispose();
     _visibilityFactorController.dispose();
@@ -88,7 +83,7 @@ class _AdminScreenState extends State<AdminScreen>
     try {
       final results = await Future.wait([
         getAllCompanies(),
-        getAllOrdersForAiCompanies(),
+        getAllOrdersForAiSellers(),
         getAllOrdersForAiUser(),
         getAllNonVerifiedProducts(),
       ]);
@@ -145,7 +140,7 @@ class _AdminScreenState extends State<AdminScreen>
             Tab(text: 'Stock Split'),
             Tab(text: 'Create Company'),
             Tab(text: 'Create Product'),
-            Tab(text: 'AI Company Orders'),
+            Tab(text: 'AI Seller Orders'),
             Tab(text: 'AI User Orders'),
             Tab(text: 'Admin Messages'),
             Tab(text: 'Unverified Products'),
@@ -228,13 +223,6 @@ class _AdminScreenState extends State<AdminScreen>
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
-                                    Text(
-                                      company.slogan,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        color: Colors.grey,
-                                      ),
-                                    ),
                                   ],
                                 ),
                               ),
@@ -264,13 +252,6 @@ class _AdminScreenState extends State<AdminScreen>
                           const Divider(height: 24),
                           Row(
                             children: [
-                              Expanded(
-                                child: ListTile(
-                                  title: const Text('Lot Number'),
-                                  subtitle: Text('${company.lotNumber}'),
-                                  dense: true,
-                                ),
-                              ),
                               Expanded(
                                 child: ListTile(
                                   title: const Text('Visibility Factor'),
@@ -641,41 +622,13 @@ class _AdminScreenState extends State<AdminScreen>
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
-                      controller: _companyDescriptionController,
+                      controller: _userIdController,
                       decoration: const InputDecoration(
-                        labelText: 'Company Slogan',
+                        labelText: 'User ID',
                         border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.description),
+                        prefixIcon: Icon(Icons.person),
                       ),
-                      maxLines: 2,
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _lotNumberController,
-                            decoration: const InputDecoration(
-                              labelText: 'Lot Number',
-                              border: OutlineInputBorder(),
-                              prefixIcon: Icon(Icons.place),
-                            ),
-                            keyboardType: TextInputType.number,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _userIdController,
-                            decoration: const InputDecoration(
-                              labelText: 'User ID',
-                              border: OutlineInputBorder(),
-                              prefixIcon: Icon(Icons.person),
-                            ),
-                            keyboardType: TextInputType.number,
-                          ),
-                        ),
-                      ],
+                      keyboardType: TextInputType.number,
                     ),
                     const SizedBox(height: 24),
                     SwitchListTile(
@@ -700,8 +653,6 @@ class _AdminScreenState extends State<AdminScreen>
                         label: const Text('Create Company'),
                         onPressed: () {
                           if (_companyNameController.text.isEmpty ||
-                              _companyDescriptionController.text.isEmpty ||
-                              _lotNumberController.text.isEmpty ||
                               _userIdController.text.isEmpty) {
                             _showErrorSnackbar(
                               'Please fill in all required fields',
@@ -709,17 +660,7 @@ class _AdminScreenState extends State<AdminScreen>
                             return;
                           }
 
-                          final lotNumber = int.tryParse(
-                            _lotNumberController.text,
-                          );
                           final userId = int.tryParse(_userIdController.text);
-
-                          if (lotNumber == null) {
-                            _showErrorSnackbar(
-                              'Please enter a valid lot number',
-                            );
-                            return;
-                          }
 
                           if (userId == null) {
                             _showErrorSnackbar('Please enter a valid user ID');
@@ -728,17 +669,13 @@ class _AdminScreenState extends State<AdminScreen>
 
                           createCompanyForUser(
                             _companyNameController.text,
-                            _companyDescriptionController.text,
                             _companyAvatarUrl,
-                            lotNumber,
                             _notificationEnabled,
                             userId,
                           );
 
                           // Clear form fields after submission
                           _companyNameController.clear();
-                          _companyDescriptionController.clear();
-                          _lotNumberController.clear();
                           _userIdController.clear();
                           setState(() {
                             _companyAvatarUrl =
@@ -1142,23 +1079,22 @@ class _AdminScreenState extends State<AdminScreen>
     );
   }
 
-  // Tab 4: AI Company Orders
+  // Tab 4: AI Seller Orders
   Widget _buildAICompanyOrdersTab() {
     return RefreshIndicator(
       onRefresh: () async {
-        final orders = await getAllOrdersForAiCompanies();
+        final orders = await getAllOrdersForAiSellers();
         setState(() => _aiCompanyOrders = orders);
       },
       child:
           _aiCompanyOrders.isEmpty
-              ? const Center(child: Text('No orders for AI companies found'))
+              ? const Center(child: Text('No orders for AI sellers found'))
               : ListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: _aiCompanyOrders.length,
                 itemBuilder: (context, index) {
                   final order = _aiCompanyOrders[index];
                   final product = order.product;
-                  final company = order.company;
 
                   return Card(
                     elevation: 3,
@@ -1220,9 +1156,7 @@ class _AdminScreenState extends State<AdminScreen>
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      company != null
-                                          ? 'Sold by: ${company.name}'
-                                          : 'Unknown Company',
+                                      'Seller: ${order.seller?.name ?? 'Seller #${order.sellerId}'}',
                                       style: TextStyle(
                                         color: Colors.grey.shade600,
                                       ),
@@ -1293,7 +1227,6 @@ class _AdminScreenState extends State<AdminScreen>
                                       ),
                                     ),
                                     const SizedBox(height: 8),
-                                    Text('Address: ${order.deliveryAddress}'),
                                     Text('User ID: ${order.userId}'),
                                     Text(
                                       order.received
@@ -1350,7 +1283,6 @@ class _AdminScreenState extends State<AdminScreen>
                 itemBuilder: (context, index) {
                   final order = _aiUserOrders[index];
                   final product = order.product;
-                  final company = order.company;
 
                   return Card(
                     elevation: 3,
@@ -1412,9 +1344,7 @@ class _AdminScreenState extends State<AdminScreen>
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      company != null
-                                          ? 'From: ${company.name}'
-                                          : 'Unknown Company',
+                                      'Seller: ${order.seller?.name ?? 'Seller #${order.sellerId}'}',
                                       style: TextStyle(
                                         color: Colors.grey.shade600,
                                       ),
@@ -1479,7 +1409,6 @@ class _AdminScreenState extends State<AdminScreen>
                                       ),
                                     ),
                                     const SizedBox(height: 8),
-                                    Text('Address: ${order.deliveryAddress}'),
                                     Text(
                                       order.complete
                                           ? 'Delivered by seller'
@@ -1846,19 +1775,10 @@ class _AdminScreenState extends State<AdminScreen>
     }
   }
 
-  Future<List<Order>> getAllOrdersForAiCompanies() async {
-    try {
-      final aiCompanies =
-          await SupabaseHelper.admin.getAllOrdersForAiCompanies();
-      if (aiCompanies.isEmpty) {
-        return [];
-      }
-      developer.log('Fetched ${aiCompanies.length} AI company orders');
-      return aiCompanies;
-    } catch (e) {
-      debugPrint('Error fetching AI companies: $e');
-      return [];
-    }
+  Future<List<Order>> getAllOrdersForAiSellers() async {
+    final orders = await SupabaseHelper.admin.getAllOrdersForAiSellers();
+    developer.log('Fetched ${orders.length} AI seller orders');
+    return orders;
   }
 
   Future<List<Order>> getAllOrdersForAiUser() async {
@@ -1877,16 +1797,13 @@ class _AdminScreenState extends State<AdminScreen>
 
   Future<void> createCompanyForUser(
     String name,
-    String slogan,
     String companyAvatarUrl,
-    int lotNumber,
     bool notificationEnabled,
     int userId,
   ) async {
     try {
       final success = await SupabaseHelper.company.createCompany(
         name,
-
         companyAvatarUrl,
       );
       if (success) {
@@ -1931,7 +1848,7 @@ class _AdminScreenState extends State<AdminScreen>
       // Fetch all data types in parallel
       final results = await Future.wait([
         getAllCompanies(),
-        getAllOrdersForAiCompanies(),
+        getAllOrdersForAiSellers(),
         getAllOrdersForAiUser(),
         getAllNonVerifiedProducts(),
       ]);

@@ -1,10 +1,10 @@
 import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/player.dart';
-import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
 import 'package:economycraft/classes/modals/admin_message.dart';
 import 'package:economycraft/classes/modals/order.dart';
+import 'package:economycraft/services/modules/supabase_order.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/classes/modals/company.dart';
 
@@ -92,20 +92,7 @@ class SupabaseAdmin {
       }
       final List<Company> companies =
           response.map<Company>((company) {
-            return Company(
-              id: company['id'],
-              name: company['name'],
-              slogan: company['slogan'],
-              avatarUrl: company['avatar_url'],
-              reputation: company['reputation']?.toDouble() ?? 0.0,
-              evaluation: company['evaluation']?.toDouble() ?? 0.0,
-              isPublic: company['is_public'] ?? false,
-              userId: company['user_id'],
-              createdAt: DateTime.parse(company['created_at']),
-              lotNumber: company['lot_number'] ?? 0,
-              verified: company['verified'] ?? false,
-              visibilityFactor: company['visibility_factor']?.toDouble() ?? 0.0,
-            );
+            return Company.fromMap(company);
           }).toList();
       return companies;
     } catch (e) {
@@ -174,140 +161,51 @@ class SupabaseAdmin {
     }
   }
 
-  Future<List<Order>> getOrdersMadeForCompanyAdmin(int companyId) async {
+  /// Orders where an AI player is the seller and has not yet delivered.
+  Future<List<Order>> getAllOrdersForAiSellers() async {
     try {
-      final response = await _client
-          .from('orders')
-          .select()
-          .eq('company_id', companyId)
-          .eq('complete', false)
-          .order('created_at', ascending: false);
-      if (response.isEmpty) {
-        return [];
-      }
-      final List<Order> orders = await Future.wait(
-        response.map<Future<Order>>((order) async {
-          return Order(
-            id: order['id'],
-            productId: order['product_id'],
-            companyId: order['company_id'],
-            userId: order['user_id'],
-            quantity: order['quantity'],
-            payment: order['payment'],
-            deliveryAddress: order['delivery_address'],
-            orderTimeout: DateTime.parse(order['order_timeout']),
-            createdAt: DateTime.parse(order['created_at']),
-            complete: order['complete'] ?? false,
-            received: order['received'] ?? false,
-
-            product: await SupabaseHelper.product.getProductById(
-              order['product_id'],
-            ),
-            company: await SupabaseHelper.company.getCompanyById(
-              order['company_id'],
-            ),
-          );
-        }).toList(),
-      );
-      return orders;
-    } catch (e) {
-      developer.log('Error fetching orders made for company: $e');
-      return [];
-    }
-  }
-
-  Future<List<Order>> getAllOrdersForAiCompanies() async {
-    try {
-      final aiCompanies = await _client
-          .from('companies')
-          .select()
-          .eq('ai', true);
-      if (aiCompanies.isEmpty) {
-        developer.log('No AI companies found');
-        return [];
-      }
-      final List<Future<List<Order>>> futures =
-          aiCompanies.map((company) {
-            return getOrdersMadeForCompanyAdmin(company['id']);
-          }).toList();
-      final List<List<Order>> nestedOrders = await Future.wait(futures);
-      // Flatten the list of lists
-      final List<Order> orders = nestedOrders.expand((list) => list).toList();
-      return orders;
-    } catch (e) {
-      developer.log('Error fetching orders for AI companies: $e');
-      return [];
-    }
-  }
-
-  Future<List<Order>> getOrdersMadeByUserAdmin(int userId) async {
-    final user = _client.auth.currentUser;
-    if (user == null) {
-      developer.log('Error: User not authenticated');
-      return [];
-    }
-    try {
-      // If userid is provided, use it; otherwise, get the current user's ID
-      final userRowId = userId;
-      final response = await _client
-          .from('orders')
-          .select()
-          .eq('user_id', userRowId)
-          .eq('received', false)
-          .order('created_at', ascending: false);
-      if (response.isEmpty) {
-        return [];
-      }
-      final List<Order> orders = await Future.wait(
-        response.map<Future<Order>>((order) async {
-          return Order(
-            id: order['id'],
-            productId: order['product_id'] ?? 0,
-            companyId: order['company_id'] ?? 0,
-            userId: order['user_id'],
-            quantity: order['quantity'],
-            payment: order['payment'],
-            deliveryAddress: order['delivery_address'],
-            orderTimeout: DateTime.parse(order['order_timeout']),
-            createdAt: DateTime.parse(order['created_at']),
-            complete: order['complete'] ?? false,
-            received: order['received'] ?? false,
-
-            product: await SupabaseHelper.product.getProductById(
-              order['product_id'],
-            ),
-            company: await SupabaseHelper.company.getCompanyById(
-              order['company_id'],
-            ),
-          );
-        }).toList(),
-      );
-      return orders;
-    } catch (e) {
-      developer.log('Error fetching orders made by user: $e');
-      return [];
-    }
-  }
-
-  Future<List<Order>> getAllOrdersForAiUsers() async {
-    try {
-      final aiUsers = await _client.from('users').select().eq('ai', true);
-      if (aiUsers.isEmpty) {
+      final aiUserIds = await _getAiUserIds();
+      if (aiUserIds.isEmpty) {
         developer.log('No AI users found');
         return [];
       }
-      final List<Future<List<Order>>> futures =
-          aiUsers.map((user) {
-            return getOrdersMadeByUserAdmin(user['id']);
-          }).toList();
-      final List<List<Order>> nestedOrders = await Future.wait(futures);
-      // Flatten the list of lists
-      final List<Order> orders = nestedOrders.expand((list) => list).toList();
-      return orders;
+      final response = await _client
+          .from('orders')
+          .select(SupabaseOrder.orderDetailsSelect)
+          .inFilter('seller_id', aiUserIds)
+          .eq('complete', false)
+          .order('created_at', ascending: false);
+      return response.map<Order>(Order.fromMap).toList();
+    } catch (e) {
+      developer.log('Error fetching orders for AI sellers: $e');
+      return [];
+    }
+  }
+
+  /// Orders placed by AI players that have not yet been received.
+  Future<List<Order>> getAllOrdersForAiUsers() async {
+    try {
+      final aiUserIds = await _getAiUserIds();
+      if (aiUserIds.isEmpty) {
+        developer.log('No AI users found');
+        return [];
+      }
+      final response = await _client
+          .from('orders')
+          .select(SupabaseOrder.orderDetailsSelect)
+          .inFilter('user_id', aiUserIds)
+          .eq('received', false)
+          .order('created_at', ascending: false);
+      return response.map<Order>(Order.fromMap).toList();
     } catch (e) {
       developer.log('Error fetching orders for AI users: $e');
       return [];
     }
+  }
+
+  Future<List<int>> _getAiUserIds() async {
+    final aiUsers = await _client.from('users').select('id').eq('ai', true);
+    return aiUsers.map<int>((user) => user['id'] as int).toList();
   }
 
   Future<List<Product>> getAllNonVerifiedProducts() async {

@@ -126,15 +126,6 @@ class _CompanyPageScreenState extends State<CompanyPageScreen> {
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          '"${widget.company.slogan}"',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontStyle: FontStyle.italic,
-                            color: Colors.grey,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
 
                         const Divider(height: 32),
                         _buildReputationIndicator(widget.company.reputation),

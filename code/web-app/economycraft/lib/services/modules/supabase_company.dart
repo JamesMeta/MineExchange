@@ -291,26 +291,6 @@ class SupabaseCompany {
     }
   }
 
-  Future<bool> checkForLotNumber(int lotNumber) async {
-    try {
-      final response =
-          await _client
-              .from('companies')
-              .select('lot_number')
-              .eq('lot_number', lotNumber)
-              .limit(1)
-              .maybeSingle();
-
-      if (response == null) {
-        return true;
-      }
-      return false;
-    } catch (e) {
-      developer.log('Error checking for lot number: $e');
-      return false;
-    }
-  }
-
   Future<bool> checkForCompanyName(String name) async {
     try {
       final response =
@@ -342,19 +322,7 @@ class SupabaseCompany {
       }
       final List<Company> companies =
           response.map<Company>((company) {
-            return Company(
-              id: company['id'],
-              name: company['name'],
-              slogan: company['slogan'],
-              avatarUrl: company['avatar_url'],
-              reputation: company['reputation'],
-              evaluation: company['evaluation'],
-              isPublic: company['is_public'],
-              userId: company['user_id'],
-              createdAt: DateTime.parse(company['created_at']),
-              lotNumber: company['lot_number'] ?? 0,
-              verified: company['verified'] ?? false,
-            );
+            return Company.fromMap(company);
           }).toList();
       return companies;
     } catch (e) {
@@ -375,19 +343,7 @@ class SupabaseCompany {
       if (response.isEmpty) {
         return null;
       }
-      return Company(
-        id: response['id'],
-        name: response['name'],
-        slogan: response['slogan'],
-        avatarUrl: response['avatar_url'],
-        reputation: response['reputation'],
-        evaluation: response['evaluation'],
-        isPublic: response['is_public'],
-        userId: response['user_id'],
-        createdAt: DateTime.parse(response['created_at']),
-        lotNumber: response['lot_number'] ?? 0,
-        verified: response['verified'] ?? false,
-      );
+      return Company.fromMap(response);
     } catch (e) {
       developer.log('Error fetching company by ID: $e');
       return null;
@@ -403,19 +359,7 @@ class SupabaseCompany {
 
       final List<Company> companies =
           response.map<Company>((company) {
-            return Company(
-              id: company['id'],
-              name: company['name'],
-              slogan: company['slogan'],
-              avatarUrl: company['avatar_url'],
-              reputation: company['reputation'],
-              evaluation: company['evaluation'],
-              isPublic: company['is_public'],
-              userId: company['user_id'],
-              createdAt: DateTime.parse(company['created_at']),
-              lotNumber: company['lot_number'] ?? 0,
-              verified: company['verified'] ?? false,
-            );
+            return Company.fromMap(company);
           }).toList();
       return companies;
     } catch (e) {
@@ -688,35 +632,12 @@ class SupabaseCompany {
       }
       final List<Company> companies =
           response.map<Company>((company) {
-            return Company(
-              id: company['id'],
-              name: company['name'],
-              slogan: company['slogan'],
-              avatarUrl: company['avatar_url'],
-              reputation: company['reputation'],
-              evaluation: company['evaluation'],
-              isPublic: company['is_public'],
-              userId: company['user_id'],
-              createdAt: DateTime.parse(company['created_at']),
-              lotNumber: company['lot_number'] ?? 0,
-              verified: company['verified'] ?? false,
-            );
+            return Company.fromMap(company);
           }).toList();
       return companies;
     } catch (e) {
       developer.log('Error fetching companies by user ID: $e');
       return [];
-    }
-  }
-
-  Future<void> updateCompanySlogan(int companyId, String newSlogan) async {
-    try {
-      await _client
-          .from('companies')
-          .update({'slogan': newSlogan})
-          .eq('id', companyId);
-    } catch (e) {
-      developer.log('Error updating company slogan: $e');
     }
   }
 
@@ -753,6 +674,27 @@ class SupabaseCompany {
           .eq('id', companyId);
     } catch (e) {
       developer.log('Error updating company notification status: $e');
+    }
+  }
+
+  Future<Company?> getUsersColony() async {
+    final userRowId = await SupabaseHelper.player.getPlayerId();
+
+    try {
+      final response =
+          await _client
+              .from('companies')
+              .select()
+              .eq('user_id', userRowId)
+              .limit(1)
+              .single();
+      if (response.isEmpty) {
+        return null;
+      }
+      return Company.fromMap(response);
+    } catch (e) {
+      developer.log('Error fetching user\'s colony: $e');
+      return null;
     }
   }
 }

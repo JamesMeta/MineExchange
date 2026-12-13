@@ -296,7 +296,7 @@ class _OrderCompanyScreenState extends State<OrderCompanyScreen> {
   }
 
   Future<List<Order>> getOrders(int companyId) async {
-    return await SupabaseHelper.order.getOrdersMadeForCompany(companyId);
+    return await SupabaseHelper.order.getOrdersUserIsSeller();
   }
 
   Future<List<Company>> getCompanies() async {

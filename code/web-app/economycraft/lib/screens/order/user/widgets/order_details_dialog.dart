@@ -117,7 +117,10 @@ class OrderDetailsDialog extends StatelessWidget {
                   ),
                 ),
                 const Divider(),
-                _buildDetailRow('Retailer', order.company?.name ?? 'Unknown'),
+                _buildDetailRow(
+                  'Seller',
+                  order.seller?.name ?? 'Seller #${order.sellerId}',
+                ),
                 _buildDetailRow(
                   'Total Payment',
                   '\$${order.payment.toStringAsFixed(2)}',
@@ -130,7 +133,6 @@ class OrderDetailsDialog extends StatelessWidget {
                   'Delivery By',
                   dateFormat.format(order.orderTimeout),
                 ),
-                _buildDetailRow('Delivery Address', order.deliveryAddress),
                 _buildDetailRow(
                   'Order Status',
                   order.received

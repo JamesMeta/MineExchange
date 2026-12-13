@@ -712,17 +712,7 @@ class _HoldingsScreenState extends State<HoldingsScreen> {
                         },
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      company.slogan,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontStyle: FontStyle.italic,
-                        color: Colors.grey,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+
                     const SizedBox(height: 8),
                     Row(
                       children: [
@@ -1066,16 +1056,6 @@ class _HoldingsScreenState extends State<HoldingsScreen> {
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
                               ),
-                            ),
-                            Text(
-                              share.company!.slogan,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontStyle: FontStyle.italic,
-                                color: Colors.grey,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),
