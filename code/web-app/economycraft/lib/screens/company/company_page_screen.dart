@@ -21,13 +21,14 @@ class CompanyPageScreen extends StatefulWidget {
 
 class _CompanyPageScreenState extends State<CompanyPageScreen> {
   bool isOwner = false;
-  bool _isbuilt = false;
-  List<PriceVsTime> _priceVsTimeData = [];
+  final bool _isbuilt = false;
+  final List<PriceVsTime> _priceVsTimeData = [];
   List<Share> _shares = [];
   List<Product> _products = [];
-  double _topSectionHeight = 0.75; // Initial distribution ratio (50% each)
-  double _dragStartY = 0.0;
-  double _dragStartTopHeight = 0.0;
+  final double _topSectionHeight =
+      0.75; // Initial distribution ratio (50% each)
+  final double _dragStartY = 0.0;
+  final double _dragStartTopHeight = 0.0;
   final double _minSectionHeight = 0.2;
 
   @override

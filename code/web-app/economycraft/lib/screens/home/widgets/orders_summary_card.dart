@@ -122,9 +122,9 @@ class OrdersSummaryCard extends StatelessWidget {
   /// Shared color mapping so chips and rows agree on what each status looks like.
   AppColorTheme _colorThemeForStatus(OrderStatus status) {
     return switch (status) {
-      OrderStatus.processing => AppColorThemes.diamond,
+      OrderStatus.processing => AppColorThemes.warning,
       OrderStatus.overdue => overdueColorTheme,
-      OrderStatus.delivered => AppColorThemes.warning,
+      OrderStatus.delivered => AppColorThemes.diamond,
       OrderStatus.received => AppColorThemes.emerald,
     };
   }
