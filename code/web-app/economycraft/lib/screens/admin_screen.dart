@@ -83,7 +83,7 @@ class _AdminScreenState extends State<AdminScreen>
     try {
       final results = await Future.wait([
         getAllCompanies(),
-        getAllOrdersForAiCompanies(),
+        getAllOrdersForAiSellers(),
         getAllOrdersForAiUser(),
         getAllNonVerifiedProducts(),
       ]);
@@ -140,7 +140,7 @@ class _AdminScreenState extends State<AdminScreen>
             Tab(text: 'Stock Split'),
             Tab(text: 'Create Company'),
             Tab(text: 'Create Product'),
-            Tab(text: 'AI Company Orders'),
+            Tab(text: 'AI Seller Orders'),
             Tab(text: 'AI User Orders'),
             Tab(text: 'Admin Messages'),
             Tab(text: 'Unverified Products'),
@@ -1079,23 +1079,22 @@ class _AdminScreenState extends State<AdminScreen>
     );
   }
 
-  // Tab 4: AI Company Orders
+  // Tab 4: AI Seller Orders
   Widget _buildAICompanyOrdersTab() {
     return RefreshIndicator(
       onRefresh: () async {
-        final orders = await getAllOrdersForAiCompanies();
+        final orders = await getAllOrdersForAiSellers();
         setState(() => _aiCompanyOrders = orders);
       },
       child:
           _aiCompanyOrders.isEmpty
-              ? const Center(child: Text('No orders for AI companies found'))
+              ? const Center(child: Text('No orders for AI sellers found'))
               : ListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: _aiCompanyOrders.length,
                 itemBuilder: (context, index) {
                   final order = _aiCompanyOrders[index];
                   final product = order.product;
-                  final company = order.company;
 
                   return Card(
                     elevation: 3,
@@ -1157,9 +1156,7 @@ class _AdminScreenState extends State<AdminScreen>
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      company != null
-                                          ? 'Sold by: ${company.name}'
-                                          : 'Unknown Company',
+                                      'Seller: ${order.seller?.name ?? 'Seller #${order.sellerId}'}',
                                       style: TextStyle(
                                         color: Colors.grey.shade600,
                                       ),
@@ -1230,7 +1227,6 @@ class _AdminScreenState extends State<AdminScreen>
                                       ),
                                     ),
                                     const SizedBox(height: 8),
-                                    Text('Address: ${order.deliveryAddress}'),
                                     Text('User ID: ${order.userId}'),
                                     Text(
                                       order.received
@@ -1287,7 +1283,6 @@ class _AdminScreenState extends State<AdminScreen>
                 itemBuilder: (context, index) {
                   final order = _aiUserOrders[index];
                   final product = order.product;
-                  final company = order.company;
 
                   return Card(
                     elevation: 3,
@@ -1349,9 +1344,7 @@ class _AdminScreenState extends State<AdminScreen>
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      company != null
-                                          ? 'From: ${company.name}'
-                                          : 'Unknown Company',
+                                      'Seller: ${order.seller?.name ?? 'Seller #${order.sellerId}'}',
                                       style: TextStyle(
                                         color: Colors.grey.shade600,
                                       ),
@@ -1416,7 +1409,6 @@ class _AdminScreenState extends State<AdminScreen>
                                       ),
                                     ),
                                     const SizedBox(height: 8),
-                                    Text('Address: ${order.deliveryAddress}'),
                                     Text(
                                       order.complete
                                           ? 'Delivered by seller'
@@ -1783,19 +1775,10 @@ class _AdminScreenState extends State<AdminScreen>
     }
   }
 
-  Future<List<Order>> getAllOrdersForAiCompanies() async {
-    try {
-      final aiCompanies =
-          await SupabaseHelper.admin.getAllOrdersForAiCompanies();
-      if (aiCompanies.isEmpty) {
-        return [];
-      }
-      developer.log('Fetched ${aiCompanies.length} AI company orders');
-      return aiCompanies;
-    } catch (e) {
-      debugPrint('Error fetching AI companies: $e');
-      return [];
-    }
+  Future<List<Order>> getAllOrdersForAiSellers() async {
+    final orders = await SupabaseHelper.admin.getAllOrdersForAiSellers();
+    developer.log('Fetched ${orders.length} AI seller orders');
+    return orders;
   }
 
   Future<List<Order>> getAllOrdersForAiUser() async {
@@ -1865,7 +1848,7 @@ class _AdminScreenState extends State<AdminScreen>
       // Fetch all data types in parallel
       final results = await Future.wait([
         getAllCompanies(),
-        getAllOrdersForAiCompanies(),
+        getAllOrdersForAiSellers(),
         getAllOrdersForAiUser(),
         getAllNonVerifiedProducts(),
       ]);

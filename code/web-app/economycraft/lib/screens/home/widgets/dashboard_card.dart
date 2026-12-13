@@ -1,0 +1,90 @@
+import 'package:economycraft/themes/app_colors.dart';
+import 'package:flutter/material.dart';
+
+/// Shared shell for every dashboard block: header with icon, title and an
+/// optional action link, followed by the block's content.
+class DashboardCard extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final AppColorTheme colorTheme;
+  final Widget child;
+  final String? actionLabel;
+  final VoidCallback? onActionPressed;
+
+  const DashboardCard({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.child,
+    this.colorTheme = AppColorThemes.diamond,
+    this.actionLabel,
+    this.onActionPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceWhite,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.shadowMedium,
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [_buildHeader(), const SizedBox(height: 12), child],
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: colorTheme.light,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 20, color: colorTheme.dark),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (actionLabel != null && onActionPressed != null)
+          TextButton(
+            onPressed: onActionPressed,
+            style: TextButton.styleFrom(
+              foregroundColor: colorTheme.dark,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(actionLabel!, style: const TextStyle(fontSize: 13)),
+                const SizedBox(width: 4),
+                const Icon(Icons.arrow_forward, size: 14),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}

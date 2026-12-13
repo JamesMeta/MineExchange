@@ -6,6 +6,7 @@ import 'package:economycraft/classes/modals/player.dart';
 class SupabasePlayer {
   static final _client = Supabase.instance.client;
 
+  //Player modal data plus email
   Future<Map<String, dynamic>> getUserData() async {
     final user = _client.auth.currentUser;
     final email = user?.email;

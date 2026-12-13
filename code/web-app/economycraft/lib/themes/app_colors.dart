@@ -138,6 +138,15 @@ class AppColorThemes {
     soft: AppColors.errorRedSoft,
   );
 
+  /// Soft Redstone theme (problems worth flagging that the viewer isn't
+  /// responsible for, e.g. an overdue order on the buyer's side).
+  static const AppColorTheme errorSoft = AppColorTheme(
+    primary: AppColors.errorRedSoft,
+    light: AppColors.warningPeachLight,
+    dark: AppColors.errorRed,
+    soft: AppColors.errorRedLight,
+  );
+
   /// Lapis Blue theme (fund transfers, informational highlights).
   static const AppColorTheme lapis = AppColorTheme(
     primary: AppColors.lapisBlue,

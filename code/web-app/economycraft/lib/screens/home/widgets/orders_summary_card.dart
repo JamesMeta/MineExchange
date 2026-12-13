@@ -1,0 +1,243 @@
+import 'package:economycraft/classes/modals/order.dart';
+import 'package:economycraft/classes/order_status.dart';
+import 'package:economycraft/screens/home/widgets/dashboard_card.dart';
+import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
+import 'package:economycraft/screens/home/widgets/dashboard_loading_placeholder.dart';
+import 'package:economycraft/themes/app_colors.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+/// Block summarising a list of orders by status, followed by the most recent
+/// orders that still need attention. Used for both purchases and sales.
+class OrdersSummaryCard extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final AppColorTheme colorTheme;
+  final Future<List<Order>> ordersFuture;
+  final String emptyMessage;
+  final VoidCallback onViewAll;
+
+  /// Theme for the overdue tag. Sellers see the strong error theme because an
+  /// overdue order is on them; buyers get a softer one since it's informational.
+  final AppColorTheme overdueColorTheme;
+
+  const OrdersSummaryCard({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.ordersFuture,
+    required this.emptyMessage,
+    required this.onViewAll,
+    this.colorTheme = AppColorThemes.diamond,
+    this.overdueColorTheme = AppColorThemes.error,
+  });
+
+  static const int _maxRecentOrders = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    return DashboardCard(
+      title: title,
+      icon: icon,
+      colorTheme: colorTheme,
+      actionLabel: 'View all',
+      onActionPressed: onViewAll,
+      child: FutureBuilder<List<Order>>(
+        future: ordersFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const DashboardLoadingPlaceholder(height: 160);
+          }
+          if (snapshot.hasError) {
+            return const DashboardEmptyState.error(
+              message: 'Could not load these orders.',
+            );
+          }
+          return _buildContent(snapshot.data ?? []);
+        },
+      ),
+    );
+  }
+
+  Widget _buildContent(List<Order> orders) {
+    if (orders.isEmpty) {
+      return DashboardEmptyState(
+        icon: Icons.inbox_outlined,
+        message: emptyMessage,
+      );
+    }
+
+    final statusCounts = _countByStatus(orders);
+    final recentActiveOrders =
+        orders
+            .where((order) => OrderStatus.fromOrder(order).isActive)
+            .take(_maxRecentOrders)
+            .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children:
+              OrderStatus.values
+                  .map(
+                    (status) => _OrderStatusCountChip(
+                      status: status,
+                      statusTheme: _colorThemeForStatus(status),
+                      count: statusCounts[status] ?? 0,
+                    ),
+                  )
+                  .toList(),
+        ),
+        const SizedBox(height: 12),
+        if (recentActiveOrders.isEmpty)
+          const DashboardEmptyState(
+            icon: Icons.check_circle_outline,
+            message: 'All caught up — no open orders.',
+          )
+        else
+          ...recentActiveOrders.map((order) {
+            final status = OrderStatus.fromOrder(order);
+            return _OrderRow(
+              order: order,
+              status: status,
+              statusTheme: _colorThemeForStatus(status),
+            );
+          }),
+      ],
+    );
+  }
+
+  Map<OrderStatus, int> _countByStatus(List<Order> orders) {
+    final counts = <OrderStatus, int>{};
+    for (final order in orders) {
+      final status = OrderStatus.fromOrder(order);
+      counts[status] = (counts[status] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  /// Shared color mapping so chips and rows agree on what each status looks like.
+  AppColorTheme _colorThemeForStatus(OrderStatus status) {
+    return switch (status) {
+      OrderStatus.processing => AppColorThemes.diamond,
+      OrderStatus.overdue => overdueColorTheme,
+      OrderStatus.delivered => AppColorThemes.warning,
+      OrderStatus.received => AppColorThemes.emerald,
+    };
+  }
+}
+
+class _OrderStatusCountChip extends StatelessWidget {
+  final OrderStatus status;
+  final AppColorTheme statusTheme;
+  final int count;
+
+  const _OrderStatusCountChip({
+    required this.status,
+    required this.statusTheme,
+    required this.count,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = statusTheme;
+    final isZero = count == 0;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: isZero ? AppColors.surfaceMuted : theme.light,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        '$count ${status.label}',
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: isZero ? AppColors.textMuted : theme.dark,
+        ),
+      ),
+    );
+  }
+}
+
+class _OrderRow extends StatelessWidget {
+  final Order order;
+  final OrderStatus status;
+  final AppColorTheme statusTheme;
+
+  const _OrderRow({
+    required this.order,
+    required this.status,
+    required this.statusTheme,
+  });
+
+  static final _currencyFormat = NumberFormat.currency(
+    symbol: '\$',
+    decimalDigits: 2,
+  );
+  static final _dateFormat = DateFormat('MMM d');
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = statusTheme;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceLight,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${order.quantity}× ${order.product?.name ?? 'Order #${order.id}'}',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${_currencyFormat.format(order.payment)}'
+                  ' · due ${_dateFormat.format(order.orderTimeout.toLocal())}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: theme.light,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              status.label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: theme.dark,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

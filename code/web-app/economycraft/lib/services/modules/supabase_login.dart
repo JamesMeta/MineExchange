@@ -46,6 +46,17 @@ class SupabaseLogin {
     return _client.auth.signInWithPassword(email: email, password: password);
   }
 
+  /// Signs the current user out. Returns `false` if Supabase rejects the call.
+  Future<bool> signOut() async {
+    try {
+      await _client.auth.signOut();
+      return true;
+    } catch (e) {
+      developer.log('Error signing out: $e');
+      return false;
+    }
+  }
+
   Future<bool> isUserSignupComplete() async {
     try {
       final user = _client.auth.currentUser;

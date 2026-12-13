@@ -176,8 +176,7 @@ class SupabaseHome {
           .from('networth_history')
           .select()
           .eq('user_id', userRowId)
-          .order('created_at', ascending: false)
-          .limit(30);
+          .order('created_at', ascending: false);
       if (response.isEmpty) {
         developer.log('No net worth history found for user ID: $userRowId');
         return [];
