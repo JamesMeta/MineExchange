@@ -14,8 +14,8 @@ import 'package:economycraft/screens/login/signup_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:economycraft/screens/player_overview/player_overview_screen.dart';
 import 'package:economycraft/screens/order/order_selection_screen.dart';
-import 'package:economycraft/screens/order/company/order_company_screen.dart';
-import 'package:economycraft/screens/order/user/order_user_screen.dart';
+import 'package:economycraft/classes/order_role.dart';
+
 import 'package:economycraft/screens/market/market_screen.dart';
 import 'package:economycraft/screens/player_profile_screen.dart';
 import 'package:economycraft/screens/holding/company_page_backend_screen.dart';
@@ -112,22 +112,12 @@ final GoRouter _router = GoRouter(
         GoRoute(
           path: 'orders',
           builder: (BuildContext context, GoRouterState state) {
-            return const OrderSelectionScreen();
+            return OrderSelectionScreen(
+              initialRole: OrderRole.fromQueryValue(
+                state.uri.queryParameters['view'],
+              ),
+            );
           },
-          routes: [
-            GoRoute(
-              path: 'company_orders',
-              builder: (BuildContext context, GoRouterState state) {
-                return const OrderCompanyScreen();
-              },
-            ),
-            GoRoute(
-              path: 'user_orders',
-              builder: (BuildContext context, GoRouterState state) {
-                return const OrderUserScreen();
-              },
-            ),
-          ],
         ),
         GoRoute(
           path: 'market',

@@ -89,12 +89,10 @@ class SupabaseOrder {
     }
   }
 
-  Future<bool> cancelOrderUser(int orderId) async {
+  //TODO
+  // UPDATE RPC FUNCTION IN SUPABASE BACKEND
+  Future<bool> cancelOrder(int orderId) async {
     return _cancelOrder(orderId);
-  }
-
-  Future<bool> cancelOrderOwner(Order order) async {
-    return _cancelOrder(order.id);
   }
 
   Future<bool> _cancelOrder(int orderId) async {
@@ -147,23 +145,39 @@ class SupabaseOrder {
     return response.map<Order>(Order.fromMap).toList();
   }
 
-  Future<void> markOrderAsReceived(int orderId) async {
+  Future<bool?> markOrderAsReceived(int orderId) async {
     try {
-      await _client.from('orders').update({'received': true}).eq('id', orderId);
+      final response =
+          await _client
+              .from('orders')
+              .update({'received': true})
+              .eq('id', orderId)
+              .select("received")
+              .limit(1)
+              .maybeSingle();
+
+      return response?["received"] == true;
     } catch (e) {
       developer.log('Error marking order as received: $e');
+      return null;
     }
   }
 
-  Future<void> markOrderAsComplete(Order order) async {
+  Future<bool?> markOrderAsComplete(int orderId) async {
     try {
-      await _client
-          .from('orders')
-          .update({'complete': true})
-          .eq('id', order.id);
-      developer.log('Order marked as complete: ${order.id}');
+      final response =
+          await _client
+              .from('orders')
+              .update({'complete': true})
+              .eq('id', orderId)
+              .select("complete")
+              .limit(1)
+              .maybeSingle();
+
+      return response?["complete"] == true;
     } catch (e) {
       developer.log('Error marking order as complete: $e');
+      return null;
     }
   }
 }

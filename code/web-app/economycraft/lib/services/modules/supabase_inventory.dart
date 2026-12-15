@@ -134,4 +134,164 @@ class SupabaseInventory {
       return false;
     }
   }
+
+  Future<InventoryItem?> getInventoryItemByInventoryId(int inventoryId) async {
+    try {
+      final response =
+          await _client
+              .from("inventory")
+              .select("*, valid_market_items:market_item_id(*)")
+              .eq("id", inventoryId)
+              .limit(1)
+              .maybeSingle();
+
+      if (response != null && response.isNotEmpty) {
+        return InventoryItem.fromMap(response);
+      }
+
+      return null;
+    } catch (e) {
+      developer.log("Error getting inventory item by item id: $e");
+      return null;
+    }
+  }
+
+  Future<InventoryItem?> getUserInventoryItemByMarketItemId(
+    int marketItemId,
+    int userId,
+  ) async {
+    try {
+      final response =
+          await _client
+              .from("inventory")
+              .select("*, valid_market_items:market_item_id(*)")
+              .eq("market_item_id", marketItemId)
+              .eq("user_id", userId)
+              .limit(1)
+              .maybeSingle();
+
+      if (response != null && response.isNotEmpty) {
+        return InventoryItem.fromMap(response);
+      }
+
+      return null;
+    } catch (e) {
+      developer.log("Error getting inventory item by item id: $e");
+      return null;
+    }
+  }
+
+  // these are one of those things that 100% should not be on the client side
+  // however considering this is just a hobby project to use with friends im not overly worried about being hacked
+  // worst case if someone uses this power to cause damage our fun is just ruined but nothing more.
+  // Also must find out user quantity prior to using this function since it doesn't calculate the new quantity for you
+  Future<bool?> updateInventoryQuantity(
+    int inventoryId,
+    int newQuantity,
+  ) async {
+    try {
+      final response =
+          await _client
+              .from("inventory")
+              .update({'quantity': newQuantity})
+              .eq("id", inventoryId)
+              .select('*')
+              .limit(1)
+              .maybeSingle();
+
+      if (response != null && response.isNotEmpty) {
+        return response['quantity'] == newQuantity;
+      }
+
+      return false;
+    } catch (e) {
+      developer.log("Error updating user inventory quantity: $e");
+      return null;
+    }
+  }
+
+  Future<void> rollbackInventoryQuantityChange({
+    required int inventoryId,
+    required int oldQuantity,
+    bool necessary = true,
+  }) async {
+    if (necessary == true) {
+      await SupabaseHelper.inventory.updateInventoryQuantity(
+        inventoryId,
+        oldQuantity,
+      );
+    }
+  }
+
+  Future<bool?> transferItemsFromInventory({
+    required int inventoryId,
+    required int quantity,
+    required int recipientId,
+  }) async {
+    try {
+      if (quantity <= 0) return false;
+
+      final userRowId = await SupabaseHelper.player.getPlayerId();
+      if (userRowId == 0 || recipientId == userRowId) return false;
+
+      // Step 1: Check the sender owns this row and has enough to give
+
+      final inventoryItem = await SupabaseHelper.inventory
+          .getInventoryItemByInventoryId(inventoryId);
+
+      if (inventoryItem != null &&
+          inventoryItem.userId == userRowId &&
+          inventoryItem.quantity >= quantity) {
+        // Step 2: Get recipients row for this inventory item
+
+        final recipientInventoryRow = await SupabaseHelper.inventory
+            .getUserInventoryItemByMarketItemId(
+              inventoryItem.marketItem.id,
+              recipientId,
+            );
+
+        if (recipientInventoryRow != null) {
+          // Step 3: Update quantities for sender and receiver
+
+          final userNewQuantity = inventoryItem.quantity - quantity;
+          final recipientNewQuantity =
+              recipientInventoryRow.quantity + quantity;
+
+          final userResponse = await SupabaseHelper.inventory
+              .updateInventoryQuantity(inventoryItem.id, userNewQuantity);
+          final recipientResponse = await SupabaseHelper.inventory
+              .updateInventoryQuantity(
+                recipientInventoryRow.id,
+                recipientNewQuantity,
+              );
+
+          // Step 4: Check if completed successfully, attempt to rollback if not.
+
+          if (userResponse != true || recipientResponse != true) {
+            await SupabaseHelper.inventory.rollbackInventoryQuantityChange(
+              inventoryId: inventoryId,
+              oldQuantity: inventoryItem.quantity,
+              necessary: userResponse == true,
+            );
+            await SupabaseHelper.inventory.rollbackInventoryQuantityChange(
+              inventoryId: recipientInventoryRow.id,
+              oldQuantity: recipientInventoryRow.quantity,
+              necessary: recipientResponse == true,
+            );
+
+            return false;
+          }
+
+          return true;
+        }
+
+        return false;
+      }
+
+      return false;
+    } catch (e) {
+      developer.log("Error transferring Items from inventory: $e");
+      return null;
+    }
+  }
 }

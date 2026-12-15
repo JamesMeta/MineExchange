@@ -6,6 +6,7 @@ class Player {
   final bool ai;
   double money;
   final DateTime createdAt;
+  final bool automaticOrderFulfillment;
 
   Player({
     required this.id,
@@ -15,6 +16,7 @@ class Player {
     required this.ai,
     required this.money,
     required this.createdAt,
+    required this.automaticOrderFulfillment,
   });
 
   factory Player.fromMap(Map<String, dynamic> map) {
@@ -41,6 +43,11 @@ class Player {
       createdAt: DateTime.parse(
         map['created_at']?.toString() ?? DateTime.now().toIso8601String(),
       ),
+      automaticOrderFulfillment:
+          map['automatic_order_fulfillment'] is bool
+              ? map['automatic_order_fulfillment'] as bool
+              : (map['automatic_order_fulfillment']?.toString().toLowerCase() ==
+                  'true'),
     );
   }
 }
