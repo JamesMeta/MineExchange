@@ -1,3 +1,4 @@
+import 'package:economycraft/classes/order_role.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/modals/order.dart';
@@ -195,7 +196,8 @@ class _MyHomePageState extends State<MyHomePage> {
       overdueColorTheme: AppColorThemes.errorSoft,
       ordersFuture: _buyerOrdersFuture,
       emptyMessage: 'You have not placed any orders yet.',
-      onViewAll: () => context.go('/home/orders/user_orders'),
+      onViewAll:
+          () => context.go('/home/orders?view=${OrderRole.buyer.queryValue}'),
     );
     final sales = OrdersSummaryCard(
       title: 'Orders To Fulfil',
@@ -203,7 +205,8 @@ class _MyHomePageState extends State<MyHomePage> {
       colorTheme: AppColorThemes.emerald,
       ordersFuture: _sellerOrdersFuture,
       emptyMessage: 'No one has ordered your products yet.',
-      onViewAll: () => context.go('/home/orders/company_orders'),
+      onViewAll:
+          () => context.go('/home/orders?view=${OrderRole.seller.queryValue}'),
     );
 
     if (columns == 1) {

@@ -6,11 +6,13 @@ import 'dart:developer' as developer;
 class SupabaseOrder {
   static final _client = Supabase.instance.client;
 
-  /// Order row plus its product and seller, aliased to `product` and
-  /// `seller` so [Order.fromMap] can build the nested [Product] and [Player].
+  /// Order row plus its product, seller and buyer, aliased to `product`,
+  /// `seller` and `buyer` so [Order.fromMap] can build the nested [Product]
+  /// and [Player]s.
   static const orderDetailsSelect = '''
     *,
     seller:seller_id(*),
+    buyer:user_id(*),
     product:product_id(
       id,
       created_at,
@@ -89,12 +91,8 @@ class SupabaseOrder {
     }
   }
 
-  Future<bool> cancelOrderUser(int orderId) async {
+  Future<bool> cancelOrder(int orderId) async {
     return _cancelOrder(orderId);
-  }
-
-  Future<bool> cancelOrderOwner(Order order) async {
-    return _cancelOrder(order.id);
   }
 
   Future<bool> _cancelOrder(int orderId) async {
@@ -147,23 +145,37 @@ class SupabaseOrder {
     return response.map<Order>(Order.fromMap).toList();
   }
 
-  Future<void> markOrderAsReceived(int orderId) async {
+  Future<bool?> markOrderAsReceived(int orderId) async {
     try {
-      await _client.from('orders').update({'received': true}).eq('id', orderId);
+      final response =
+          await _client
+              .from('orders')
+              .update({'received': true})
+              .eq('id', orderId)
+              .select("received")
+              .maybeSingle();
+
+      return response?["received"] == true;
     } catch (e) {
       developer.log('Error marking order as received: $e');
+      return null;
     }
   }
 
-  Future<void> markOrderAsComplete(Order order) async {
+  Future<bool?> markOrderAsComplete(int orderId) async {
     try {
-      await _client
-          .from('orders')
-          .update({'complete': true})
-          .eq('id', order.id);
-      developer.log('Order marked as complete: ${order.id}');
+      final response =
+          await _client
+              .from('orders')
+              .update({'complete': true})
+              .eq('id', orderId)
+              .select("complete")
+              .maybeSingle();
+
+      return response?["complete"] == true;
     } catch (e) {
       developer.log('Error marking order as complete: $e');
+      return null;
     }
   }
 }

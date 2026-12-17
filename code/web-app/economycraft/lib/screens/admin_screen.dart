@@ -2000,7 +2000,7 @@ class _AdminScreenState extends State<AdminScreen>
 
   Future<void> markOrderDelivered(Order order) async {
     try {
-      await SupabaseHelper.order.markOrderAsComplete(order);
+      await SupabaseHelper.order.markOrderAsComplete(order.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -2050,7 +2050,7 @@ class _AdminScreenState extends State<AdminScreen>
 
   Future<void> cancelOrder(Order order) async {
     try {
-      await SupabaseHelper.order.cancelOrderUser(order.id);
+      await SupabaseHelper.order.cancelOrder(order.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

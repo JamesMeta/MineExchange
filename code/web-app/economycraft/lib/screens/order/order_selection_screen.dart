@@ -1,225 +1,328 @@
+import 'package:economycraft/classes/mixins/snackbar_service.dart';
+import 'package:economycraft/classes/modals/inventory_item.dart';
+import 'package:economycraft/classes/modals/order.dart';
+import 'package:economycraft/classes/order_inventory_lookup.dart';
+import 'package:economycraft/classes/order_role.dart';
+import 'package:economycraft/common_widgets/base_screen_widget.dart';
+import 'package:economycraft/common_widgets/confirmation_dialog_widget.dart';
+import 'package:economycraft/common_widgets/screen_central_body.dart';
+import 'package:economycraft/screens/order/widgets/automatic_fulfillment_toggle.dart';
+import 'package:economycraft/screens/order/widgets/order_details_dialog.dart';
+import 'package:economycraft/screens/order/widgets/order_list.dart';
+import 'package:economycraft/screens/order/widgets/order_role_switch.dart';
+import 'package:economycraft/screens/order/widgets/orders_how_it_works_dialog.dart';
+import 'package:economycraft/services/supabase_helper.dart';
+import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
+/// Single screen for every order the player is part of. A switch flips
+/// between orders they bought and orders they have to sell.
 class OrderSelectionScreen extends StatefulWidget {
-  const OrderSelectionScreen({super.key});
+  final OrderRole initialRole;
+
+  const OrderSelectionScreen({super.key, this.initialRole = OrderRole.buyer});
 
   @override
   State<OrderSelectionScreen> createState() => _OrderSelectionScreenState();
 }
 
-class _OrderSelectionScreenState extends State<OrderSelectionScreen> {
+class _OrderSelectionScreenState extends State<OrderSelectionScreen>
+    with SnackbarService {
+  late OrderRole _selectedRole;
+  late Future<List<Order>> _buyerOrdersFuture;
+  late Future<List<Order>> _sellerOrdersFuture;
+  late Future<List<InventoryItem>?> _inventoryFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedRole = widget.initialRole;
+    _loadData();
+  }
+
+  void _loadData() {
+    _buyerOrdersFuture = _getUserIsBuyerOrders();
+    _sellerOrdersFuture = _getUserIsSellerOrders();
+    _inventoryFuture = _getUserInventoryItems();
+  }
+
+  void _refresh() => setState(_loadData);
+
   @override
   Widget build(BuildContext context) {
-    final double screenWidth = MediaQuery.of(context).size.width;
-    final double screenHeight = MediaQuery.of(context).size.height;
+    final screenSize = MediaQuery.of(context).size;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Orders',
-          style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-        backgroundColor: const Color.fromARGB(255, 229, 255, 252),
+    return BaseScreenWidget(
+      appBarTitle: const Text(
+        'Orders',
+        style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
       ),
-      body: Stack(
-        children: [
-          // Background
-          Container(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage(
-                  'assets/images/background_images/quartz_background.png',
+      appBarActions: [
+        AutomaticFulfillmentToggle(
+          loadEnabled: _isAutomaticOrderFulfillmentEnabled,
+          saveEnabled: _updateAutomaticOrderFulfillment,
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          tooltip: 'Refresh',
+          icon: const Icon(Icons.refresh),
+          onPressed: _refresh,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: TextButton.icon(
+            onPressed: _showHowItWorks,
+            icon: const Icon(Icons.help_outline),
+            label: const Text('How it works'),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.diamondBlueDark,
+            ),
+          ),
+        ),
+      ],
+      child: ScreenCentralBody(
+        screenWidth: screenSize.width * 0.7,
+        screenHeight: screenSize.height * 0.8,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Column(
+            children: [
+              _buildControls(),
+              const Divider(height: 1, color: AppColors.divider),
+              Expanded(
+                child: OrderList(
+                  key: ValueKey(_selectedRole),
+                  role: _selectedRole,
+                  ordersFuture:
+                      _selectedRole == OrderRole.buyer
+                          ? _buyerOrdersFuture
+                          : _sellerOrdersFuture,
+                  inventoryFuture: _inventoryFuture,
+                  onDeliver: _handleDeliver,
+                  onReceive: _handleReceive,
+                  onCancel: _handleCancel,
+                  onViewDetails: _showOrderDetails,
                 ),
-                fit: BoxFit.cover,
               ),
-            ),
+            ],
           ),
-
-          // Main Content
-          Center(
-            child: Container(
-              width: screenWidth * 0.7,
-              height: screenHeight * 0.7,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color.fromARGB(255, 189, 189, 189),
-                    blurRadius: 10,
-                    offset: Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  // Header
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: const BoxDecoration(
-                      color: Color.fromARGB(255, 229, 255, 252),
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(20),
-                        topRight: Radius.circular(20),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.shopping_bag,
-                          size: 28,
-                          color: Color.fromARGB(255, 74, 237, 217),
-                        ),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Orders Management',
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              'Select which orders you want to view',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: Colors.grey[600],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Order Options
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          // Company Orders Option
-                          Expanded(
-                            child: _buildOrderOption(
-                              title: 'Company Orders',
-                              subtitle:
-                                  'View and manage orders for your products',
-                              icon: Icons.storefront,
-                              color: const Color.fromARGB(255, 74, 237, 217),
-                              onTap: () {
-                                context.go('/home/orders/company_orders');
-                              },
-                            ),
-                          ),
-
-                          const SizedBox(width: 24),
-
-                          // User Orders Option
-                          Expanded(
-                            child: _buildOrderOption(
-                              title: 'My Orders',
-                              subtitle: 'View and track your purchase history',
-                              icon: Icons.receipt_long,
-                              color: const Color.fromARGB(255, 23, 221, 97),
-                              onTap: () {
-                                context.go('/home/orders/user_orders');
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildOrderOption({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: const Color.fromARGB(255, 201, 201, 201),
-            width: 1,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color.fromARGB(255, 244, 244, 244),
-              blurRadius: 8,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Icon
-            Container(
-              padding: const EdgeInsets.all(28),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 80, color: color),
-            ),
+  // ── Controls ──────────────────────────────────────────────────────────────
 
-            const SizedBox(height: 24),
-
-            // Title
-            Text(
-              title,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-              textAlign: TextAlign.center,
-            ),
-
-            const SizedBox(height: 12),
-
-            // Subtitle
-            Text(
-              subtitle,
-              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
-              textAlign: TextAlign.center,
-            ),
-
-            const SizedBox(height: 24),
-
-            // View button
-            ElevatedButton(
-              onPressed: onTap,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: color,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 32,
-                  vertical: 12,
-                ),
-              ),
-              child: const Text('View', style: TextStyle(fontSize: 16)),
-            ),
-          ],
-        ),
+  Widget _buildControls() {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: OrderRoleSwitch(
+        selectedRole: _selectedRole,
+        onChanged: (role) => setState(() => _selectedRole = role),
       ),
     );
+  }
+
+  // ── Dialogs ───────────────────────────────────────────────────────────────
+
+  void _showHowItWorks() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => const OrdersHowItWorksDialog(),
+    );
+  }
+
+  void _showOrderDetails(Order order) {
+    showDialog<void>(
+      context: context,
+      builder:
+          (context) => OrderDetailsDialog(order: order, role: _selectedRole),
+    );
+  }
+
+  Future<bool> _confirm({
+    required String title,
+    required String content,
+    required String confirmButtonText,
+    bool isDestructiveAction = false,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (context) => ConfirmationDialogWidget(
+            title: title,
+            content: content,
+            confirmButtonText: confirmButtonText,
+            cancelButtonText: 'Back',
+            isDestructiveAction: isDestructiveAction,
+          ),
+    );
+    return confirmed == true;
+  }
+
+  // ── Order actions ─────────────────────────────────────────────────────────
+
+  String _itemName(Order order) =>
+      order.product?.marketItem.name ?? order.product?.name ?? 'items';
+
+  /// Seller sends the ordered items to the buyer, then marks the order
+  /// delivered. Inventory is re-checked first so a stale view can't send
+  /// more than the seller holds.
+  Future<void> _handleDeliver(Order order) async {
+    final itemName = _itemName(order);
+    final confirmed = await _confirm(
+      title: 'Deliver order #${order.id}?',
+      content:
+          '${order.quantity}× $itemName will be moved from your inventory to '
+          'the buyer and the order will be marked as delivered.',
+      confirmButtonText: 'Deliver',
+    );
+    if (!confirmed || !mounted) return;
+
+    final inventory = await _getUserInventoryItems();
+    if (!mounted) return;
+    if (inventory == null) {
+      showErrorSnackbar(context, 'Could not check your inventory.');
+      return;
+    }
+
+    final heldItem = inventory.itemForOrder(order);
+    final heldQuantity = heldItem?.quantity ?? 0;
+    if (heldItem == null || heldQuantity < order.quantity) {
+      showErrorSnackbar(
+        context,
+        'You need ${order.quantity} $itemName but only have $heldQuantity.',
+      );
+      _refresh();
+      return;
+    }
+
+    // Once items move, the order must be marked delivered even if the
+    // player leaves the screen, so no mounted checks between these two.
+    final transferred = await _transferInventoryItems(
+      recipientId: order.userId,
+      inventoryId: heldItem.id,
+      quantity: order.quantity,
+    );
+    final delivered =
+        transferred == true ? await _markOrderDelivered(order.id) : null;
+    if (!mounted) return;
+
+    if (transferred != true) {
+      showErrorSnackbar(
+        context,
+        'Could not send the items to the buyer. Nothing was delivered.',
+      );
+    } else if (delivered != true) {
+      showErrorSnackbar(
+        context,
+        'Items were sent, but the order could not be marked as delivered. '
+        'Do not deliver again; contact an admin.',
+        duration: const Duration(seconds: 8),
+      );
+    } else {
+      showSuccessSnackbar(context, 'Order #${order.id} delivered.');
+    }
+    _refresh();
+  }
+
+  /// Buyer acknowledges a delivered order.
+  Future<void> _handleReceive(Order order) async {
+    final confirmed = await _confirm(
+      title: 'Mark order #${order.id} as received?',
+      content:
+          'Confirm you received ${order.quantity}× ${_itemName(order)}. '
+          'This completes the order and cannot be undone.',
+      confirmButtonText: 'Mark received',
+    );
+    if (!confirmed || !mounted) return;
+
+    final received = await _markOrderReceived(order.id);
+    if (!mounted) return;
+
+    if (received == true) {
+      showSuccessSnackbar(context, 'Order #${order.id} marked as received.');
+    } else {
+      showErrorSnackbar(context, 'Could not mark the order as received.');
+    }
+    _refresh();
+  }
+
+  /// Either side can cancel while nothing has been delivered.
+  Future<void> _handleCancel(Order order) async {
+    if (order.complete || order.received) {
+      showWarningSnackbar(
+        context,
+        'Items have already been delivered, this order can no longer be cancelled.',
+      );
+      return;
+    }
+
+    final confirmed = await _confirm(
+      title: 'Cancel order #${order.id}?',
+      content:
+          'This cancels the order for ${order.quantity}× ${_itemName(order)}. '
+          'This cannot be undone.',
+      confirmButtonText: 'Cancel order',
+      isDestructiveAction: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    final cancelled = await _cancelOrder(order.id);
+    if (!mounted) return;
+
+    if (cancelled) {
+      showSuccessSnackbar(context, 'Order #${order.id} cancelled.');
+    } else {
+      showErrorSnackbar(context, 'Could not cancel the order.');
+    }
+    _refresh();
+  }
+
+  // ── Data ──────────────────────────────────────────────────────────────────
+
+  Future<List<Order>> _getUserIsBuyerOrders() async {
+    return SupabaseHelper.order.getOrdersUserIsBuyer();
+  }
+
+  Future<List<Order>> _getUserIsSellerOrders() async {
+    return SupabaseHelper.order.getOrdersUserIsSeller();
+  }
+
+  Future<List<InventoryItem>?> _getUserInventoryItems() async {
+    return SupabaseHelper.inventory.getUserInventory();
+  }
+
+  Future<bool?> _markOrderReceived(int orderId) async {
+    return SupabaseHelper.order.markOrderAsReceived(orderId);
+  }
+
+  Future<bool?> _markOrderDelivered(int orderId) async {
+    return SupabaseHelper.order.markOrderAsComplete(orderId);
+  }
+
+  Future<bool?> _transferInventoryItems({
+    required int recipientId,
+    required int inventoryId,
+    required int quantity,
+  }) async {
+    return SupabaseHelper.inventory.transferItemsFromInventory(
+      inventoryId: inventoryId,
+      quantity: quantity,
+      recipientId: recipientId,
+    );
+  }
+
+  //Only allow if order has not been delivered yet. I.E still in processing
+  Future<bool> _cancelOrder(int orderId) async {
+    return SupabaseHelper.order.cancelOrder(orderId);
+  }
+
+  Future<bool?> _isAutomaticOrderFulfillmentEnabled() async {
+    return SupabaseHelper.player.isAutomaticOrderFulfillmentEnabled();
+  }
+
+  Future<bool?> _updateAutomaticOrderFulfillment(bool newValue) async {
+    return SupabaseHelper.player.updateAutomaticOrderFulfillment(newValue);
   }
 }

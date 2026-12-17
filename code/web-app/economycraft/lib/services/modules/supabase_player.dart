@@ -1,4 +1,5 @@
 import 'package:economycraft/classes/price_vs_time.dart';
+import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
 import 'package:economycraft/classes/modals/player.dart';
@@ -85,15 +86,7 @@ class SupabasePlayer {
           if (response.isEmpty) {
             throw Exception('User not found');
           }
-          return Player(
-            id: response['id'] ?? 0,
-            name: response['minecraft_username'] ?? '',
-            deliveryAddress: response['delivery_address'] ?? '',
-            avatarUrl: response['avatar_url'] ?? '',
-            ai: response['ai'] ?? false,
-            money: response['money']?.toDouble() ?? 0.0,
-            createdAt: DateTime.parse(response['created_at'] ?? ''),
-          );
+          return Player.fromMap(response);
         });
   }
 
@@ -148,15 +141,7 @@ class SupabasePlayer {
       }
       final List<Player> players =
           response.map<Player>((player) {
-            return Player(
-              id: player['id'] ?? 0,
-              name: player['minecraft_username'] ?? '',
-              deliveryAddress: player['delivery_address'] ?? '',
-              avatarUrl: player['avatar_url'] ?? '',
-              ai: player['ai'] ?? false,
-              money: player['money']?.toDouble() ?? 0.0,
-              createdAt: DateTime.parse(player['created_at'] ?? ''),
-            );
+            return Player.fromMap(player);
           }).toList();
       return players;
     } catch (e) {
@@ -499,6 +484,47 @@ class SupabasePlayer {
       return revenue / weeksOfData;
     } catch (e) {
       developer.log('Error fetching player weekly income: $e');
+      return null;
+    }
+  }
+
+  Future<bool?> isAutomaticOrderFulfillmentEnabled() async {
+    try {
+      final userRowId = await SupabaseHelper.player.getPlayerId();
+      final response =
+          await _client
+              .from("users")
+              .select("automatic_order_fulfillment")
+              .eq("id", userRowId)
+              .limit(1)
+              .maybeSingle();
+
+      if (response != null && response.isNotEmpty) {
+        return response['automatic_order_fulfillment'] == true;
+      }
+      return false;
+    } catch (e) {
+      developer.log('Error fetching automatic order fulfillment $e');
+      return null;
+    }
+  }
+
+  Future<bool?> updateAutomaticOrderFulfillment(bool newValue) async {
+    try {
+      final userRowId = await getPlayerId();
+      if (userRowId == 0) return null;
+
+      final response =
+          await _client
+              .from("users")
+              .update({"automatic_order_fulfillment": newValue})
+              .eq("id", userRowId)
+              .select("automatic_order_fulfillment")
+              .maybeSingle();
+
+      return response?['automatic_order_fulfillment'] == newValue;
+    } catch (e) {
+      developer.log('Error setting automatic order fulfillment $e');
       return null;
     }
   }

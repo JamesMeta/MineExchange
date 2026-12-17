@@ -1,12 +1,10 @@
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/loan.dart';
-import 'package:economycraft/classes/modals/share.dart';
 import 'package:economycraft/screens/inventory/view_inventory_screen.dart';
 import 'package:economycraft/screens/loan/create/create_loan_screen.dart';
 import 'package:economycraft/screens/loan/loan_screen.dart';
 import 'package:economycraft/screens/loan/view/view_loan_screen.dart';
 import 'package:economycraft/screens/login/account_setup_screen.dart';
-import 'package:economycraft/screens/stock_market/stock_market_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:economycraft/screens/home/home_screen.dart';
@@ -14,20 +12,14 @@ import 'package:economycraft/screens/error_screen.dart';
 import 'package:economycraft/screens/login/login_screen.dart';
 import 'package:economycraft/screens/login/signup_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:economycraft/screens/holding/holdings_screen.dart';
 import 'package:economycraft/screens/player_overview/player_overview_screen.dart';
 import 'package:economycraft/screens/order/order_selection_screen.dart';
-import 'package:economycraft/screens/order/company/order_company_screen.dart';
-import 'package:economycraft/screens/order/user/order_user_screen.dart';
+import 'package:economycraft/classes/order_role.dart';
+
 import 'package:economycraft/screens/market/market_screen.dart';
 import 'package:economycraft/screens/player_profile_screen.dart';
-import 'package:economycraft/screens/company/company_page_screen.dart';
-import 'package:economycraft/screens/shopping_cart/shopping_cart_screen.dart';
 import 'package:economycraft/screens/holding/company_page_backend_screen.dart';
-import 'package:economycraft/screens/holding/make_new_company_screen.dart';
-import 'package:economycraft/screens/holding/sell_holding_screen.dart';
 import 'package:economycraft/screens/server_info_screen.dart';
-import 'package:economycraft/screens/withdrawl_deposit_funds_screen.dart';
 import 'package:economycraft/screens/admin_screen.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:economycraft/screens/out_of_date_screen.dart';
@@ -120,22 +112,12 @@ final GoRouter _router = GoRouter(
         GoRoute(
           path: 'orders',
           builder: (BuildContext context, GoRouterState state) {
-            return const OrderSelectionScreen();
+            return OrderSelectionScreen(
+              initialRole: OrderRole.fromQueryValue(
+                state.uri.queryParameters['view'],
+              ),
+            );
           },
-          routes: [
-            GoRoute(
-              path: 'company_orders',
-              builder: (BuildContext context, GoRouterState state) {
-                return const OrderCompanyScreen();
-              },
-            ),
-            GoRoute(
-              path: 'user_orders',
-              builder: (BuildContext context, GoRouterState state) {
-                return const OrderUserScreen();
-              },
-            ),
-          ],
         ),
         GoRoute(
           path: 'market',
