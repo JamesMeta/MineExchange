@@ -24,6 +24,12 @@ class OrderRoleSwitch extends StatelessWidget {
   }
 
   Widget _buildSegmentedButton(BuildContext context) {
+    // Purchases use diamond blue and sales emerald green, matching the home
+    // screen order cards.
+    final selectedTheme =
+        selectedRole == OrderRole.buyer
+            ? AppColorThemes.diamond
+            : AppColorThemes.emerald;
     // Start from the theme's label style so the app's Minecraft font is kept.
     final labelStyle = Theme.of(
       context,
@@ -48,8 +54,8 @@ class OrderRoleSwitch extends StatelessWidget {
       style: SegmentedButton.styleFrom(
         backgroundColor: AppColors.surfaceWhite,
         foregroundColor: AppColors.textSecondary,
-        selectedBackgroundColor: AppColors.diamondBlueSoft,
-        selectedForegroundColor: AppColors.diamondBlueDark,
+        selectedBackgroundColor: selectedTheme.soft,
+        selectedForegroundColor: selectedTheme.dark,
         side: const BorderSide(color: AppColors.border),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
         iconSize: 26,

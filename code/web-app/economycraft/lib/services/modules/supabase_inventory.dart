@@ -196,7 +196,6 @@ class SupabaseInventory {
               .update({'quantity': newQuantity})
               .eq("id", inventoryId)
               .select('*')
-              .limit(1)
               .maybeSingle();
 
       if (response != null && response.isNotEmpty) {

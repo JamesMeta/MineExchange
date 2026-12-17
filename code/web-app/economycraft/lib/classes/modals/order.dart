@@ -15,6 +15,7 @@ class Order {
 
   Product? product;
   Player? seller;
+  Player? buyer;
 
   Order({
     required this.id,
@@ -31,6 +32,7 @@ class Order {
     required this.received,
     this.product,
     this.seller,
+    this.buyer,
   });
 
   factory Order.fromMap(Map<String, dynamic> map) {
@@ -81,6 +83,10 @@ class Order {
       seller:
           map['seller'] is Map<String, dynamic>
               ? Player.fromMap(map['seller'] as Map<String, dynamic>)
+              : null,
+      buyer:
+          map['buyer'] is Map<String, dynamic>
+              ? Player.fromMap(map['buyer'] as Map<String, dynamic>)
               : null,
     );
   }

@@ -511,20 +511,18 @@ class SupabasePlayer {
 
   Future<bool?> updateAutomaticOrderFulfillment(bool newValue) async {
     try {
-      final userRowId = await SupabaseHelper.player.getPlayerId();
+      final userRowId = await getPlayerId();
+      if (userRowId == 0) return null;
+
       final response =
           await _client
               .from("users")
               .update({"automatic_order_fulfillment": newValue})
               .eq("id", userRowId)
-              .select()
-              .limit(1)
+              .select("automatic_order_fulfillment")
               .maybeSingle();
 
-      if (response != null && response.isNotEmpty) {
-        return response['automatic_order_fulfillment'] == newValue;
-      }
-      return false;
+      return response?['automatic_order_fulfillment'] == newValue;
     } catch (e) {
       developer.log('Error setting automatic order fulfillment $e');
       return null;

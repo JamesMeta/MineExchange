@@ -84,6 +84,7 @@ class OrderDetailsDialog extends StatelessWidget {
   Widget _buildDetails(OrderStatus status) {
     final product = order.product;
     final sellerName = order.seller?.name;
+    final buyerName = order.buyer?.name;
     final unitPrice = order.quantity > 0 ? order.payment / order.quantity : 0;
 
     return Column(
@@ -99,6 +100,10 @@ class OrderDetailsDialog extends StatelessWidget {
             sellerName != null &&
             sellerName.isNotEmpty)
           _DetailRow(label: 'Seller', value: sellerName),
+        if (role == OrderRole.seller &&
+            buyerName != null &&
+            buyerName.isNotEmpty)
+          _DetailRow(label: 'Buyer', value: buyerName),
         if (product != null) ...[
           _DetailRow(label: 'Item', value: product.marketItem.name),
           _DetailRow(

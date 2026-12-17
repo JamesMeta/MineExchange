@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 
 /// Shows whether automatic order fulfillment is enabled and lets the player
-/// turn it on or off. Owns its own loading and saving state so toggling it
-/// never rebuilds the order list.
+/// turn it on or off. Owns its own state so toggling it never rebuilds the
+/// order list.
 class AutomaticFulfillmentToggle extends StatefulWidget {
   /// Returns the current setting, or null if it could not be loaded.
   final Future<bool?> Function() loadEnabled;
@@ -27,7 +29,6 @@ class _AutomaticFulfillmentToggleState extends State<AutomaticFulfillmentToggle>
     with SnackbarService {
   bool? _isEnabled;
   bool _isLoading = true;
-  bool _isSaving = false;
 
   @override
   void initState() {
@@ -44,26 +45,25 @@ class _AutomaticFulfillmentToggleState extends State<AutomaticFulfillmentToggle>
     });
   }
 
-  Future<void> _onChanged(bool newValue) async {
-    setState(() => _isSaving = true);
-    final saved = await widget.saveEnabled(newValue);
-    if (!mounted) return;
+  /// Flips the switch immediately and saves in the background.
+  void _onChanged(bool newValue) {
+    setState(() => _isEnabled = newValue);
+    unawaited(_saveSetting(newValue));
+  }
 
-    setState(() {
-      _isSaving = false;
-      if (saved == true) _isEnabled = newValue;
-    });
-
-    if (saved == true) {
-      showSuccessSnackbar(
-        context,
-        newValue
-            ? 'Automatic order fulfillment enabled.'
-            : 'Automatic order fulfillment disabled.',
-      );
-    } else {
-      showErrorSnackbar(context, 'Could not update automatic fulfillment.');
+  /// Saves the setting; on failure the switch flips back to its previous
+  /// position and the player is told the change was not stored.
+  Future<void> _saveSetting(bool newValue) async {
+    bool? saved;
+    try {
+      saved = await widget.saveEnabled(newValue);
+    } catch (_) {
+      saved = false;
     }
+    if (saved == true || !mounted) return;
+
+    setState(() => _isEnabled = !newValue);
+    showErrorSnackbar(context, 'Could not update automatic fulfillment.');
   }
 
   @override
@@ -125,7 +125,7 @@ class _AutomaticFulfillmentToggleState extends State<AutomaticFulfillmentToggle>
   }
 
   Widget _buildSwitch(bool isEnabled) {
-    if (_isLoading || _isSaving) {
+    if (_isLoading) {
       return const Padding(
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: SizedBox(

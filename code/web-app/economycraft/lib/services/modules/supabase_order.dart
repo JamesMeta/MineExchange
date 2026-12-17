@@ -6,11 +6,13 @@ import 'dart:developer' as developer;
 class SupabaseOrder {
   static final _client = Supabase.instance.client;
 
-  /// Order row plus its product and seller, aliased to `product` and
-  /// `seller` so [Order.fromMap] can build the nested [Product] and [Player].
+  /// Order row plus its product, seller and buyer, aliased to `product`,
+  /// `seller` and `buyer` so [Order.fromMap] can build the nested [Product]
+  /// and [Player]s.
   static const orderDetailsSelect = '''
     *,
     seller:seller_id(*),
+    buyer:user_id(*),
     product:product_id(
       id,
       created_at,
@@ -89,8 +91,6 @@ class SupabaseOrder {
     }
   }
 
-  //TODO
-  // UPDATE RPC FUNCTION IN SUPABASE BACKEND
   Future<bool> cancelOrder(int orderId) async {
     return _cancelOrder(orderId);
   }
@@ -153,7 +153,6 @@ class SupabaseOrder {
               .update({'received': true})
               .eq('id', orderId)
               .select("received")
-              .limit(1)
               .maybeSingle();
 
       return response?["received"] == true;
@@ -171,7 +170,6 @@ class SupabaseOrder {
               .update({'complete': true})
               .eq('id', orderId)
               .select("complete")
-              .limit(1)
               .maybeSingle();
 
       return response?["complete"] == true;

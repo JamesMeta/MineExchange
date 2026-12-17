@@ -139,16 +139,23 @@ class _OrderCardState extends State<OrderCard> {
   String _subtitle() {
     final order = widget.order;
     final itemName = order.product?.marketItem.name;
-    final sellerName = order.seller?.name;
+    final counterpart = _counterpartLabel();
     final parts = [
       'Order #${order.id}',
       if (itemName != null) itemName,
-      if (widget.role == OrderRole.buyer &&
-          sellerName != null &&
-          sellerName.isNotEmpty)
-        'Sold by $sellerName',
+      if (counterpart != null) counterpart,
     ];
     return parts.join(' · ');
+  }
+
+  /// "Sold by …" on purchases, "Bought by …" on sales, or null if the
+  /// other player's name is unknown.
+  String? _counterpartLabel() {
+    final order = widget.order;
+    final isBuyer = widget.role == OrderRole.buyer;
+    final name = isBuyer ? order.seller?.name : order.buyer?.name;
+    if (name == null || name.isEmpty) return null;
+    return isBuyer ? 'Sold by $name' : 'Bought by $name';
   }
 
   Widget _buildDetailsRow(OrderStatus status) {
