@@ -1802,11 +1802,11 @@ class _AdminScreenState extends State<AdminScreen>
     int userId,
   ) async {
     try {
-      final success = await SupabaseHelper.company.createCompany(
+      final colonyId = await SupabaseHelper.company.createCompany(
         name,
         companyAvatarUrl,
       );
-      if (success) {
+      if (colonyId != null) {
         //snackBar to show success message
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

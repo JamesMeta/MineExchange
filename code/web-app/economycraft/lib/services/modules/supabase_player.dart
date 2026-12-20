@@ -476,6 +476,30 @@ class SupabasePlayer {
     }
   }
 
+  /// Makes the current player a member of [colonyId] by setting their
+  /// `linked_colony`. Returns true if the change was saved.
+  Future<bool> setLinkedColony(int colonyId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      return false;
+    }
+
+    try {
+      final response =
+          await _client
+              .from('users')
+              .update({'linked_colony': colonyId})
+              .eq('user_id', user.id)
+              .select('linked_colony')
+              .maybeSingle();
+
+      return response?['linked_colony'] == colonyId;
+    } catch (e) {
+      developer.log('Error setting linked colony: $e');
+      return false;
+    }
+  }
+
   Future<bool?> isAutomaticOrderFulfillmentEnabled() async {
     try {
       final userRowId = await SupabaseHelper.player.getPlayerId();
