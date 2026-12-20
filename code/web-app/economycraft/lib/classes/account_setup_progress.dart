@@ -13,12 +13,17 @@ class AccountSetupProgress {
   final bool hasCreatedLoan;
   final bool hasAddedStartingItems;
 
+  /// Row id of the colony created on the colony page, so a retry only
+  /// re-links the player instead of creating the colony again.
+  final int? createdColonyId;
+
   const AccountSetupProgress({
     this.pageIndex = 0,
     this.hasPlayedBefore = false,
     this.selectedLoanKey,
     this.hasCreatedLoan = false,
     this.hasAddedStartingItems = false,
+    this.createdColonyId,
   });
 
   factory AccountSetupProgress.fromJson(Map<String, dynamic> json) {
@@ -28,6 +33,7 @@ class AccountSetupProgress {
       selectedLoanKey: json['selectedLoanKey'] as String?,
       hasCreatedLoan: json['hasCreatedLoan'] as bool? ?? false,
       hasAddedStartingItems: json['hasAddedStartingItems'] as bool? ?? false,
+      createdColonyId: json['createdColonyId'] as int?,
     );
   }
 
@@ -38,6 +44,7 @@ class AccountSetupProgress {
       'selectedLoanKey': selectedLoanKey,
       'hasCreatedLoan': hasCreatedLoan,
       'hasAddedStartingItems': hasAddedStartingItems,
+      'createdColonyId': createdColonyId,
     };
   }
 
@@ -47,6 +54,7 @@ class AccountSetupProgress {
     String? selectedLoanKey,
     bool? hasCreatedLoan,
     bool? hasAddedStartingItems,
+    int? createdColonyId,
   }) {
     return AccountSetupProgress(
       pageIndex: pageIndex ?? this.pageIndex,
@@ -55,6 +63,7 @@ class AccountSetupProgress {
       hasCreatedLoan: hasCreatedLoan ?? this.hasCreatedLoan,
       hasAddedStartingItems:
           hasAddedStartingItems ?? this.hasAddedStartingItems,
+      createdColonyId: createdColonyId ?? this.createdColonyId,
     );
   }
 }

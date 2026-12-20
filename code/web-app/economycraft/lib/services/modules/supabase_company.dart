@@ -88,10 +88,12 @@ class SupabaseCompany {
     }
   }
 
-  Future<bool> createCompany(String name, String companyAvatarUrl) async {
+  /// Creates a colony owned by the current player and returns its row id,
+  /// or null if it could not be created.
+  Future<int?> createCompany(String name, String companyAvatarUrl) async {
     final user = _client.auth.currentUser;
     if (user == null) {
-      return false;
+      return null;
     }
 
     try {
@@ -106,16 +108,16 @@ class SupabaseCompany {
           .select('id');
       if (companyRowId.isEmpty) {
         developer.log('Error: Company creation failed');
-        return false;
+        return null;
       }
       // await SupabaseHelper.share.newCompanyStockOptions(
       //   userRowId,
       //   companyRowId[0]['id'],
       // );
-      return true;
+      return companyRowId[0]['id'] as int;
     } catch (e) {
       developer.log('Error creating company: $e');
-      return false;
+      return null;
     }
   }
 

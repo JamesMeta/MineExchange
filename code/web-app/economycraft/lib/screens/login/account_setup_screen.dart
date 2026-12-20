@@ -332,12 +332,28 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
     String colonyName,
     String avatarUrl,
   ) async {
-    final isCreated = await _createColony(colonyName, avatarUrl);
+    // A retry after a failed link reuses the colony that was already created.
+    var colonyId = _progress.createdColonyId;
+    if (colonyId == null) {
+      colonyId = await _createColony(colonyName, avatarUrl);
+      if (!mounted) return;
+      if (colonyId == null) {
+        showErrorSnackbar(
+          context,
+          'Could not create your colony. Try a different name or try again.',
+        );
+        return;
+      }
+      _updateProgress(_progress.copyWith(createdColonyId: colonyId));
+    }
+
+    final isLinked = await _linkPlayerToColony(colonyId);
     if (!mounted) return;
-    if (!isCreated) {
+    if (!isLinked) {
       showErrorSnackbar(
         context,
-        'Could not create your colony. Try a different name or try again.',
+        'Your colony was created but you could not be added to it. '
+        'Please try again.',
       );
       return;
     }
@@ -448,7 +464,11 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
     return await SupabaseHelper.storage.addCompanyAvatar();
   }
 
-  Future<bool> _createColony(String name, String companyAvatarUrl) async {
+  Future<int?> _createColony(String name, String companyAvatarUrl) async {
     return await SupabaseHelper.company.createCompany(name, companyAvatarUrl);
+  }
+
+  Future<bool> _linkPlayerToColony(int colonyId) async {
+    return await SupabaseHelper.player.setLinkedColony(colonyId);
   }
 }
