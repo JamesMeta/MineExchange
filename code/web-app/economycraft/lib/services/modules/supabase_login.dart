@@ -203,6 +203,30 @@ class SupabaseLogin {
     }
   }
 
+  /// Turns notifications on or off. Returns true if the new value was saved,
+  /// or null if the update failed.
+  Future<bool?> setNotificationsEnabled(bool newValue) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      return null;
+    }
+
+    try {
+      final response =
+          await _client
+              .from('users')
+              .update({'notifications_enabled': newValue})
+              .eq('user_id', user.id)
+              .select('notifications_enabled')
+              .maybeSingle();
+
+      return response?['notifications_enabled'] == newValue;
+    } catch (e) {
+      developer.log('Error setting notifications enabled: $e');
+      return null;
+    }
+  }
+
   Future<bool?> createNewPlayer() async {
     final user = _client.auth.currentUser;
     if (user == null) {

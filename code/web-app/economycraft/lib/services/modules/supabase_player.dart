@@ -7,6 +7,10 @@ import 'package:economycraft/classes/modals/player.dart';
 class SupabasePlayer {
   static final _client = Supabase.instance.client;
 
+  /// Columns for a full [Player] row, including the linked colony row.
+  /// Reuse inside other selects for joined users, e.g. `seller:seller_id($playerSelect)`.
+  static const playerSelect = '*, linked_colony_details:linked_colony(*)';
+
   //Player modal data plus email
   Future<Map<String, dynamic>> getUserData() async {
     final user = _client.auth.currentUser;
@@ -20,7 +24,7 @@ class SupabasePlayer {
       final response =
           await _client
               .from('users')
-              .select("*")
+              .select(playerSelect)
               .eq("user_id", user.id)
               .limit(1)
               .single();
@@ -32,22 +36,6 @@ class SupabasePlayer {
     } catch (e) {
       developer.log('Error fetching user data: $e');
       return {};
-    }
-  }
-
-  Future<void> updateUserAddress(String address) async {
-    final user = _client.auth.currentUser;
-    if (user == null) {
-      return;
-    }
-
-    try {
-      await _client
-          .from('users')
-          .update({'delivery_address': address})
-          .eq('user_id', user.id);
-    } catch (e) {
-      developer.log('Error updating user address: $e');
     }
   }
 
@@ -78,7 +66,7 @@ class SupabasePlayer {
   Future<Player> getUserByRowId(rowId) async {
     return await _client
         .from('users')
-        .select()
+        .select(playerSelect)
         .eq('id', rowId)
         .limit(1)
         .single()
@@ -135,7 +123,7 @@ class SupabasePlayer {
 
   Future<List<Player>> getAllPlayers() async {
     try {
-      final response = await _client.from('users').select();
+      final response = await _client.from('users').select(playerSelect);
       if (response.isEmpty) {
         return [];
       }

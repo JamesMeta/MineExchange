@@ -17,7 +17,7 @@ import 'package:economycraft/screens/order/order_selection_screen.dart';
 import 'package:economycraft/classes/order_role.dart';
 
 import 'package:economycraft/screens/market/market_screen.dart';
-import 'package:economycraft/screens/player_profile_screen.dart';
+import 'package:economycraft/screens/player_profile/player_profile_screen.dart';
 import 'package:economycraft/screens/holding/company_page_backend_screen.dart';
 import 'package:economycraft/screens/server_info_screen.dart';
 import 'package:economycraft/screens/admin_screen.dart';

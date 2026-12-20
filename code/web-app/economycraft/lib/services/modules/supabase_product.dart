@@ -1,3 +1,4 @@
+import 'package:economycraft/services/modules/supabase_player.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/player.dart';
 import 'package:economycraft/services/supabase_helper.dart';
@@ -73,7 +74,9 @@ class SupabaseProduct {
     try {
       final response = await _client
           .from('products')
-          .select('*, valid_market_items:market_item_id(*), users:user_id(*)')
+          .select(
+            '*, valid_market_items:market_item_id(*), users:user_id(${SupabasePlayer.playerSelect})',
+          )
           .eq('company_id', companyId)
           .order('price', ascending: true);
       if (response.isEmpty) {
@@ -104,7 +107,9 @@ class SupabaseProduct {
     try {
       final response = await _client
           .from('products')
-          .select('*, valid_market_items:market_item_id(*), users:user_id(*)')
+          .select(
+            '*, valid_market_items:market_item_id(*), users:user_id(${SupabasePlayer.playerSelect})',
+          )
           .order('created_at', ascending: false);
       if (response.isEmpty) {
         return [];
@@ -136,7 +141,7 @@ class SupabaseProduct {
           await _client
               .from('products')
               .select(
-                '*, valid_market_items:market_item_id(*), users:user_id(*)',
+                '*, valid_market_items:market_item_id(*), users:user_id(${SupabasePlayer.playerSelect})',
               )
               .eq('id', productId)
               .limit(1)

@@ -1,3 +1,5 @@
+import 'package:economycraft/classes/modals/company.dart';
+
 class Player {
   final int id;
   final String name;
@@ -8,6 +10,12 @@ class Player {
   final DateTime createdAt;
   final bool automaticOrderFulfillment;
 
+  /// Colony this player is a member of (not necessarily its owner).
+  final int? linkedColonyId;
+
+  /// The joined colony row for [linkedColonyId], when the query embedded it.
+  final Company? linkedColony;
+
   Player({
     required this.id,
     required this.name,
@@ -17,6 +25,8 @@ class Player {
     required this.money,
     required this.createdAt,
     required this.automaticOrderFulfillment,
+    this.linkedColonyId,
+    this.linkedColony,
   });
 
   factory Player.fromMap(Map<String, dynamic> map) {
@@ -48,6 +58,16 @@ class Player {
               ? map['automatic_order_fulfillment'] as bool
               : (map['automatic_order_fulfillment']?.toString().toLowerCase() ==
                   'true'),
+      linkedColonyId:
+          map['linked_colony'] is int
+              ? map['linked_colony'] as int
+              : int.tryParse(map['linked_colony']?.toString() ?? ''),
+      linkedColony:
+          map['linked_colony_details'] is Map<String, dynamic>
+              ? Company.fromMap(
+                map['linked_colony_details'] as Map<String, dynamic>,
+              )
+              : null,
     );
   }
 }
