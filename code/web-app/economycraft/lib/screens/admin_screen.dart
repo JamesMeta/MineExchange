@@ -322,13 +322,10 @@ class _AdminScreenState extends State<AdminScreen>
                                     MainAxisAlignment.spaceEvenly,
                                 children: [
                                   ElevatedButton.icon(
+                                    onPressed: () {},
                                     icon: const Icon(Icons.public),
                                     label: const Text('Make Public'),
-                                    onPressed:
-                                        company.isPublic
-                                            ? null
-                                            : () =>
-                                                makeCompanyPublic(company.id),
+
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.blue,
                                       foregroundColor: Colors.white,
@@ -337,11 +334,7 @@ class _AdminScreenState extends State<AdminScreen>
                                   ElevatedButton.icon(
                                     icon: const Icon(Icons.lock),
                                     label: const Text('Make Private'),
-                                    onPressed:
-                                        !company.isPublic
-                                            ? null
-                                            : () =>
-                                                makeCompanyPrivate(company.id),
+                                    onPressed: () {},
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.purple,
                                       foregroundColor: Colors.white,
@@ -2163,72 +2156,6 @@ class _AdminScreenState extends State<AdminScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error verifying product: $e'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    }
-  }
-
-  Future<void> makeCompanyPublic(companyId) async {
-    try {
-      final success = await SupabaseHelper.company.goPublic(companyId);
-      if (success) {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Company $companyId made public successfully!'),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      } else {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to make company public. Please try again.'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-    } catch (e) {
-      debugPrint('Error making company public: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error making company public: $e'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    }
-  }
-
-  Future<void> makeCompanyPrivate(companyId) async {
-    try {
-      final success = await SupabaseHelper.company.goPrivate(companyId);
-      if (success) {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Company $companyId made private successfully!'),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      } else {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to make company private. Please try again.'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-    } catch (e) {
-      debugPrint('Error making company private: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error making company private: $e'),
           duration: const Duration(seconds: 2),
         ),
       );

@@ -10,84 +10,6 @@ import 'package:fraction/fraction.dart';
 class SupabaseCompany {
   static final _client = Supabase.instance.client;
 
-  Future<double> getPlayersCompanyStake(int userRowId, int companyId) async {
-    final response = await _client
-        .from('shares')
-        .select('id, stake')
-        .eq('user_id', userRowId)
-        .eq('company_id', companyId);
-
-    if (response.isEmpty) {
-      developer.log('Error: User does not own shares in this company');
-      return 0.0;
-    }
-
-    final totalStakeUser = response.fold<double>(
-      0.0,
-      (previousValue, share) =>
-          previousValue + (share['stake']?.toDouble() ?? 0.0),
-    );
-
-    developer.log(
-      'Total stake for user $userRowId in company $companyId: $totalStakeUser',
-    );
-    return totalStakeUser;
-  }
-
-  Future<bool> takeOverCompany(companyId) async {
-    try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
-        return false;
-      }
-
-      final userRowId = await SupabaseHelper.player.getPlayerId();
-
-      final companyOwnerId = await getCompanyOwnerId(companyId);
-
-      if (companyOwnerId == userRowId) {
-        developer.log('Error: User is already the owner of this company');
-        return false;
-      }
-
-      final totalStakeUser = await getPlayersCompanyStake(userRowId, companyId);
-      final totalStakeOwner = await getPlayersCompanyStake(
-        companyOwnerId,
-        companyId,
-      );
-
-      if (totalStakeUser <= totalStakeOwner) {
-        developer.log('Error: User does not have enough shares to take over');
-        return false;
-      }
-      await changeCompanyOwner(companyId, userRowId);
-      developer.log('Company taken over successfully: $companyId');
-      return true;
-    } catch (e) {
-      developer.log('Error taking over company: $e');
-      return false;
-    }
-  }
-
-  Future<bool> changeCompanyOwner(int companyId, int newOwnerId) async {
-    try {
-      final response = await _client
-          .from('companies')
-          .update({'user_id': newOwnerId})
-          .eq('id', companyId)
-          .select('id');
-      if (response.isEmpty) {
-        developer.log('Error: Company owner change failed');
-        return false;
-      }
-      developer.log('Company owner changed successfully: $companyId');
-      return true;
-    } catch (e) {
-      developer.log('Error changing company owner: $e');
-      return false;
-    }
-  }
-
   /// Creates a colony owned by the current player and returns its row id,
   /// or null if it could not be created.
   Future<int?> createCompany(String name, String companyAvatarUrl) async {
@@ -118,178 +40,6 @@ class SupabaseCompany {
     } catch (e) {
       developer.log('Error creating company: $e');
       return null;
-    }
-  }
-
-  Future<Map<String, double>> getCompanyShareOwnershipBreakdown(
-    int companyId,
-  ) async {
-    try {
-      final response = await _client
-          .from('shares')
-          .select('user_id, stake')
-          .eq('company_id', companyId);
-
-      if (response.isEmpty) {
-        return {};
-      }
-
-      final Map<String, double> ownershipBreakdown = {};
-
-      for (var share in response) {
-        final userId = share['user_id'].toString();
-        final stake = share['stake']?.toDouble() ?? 0.0;
-        if (ownershipBreakdown.containsKey(userId)) {
-          ownershipBreakdown[userId] = ownershipBreakdown[userId]! + stake;
-        } else {
-          ownershipBreakdown[userId] = stake;
-        }
-      }
-
-      return ownershipBreakdown;
-    } catch (e) {
-      developer.log('Error fetching company share ownership breakdown: $e');
-      return {};
-    }
-  }
-
-  int findLCD(Map<String, double> ownershipBreakdown) {
-    if (ownershipBreakdown.isEmpty) {
-      return 1;
-    }
-    int lcm(int a, int b) => (a * b) ~/ a.gcd(b);
-    List<Fraction> fractions =
-        ownershipBreakdown.values.map((d) => d.toFraction()).toList();
-    List<int> denominators = fractions.map((f) => f.denominator).toList();
-    int lcd = denominators.reduce(lcm);
-    return lcd;
-  }
-
-  Future<Map<String, double>> getShareSplitRequirementByUser(
-    int companyId,
-  ) async {
-    final ownershipBreakdown = await getCompanyShareOwnershipBreakdown(
-      companyId,
-    );
-    if (ownershipBreakdown.isEmpty) {
-      return {};
-    }
-    final lcd = findLCD(ownershipBreakdown);
-    final Map<String, double> shareSplitRequirement = {};
-    for (var entry in ownershipBreakdown.entries) {
-      final userId = entry.key;
-      final stake = entry.value;
-      final requiredShares = (stake * lcd).toInt();
-      shareSplitRequirement[userId] = requiredShares.toDouble();
-    }
-    developer.log(
-      'Share split requirement for company $companyId: $shareSplitRequirement',
-    );
-    return shareSplitRequirement;
-  }
-
-  Future<Map<String, double>>
-  getMinecraftUsernamesForShareSplitRequirementByUser(
-    Map<String, double> shareSplitRequirement,
-  ) async {
-    final Map<String, double> minecraftUsernames = {};
-    for (var entry in shareSplitRequirement.entries) {
-      final userId = entry.key;
-      final requiredShares = entry.value;
-      final username = await SupabaseHelper.player.getPlayerNameByUserRowID(
-        int.parse(userId),
-      );
-      minecraftUsernames[username] = requiredShares;
-    }
-    return minecraftUsernames;
-  }
-
-  /// Makes a company public by splitting its shares among current owners and updating the company status.
-  ///
-  /// This function:
-  /// - Checks if the company is already public.
-  /// - Updates the company to be public.
-  /// - Updates company share to be public.
-  ///
-  /// Returns true if successful, false otherwise.
-  Future<bool> goPublic(int companyId) async {
-    // 0. Check if the company is already public.
-    final companyResponse =
-        await _client
-            .from('companies')
-            .select('is_public')
-            .eq('id', companyId)
-            .limit(1)
-            .maybeSingle();
-    if (companyResponse == null || companyResponse.isEmpty) {
-      developer.log('Error: Company not found or response is empty');
-      return false;
-    }
-    if (companyResponse['is_public'] == true) {
-      developer.log('Error: Company is already public');
-      return false;
-    }
-    // 1. Update the company to be public.
-    try {
-      await _client
-          .from('companies')
-          .update({'is_public': true})
-          .eq('id', companyId);
-      developer.log('Company made public successfully: $companyId');
-    } catch (e) {
-      developer.log('Error making company public: $e');
-      return false;
-    }
-    // 2. Update company share to be public.
-    try {
-      await _client
-          .from('company_share')
-          .update({'is_public': true})
-          .eq('company_id', companyId);
-      developer.log('Company shares set to public for company: $companyId');
-      return true;
-    } catch (e) {
-      developer.log('Error setting company shares to public: $e');
-      return false;
-    }
-  }
-
-  Future<bool> goPrivate(int companyId) async {
-    try {
-      // 0. Check if the company is already private.
-      final companyResponse =
-          await _client
-              .from('companies')
-              .select('is_public')
-              .eq('id', companyId)
-              .limit(1)
-              .maybeSingle();
-      if (companyResponse == null || companyResponse.isEmpty) {
-        developer.log('Error: Company not found or response is empty');
-        return false;
-      }
-      if (companyResponse['is_public'] == false) {
-        developer.log('Error: Company is already private');
-        return false;
-      }
-
-      // 1. Update the company to be private.
-      await _client
-          .from('companies')
-          .update({'is_public': false})
-          .eq('id', companyId);
-      developer.log('Company made private successfully: $companyId');
-
-      // 2. Update company share to be private.
-      await _client
-          .from('company_share')
-          .update({'is_public': false})
-          .eq('company_id', companyId);
-      developer.log('Company shares set to private for company: $companyId');
-      return true;
-    } catch (e) {
-      developer.log('Error making company private: $e');
-      return false;
     }
   }
 
@@ -348,24 +98,6 @@ class SupabaseCompany {
       return Company.fromMap(response);
     } catch (e) {
       developer.log('Error fetching company by ID: $e');
-      return null;
-    }
-  }
-
-  Future<List<Company>?>? getAllPublicCompanies() async {
-    try {
-      final response = await _client
-          .from('companies')
-          .select("*")
-          .eq('is_public', true);
-
-      final List<Company> companies =
-          response.map<Company>((company) {
-            return Company.fromMap(company);
-          }).toList();
-      return companies;
-    } catch (e) {
-      developer.log(e.toString());
       return null;
     }
   }
@@ -643,17 +375,6 @@ class SupabaseCompany {
     }
   }
 
-  Future<void> updateCompanyPublicStatus(int companyId, bool isPublic) async {
-    try {
-      await _client
-          .from('companies')
-          .update({'is_public': isPublic})
-          .eq('id', companyId);
-    } catch (e) {
-      developer.log('Error updating company public status: $e');
-    }
-  }
-
   Future<void> updateCompanyName(int companyId, String newName) async {
     try {
       await _client
@@ -662,20 +383,6 @@ class SupabaseCompany {
           .eq('id', companyId);
     } catch (e) {
       developer.log('Error updating company name: $e');
-    }
-  }
-
-  Future<void> updateCompanyNotificationStatus(
-    int companyId,
-    bool isNotified,
-  ) async {
-    try {
-      await _client
-          .from('companies')
-          .update({'notification': isNotified})
-          .eq('id', companyId);
-    } catch (e) {
-      developer.log('Error updating company notification status: $e');
     }
   }
 
