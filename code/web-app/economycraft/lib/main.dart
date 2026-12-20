@@ -52,8 +52,7 @@ final GoRouter _router = GoRouter(
         GoRoute(
           path: 'colony',
           builder: (BuildContext context, GoRouterState state) {
-            final data = state.extra as Company;
-            return CompanyPageBackendScreen(company: data);
+            return CompanyPageBackendScreen();
           },
         ),
         GoRoute(
