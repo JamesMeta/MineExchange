@@ -1,6 +1,6 @@
 import 'package:economycraft/classes/modals/order.dart';
 import 'package:economycraft/classes/order_status.dart';
-import 'package:economycraft/screens/home/widgets/dashboard_card.dart';
+import 'package:economycraft/common_widgets/dashboard_card.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_loading_placeholder.dart';
 import 'package:economycraft/themes/app_colors.dart';

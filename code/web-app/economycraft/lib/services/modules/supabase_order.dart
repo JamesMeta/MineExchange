@@ -1,3 +1,4 @@
+import 'package:economycraft/services/modules/supabase_player.dart';
 import 'package:economycraft/classes/modals/order.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -11,8 +12,8 @@ class SupabaseOrder {
   /// and [Player]s.
   static const orderDetailsSelect = '''
     *,
-    seller:seller_id(*),
-    buyer:user_id(*),
+    seller:seller_id(${SupabasePlayer.playerSelect}),
+    buyer:user_id(${SupabasePlayer.playerSelect}),
     product:product_id(
       id,
       created_at,
@@ -22,7 +23,7 @@ class SupabaseOrder {
       price,
       quantity,
       valid_market_items:market_item_id(*),
-      users:user_id(*),
+      users:user_id(${SupabasePlayer.playerSelect}),
       is_sell
     )
   ''';

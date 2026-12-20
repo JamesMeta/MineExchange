@@ -1,3 +1,4 @@
+import 'package:economycraft/services/modules/supabase_player.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -212,7 +213,9 @@ class SupabaseAdmin {
     try {
       final response = await _client
           .from('products')
-          .select('*, valid_market_items:market_item_id(*), users:user_id(*)')
+          .select(
+            '*, valid_market_items:market_item_id(*), users:user_id(${SupabasePlayer.playerSelect})',
+          )
           .eq('verified', false)
           .order('created_at', ascending: false);
       if (response.isEmpty) {

@@ -1,6 +1,6 @@
 import 'package:economycraft/classes/loan_payment_status.dart';
 import 'package:economycraft/classes/modals/loan.dart';
-import 'package:economycraft/screens/home/widgets/dashboard_card.dart';
+import 'package:economycraft/common_widgets/dashboard_card.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_loading_placeholder.dart';
 import 'package:economycraft/screens/home/widgets/loan_status_tile.dart';

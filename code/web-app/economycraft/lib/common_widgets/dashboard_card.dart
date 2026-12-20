@@ -11,6 +11,10 @@ class DashboardCard extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onActionPressed;
 
+  /// Multiplies the card's padding, header icon and title size. 1.0 is the
+  /// dashboard default.
+  final double scale;
+
   const DashboardCard({
     super.key,
     required this.title,
@@ -19,12 +23,13 @@ class DashboardCard extends StatelessWidget {
     this.colorTheme = AppColorThemes.diamond,
     this.actionLabel,
     this.onActionPressed,
+    this.scale = 1.0,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(16 * scale),
       decoration: BoxDecoration(
         color: AppColors.surfaceWhite,
         borderRadius: BorderRadius.circular(16),
@@ -40,7 +45,7 @@ class DashboardCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
-        children: [_buildHeader(), const SizedBox(height: 12), child],
+        children: [_buildHeader(), SizedBox(height: 12 * scale), child],
       ),
     );
   }
@@ -49,19 +54,19 @@ class DashboardCard extends StatelessWidget {
     return Row(
       children: [
         Container(
-          padding: const EdgeInsets.all(8),
+          padding: EdgeInsets.all(8 * scale),
           decoration: BoxDecoration(
             color: colorTheme.light,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(10 * scale),
           ),
-          child: Icon(icon, size: 20, color: colorTheme.dark),
+          child: Icon(icon, size: 20 * scale, color: colorTheme.dark),
         ),
-        const SizedBox(width: 10),
+        SizedBox(width: 10 * scale),
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
-              fontSize: 16,
+            style: TextStyle(
+              fontSize: 16 * scale,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
