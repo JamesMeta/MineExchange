@@ -1,3 +1,12 @@
+import 'dart:math';
+
+import 'package:economycraft/classes/modals/ai_type.dart';
+import 'package:economycraft/classes/modals/colony_citizen.dart';
+import 'package:economycraft/classes/modals/reputation_event.dart';
+import 'package:economycraft/classes/modals/loan.dart';
+import 'package:economycraft/classes/modals/player.dart';
+import 'package:economycraft/classes/modals/product.dart';
+import 'package:economycraft/services/modules/supabase_player.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
@@ -403,6 +412,218 @@ class SupabaseCompany {
       return Company.fromMap(response);
     } catch (e) {
       developer.log('Error fetching user\'s colony: $e');
+      return null;
+    }
+  }
+
+  Future<List<ColonyCitizen>?> getColonyCitizens(int colonyId) async {
+    try {
+      final response = await _client
+          .from('users')
+          .select(
+            '${SupabasePlayer.playerSelect}, '
+            'loans!user_id(*), '
+            'products!user_id(*, valid_market_items:market_item_id(*), '
+            'users:user_id(${SupabasePlayer.playerSelect}))',
+          )
+          .eq('linked_colony', colonyId);
+
+      return response.map((user) {
+        final loans =
+            (user['loans'] as List? ?? [])
+                .map((loan) => Loan.fromMap(loan as Map<String, dynamic>))
+                .toList();
+        final products =
+            (user['products'] as List? ?? [])
+                .map(
+                  (product) => Product.fromMap(product as Map<String, dynamic>),
+                )
+                .toList();
+
+        return ColonyCitizen(
+          player: Player.fromMap(user),
+          loans: loans,
+          products: products,
+        );
+      }).toList();
+    } catch (e) {
+      developer.log('Error fetching citizens for colony: $e');
+      return null;
+    }
+  }
+
+  // ── Reputation history ─────────────────────────────────────────────────────
+
+  /// The colony's reputation events, newest first, or null if they could
+  /// not be loaded. With [since], only events from that time on.
+  Future<List<ReputationEvent>?> getColonyReputationHistory(
+    int companyId, {
+    DateTime? since,
+  }) async {
+    try {
+      var query = _client
+          .from('reputation_history')
+          .select()
+          .eq('company_id', companyId);
+      if (since != null) {
+        query = query.gte('created_at', since.toUtc().toIso8601String());
+      }
+      final response = await query.order('created_at', ascending: false);
+      return response.map(ReputationEvent.fromMap).toList();
+    } catch (e) {
+      developer.log('Error fetching colony reputation history: $e');
+      return null;
+    }
+  }
+
+  /// Reputation events in the colony caused by one citizen, newest first,
+  /// or null if they could not be loaded.
+  Future<List<ReputationEvent>?> getCitizenReputationEvents(
+    int companyId,
+    int userId,
+  ) async {
+    try {
+      final response = await _client
+          .from('reputation_history')
+          .select()
+          .eq('company_id', companyId)
+          .eq('user_id', userId)
+          .order('created_at', ascending: false);
+      return response.map(ReputationEvent.fromMap).toList();
+    } catch (e) {
+      developer.log('Error fetching citizen reputation events: $e');
+      return null;
+    }
+  }
+
+  // ── AI citizens ────────────────────────────────────────────────────────────
+
+  static const _uniqueViolationCode = '23505';
+  static const _maxDefaultNameAttempts = 5;
+  static final _random = Random();
+
+  /// The jobs an AI citizen can be given, sorted by name.
+  Future<List<AiType>> getAiTypes() async {
+    try {
+      final response = await _client
+          .from('ai_type')
+          .select()
+          .order('ai_type_name', ascending: true);
+      return response.map(AiType.fromMap).toList();
+    } catch (e) {
+      developer.log('Error fetching AI types: $e');
+      return [];
+    }
+  }
+
+  /// Whether no user, real or AI, already has [name] as their username.
+  /// Returns false if the check fails.
+  Future<bool> isCitizenNameAvailable(String name) async {
+    try {
+      final response =
+          await _client
+              .from('users')
+              .select('id')
+              .eq('minecraft_username', name)
+              .limit(1)
+              .maybeSingle();
+      return response == null;
+    } catch (e) {
+      developer.log('Error checking citizen name: $e');
+      return false;
+    }
+  }
+
+  /// Adds an AI citizen with [job] to the colony and returns it, or null if
+  /// it could not be created.
+  ///
+  /// With no [name], a default like "Farmer 4821" is used, retrying with a
+  /// new number if it is taken. Default names contain a space, which a real
+  /// Minecraft username can't, so they never block a real player's username.
+  ///
+  /// Does not update the colony's population: call [updateColonyPopulation]
+  /// afterwards.
+  Future<Player?> addAiCitizen({
+    required int colonyId,
+    required AiType job,
+    String? name,
+  }) async {
+    if (name != null) {
+      return _insertAiCitizen(colonyId: colonyId, job: job, name: name);
+    }
+
+    for (var attempt = 0; attempt < _maxDefaultNameAttempts; attempt++) {
+      final defaultName = '${job.name} ${1000 + _random.nextInt(9000)}';
+      try {
+        return await _insertAiCitizen(
+          colonyId: colonyId,
+          job: job,
+          name: defaultName,
+          rethrowNameTaken: true,
+        );
+      } on PostgrestException {
+        developer.log('Default citizen name $defaultName taken, retrying');
+      }
+    }
+    developer.log('Could not find a free default name for a citizen');
+    return null;
+  }
+
+  /// Inserts the AI user row. `user_id` is set to null explicitly because
+  /// its default is the signed-in owner's auth id, which is unique.
+  ///
+  /// With [rethrowNameTaken], a unique-name violation is rethrown so the
+  /// caller can retry with another name.
+  Future<Player?> _insertAiCitizen({
+    required int colonyId,
+    required AiType job,
+    required String name,
+    bool rethrowNameTaken = false,
+  }) async {
+    try {
+      final response =
+          await _client
+              .from('users')
+              .insert({
+                'user_id': null,
+                'minecraft_username': name,
+                'money': 0,
+                'ai': true,
+                'ai_type': job.id,
+                'linked_colony': colonyId,
+              })
+              .select(SupabasePlayer.playerSelect)
+              .single();
+      return Player.fromMap(response);
+    } on PostgrestException catch (e) {
+      if (rethrowNameTaken && e.code == _uniqueViolationCode) rethrow;
+      developer.log('Error adding AI citizen: $e');
+      return null;
+    } catch (e) {
+      developer.log('Error adding AI citizen: $e');
+      return null;
+    }
+  }
+
+  /// Sets the colony's population to its number of AI citizens and returns
+  /// it, or null if it could not be updated. Recounting rather than adding
+  /// one means a failed update corrects itself the next time this runs.
+  Future<int?> updateColonyPopulation(int colonyId) async {
+    try {
+      final citizens = await _client
+          .from('users')
+          .select('id')
+          .eq('linked_colony', colonyId)
+          .eq('ai', true);
+      final population = citizens.length;
+
+      await _client
+          .from('companies')
+          .update({'population': population})
+          .eq('id', colonyId);
+      return population;
+    } catch (e) {
+      developer.log('Error updating colony population: $e');
       return null;
     }
   }

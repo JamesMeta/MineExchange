@@ -33,6 +33,7 @@ The app is web-only: services import `package:web` and use `window.localStorage`
 - **Screens (`lib/screens/<feature>/`)**: each feature folder has its screen plus a `widgets/` folder for that feature's widgets and dialogs. Most screens wrap content in `common_widgets/base_screen_widget.dart` (app bar + quartz background); auth screens use `screens/login/widgets/auth_card_shell.dart`.
 - **Theme**: `lib/themes/app_colors.dart` (`AppColors`, `AppColorThemes`) with a Minecraft-inspired palette and the custom `Minecraft` font declared in `pubspec.yaml`. Some older market code still uses `MarketTheme` from `screens/market/widgets/market_shared_widgets.dart`.
 - **Assets**: every image must be listed individually under `flutter: assets:` in `pubspec.yaml`.
+- **Supabase Schema**: the database schema for the supabase server can be found in `/schema/supabase.sql`.
 
 ## Coding rules
 

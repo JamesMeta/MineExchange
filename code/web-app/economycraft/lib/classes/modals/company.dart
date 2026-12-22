@@ -11,7 +11,7 @@ class Company {
   double? visibilityFactor;
   final double taxRate;
   final double taxIncomeDaily;
-  final int population;
+  int population;
 
   Company({
     required this.id,
