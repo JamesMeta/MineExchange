@@ -1,5 +1,6 @@
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/screens/colony_management/colony_section.dart';
+import 'package:economycraft/screens/colony_management/widgets/buildings/colony_buildings_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/citizens/colony_citizens_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_header_card.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_section_nav.dart';
@@ -116,6 +117,7 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
   Widget _buildSection(ColonySection section) {
     return switch (section) {
       ColonySection.citizens => ColonyCitizensSection(colony: widget.colony),
+      ColonySection.buildings => const ColonyBuildingsSection(),
       ColonySection.settings => ColonySettingsSection(
         colony: widget.colony,
         onNameChanged: (name) => _updateColony((colony) => colony.name = name),
