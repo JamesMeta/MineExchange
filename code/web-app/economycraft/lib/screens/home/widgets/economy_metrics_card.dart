@@ -41,7 +41,7 @@ class EconomyMetricsCard extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: _MetricTile(
-                  label: 'Interest Rate',
+                  label: 'Weekly Interest Rate',
                   value: metrics.interestRate,
                   icon: Icons.percent,
                   colorTheme: AppColorThemes.diamond,

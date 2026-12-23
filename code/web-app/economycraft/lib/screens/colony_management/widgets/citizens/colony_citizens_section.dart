@@ -1,7 +1,10 @@
+import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/ai_type.dart';
 import 'package:economycraft/classes/modals/colony_citizen.dart';
 import 'package:economycraft/classes/modals/company.dart';
+import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/modals/reputation_event.dart';
+import 'package:economycraft/screens/colony_management/widgets/citizens/bailout_dialog.dart';
 import 'package:economycraft/screens/colony_management/widgets/citizens/citizen_detail_dialog.dart';
 import 'package:economycraft/screens/colony_management/widgets/citizens/citizen_detail_panel.dart';
 import 'package:economycraft/screens/colony_management/widgets/citizens/citizen_filter_bar.dart';
@@ -10,6 +13,7 @@ import 'package:economycraft/screens/colony_management/widgets/citizens/citizens
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 /// Citizens section: colony-wide totals, filters, a sortable table of
 /// citizens and a detail panel for the selected one.
@@ -25,7 +29,8 @@ class ColonyCitizensSection extends StatefulWidget {
   State<ColonyCitizensSection> createState() => _ColonyCitizensSectionState();
 }
 
-class _ColonyCitizensSectionState extends State<ColonyCitizensSection> {
+class _ColonyCitizensSectionState extends State<ColonyCitizensSection>
+    with SnackbarService {
   static const double _wideLayoutBreakpoint = 1000;
   static const double _detailPanelWidth = 380;
 
@@ -121,6 +126,7 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection> {
                                 data.jobNames,
                               ),
                               loadReputationEvents: _fetchReputationEvents,
+                              onBailOut: _openBailoutDialog,
                             ),
                           ),
                         ],
@@ -181,7 +187,51 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection> {
             isOwner: citizen.player.id == widget.colony.userId,
             jobName: _jobNameFor(citizen, jobNames),
             loadReputationEvents: _fetchReputationEvents,
+            onBailOut: _openBailoutDialog,
           ),
+    );
+  }
+
+  // ── Bailouts ───────────────────────────────────────────────────────────────
+
+  /// Opens the bailout dialog for one of a citizen's loans. On success,
+  /// confirms it and reloads the citizens so the table and panel update.
+  Future<bool> _openBailoutDialog(ColonyCitizen citizen, Loan loan) async {
+    final result = await showDialog<BailoutResult>(
+      context: context,
+      builder:
+          (_) => BailoutDialog(
+            citizenName: citizen.player.name,
+            loan: loan,
+            loadOwnerBalance: _fetchOwnerBalance,
+            onBailOut: (amount) => _bailOutLoan(loan, amount),
+            onAssumeLoan: () => _assumeLoan(loan),
+          ),
+    );
+    if (!mounted || result == null) return false;
+
+    final name = citizen.player.name;
+    switch (result) {
+      case BailoutResult.paid:
+        showSuccessSnackbar(context, 'You bailed out $name.');
+      case BailoutResult.assumed:
+        _showLoanAssumedSnackbar(name);
+    }
+    _refresh();
+    return true;
+  }
+
+  /// A taken-over loan starts with a pledged payment of \$0, so point the
+  /// owner to the Loans screen to set one before payments are missed.
+  void _showLoanAssumedSnackbar(String citizenName) {
+    showActionSnackbar(
+      context,
+      'You took over $citizenName\'s loan. Its pledged payment is \$0, so set '
+      'one on the Loans screen to keep up with payments.',
+      actionLabel: 'Manage loans',
+      onAction: () => context.go('/home/loans'),
+      duration: const Duration(seconds: 8),
+      backgroundColor: AppColors.emeraldGreenDark,
     );
   }
 
@@ -230,6 +280,33 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection> {
       widget.colony.id,
       userId,
     );
+  }
+
+  /// The signed-in owner's balance, or null if it could not be loaded.
+  Future<double?> _fetchOwnerBalance() async {
+    final userData = await SupabaseHelper.player.getUserData();
+    return (userData['money'] as num?)?.toDouble();
+  }
+
+  /// Pays [amount] from the owner's balance towards [loan]. Resolves to
+  /// true on success.
+  ///
+  /// Uses client-side table calls for now; to move to an RPC later so the
+  /// balance and loan updates can't be half-applied.
+  Future<bool> _bailOutLoan(Loan loan, double amount) async {
+    final response = await SupabaseHelper.loan.bailoutCitizenLoan(loan, amount);
+
+    return response == true;
+  }
+
+  /// Moves [loan] from its citizen to the colony owner without paying
+  /// anything now. Resolves to true on success.
+  Future<bool> _assumeLoan(Loan loan) async {
+    final response = await SupabaseHelper.loan.changeLoanOwnershipToSelf(
+      loan.id,
+    );
+
+    return response == true;
   }
 
   void _refresh() {

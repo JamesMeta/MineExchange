@@ -1,3 +1,4 @@
+import 'package:economycraft/classes/interest_rate_format.dart';
 import 'package:economycraft/classes/modals/colony_citizen.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/modals/product.dart';
@@ -19,11 +20,17 @@ class CitizenDetailPanel extends StatelessWidget {
   final Future<List<ReputationEvent>?> Function(int userId)
   loadReputationEvents;
 
+  /// Opens the bailout flow for one of the citizen's loans. Resolves to true
+  /// if the owner completed a bailout. The button only shows on loans with
+  /// missed payments, and never on the owner's own loans.
+  final Future<bool> Function(ColonyCitizen citizen, Loan loan) onBailOut;
+
   const CitizenDetailPanel({
     super.key,
     required this.citizen,
     required this.isOwner,
     required this.loadReputationEvents,
+    required this.onBailOut,
     this.jobName,
   });
 
@@ -32,9 +39,6 @@ class CitizenDetailPanel extends StatelessWidget {
     decimalDigits: 2,
   );
   static final _dateFormat = DateFormat('MMM d, yyyy');
-  static final _percentFormat = NumberFormat.decimalPercentPattern(
-    decimalDigits: 1,
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +69,7 @@ class CitizenDetailPanel extends StatelessWidget {
                     const SizedBox(height: 20),
                     _buildSectionTitle('Loans', citizen.activeLoans.length),
                     const SizedBox(height: 8),
-                    ..._buildLoans(citizen.activeLoans),
+                    ..._buildLoans(citizen),
                     const SizedBox(height: 20),
                     _buildSectionTitle('Listings', citizen.products.length),
                     const SizedBox(height: 8),
@@ -187,12 +191,13 @@ class CitizenDetailPanel extends StatelessWidget {
 
   // ── Loans ──────────────────────────────────────────────────────────────────
 
-  List<Widget> _buildLoans(List<Loan> loans) {
+  List<Widget> _buildLoans(ColonyCitizen citizen) {
+    final loans = citizen.activeLoans;
     if (loans.isEmpty) return [_buildEmptyNote('No active loans.')];
-    return [for (final loan in loans) _buildLoanTile(loan)];
+    return [for (final loan in loans) _buildLoanTile(citizen, loan)];
   }
 
-  Widget _buildLoanTile(Loan loan) {
+  Widget _buildLoanTile(ColonyCitizen citizen, Loan loan) {
     final isBehind = loan.missedPayments > 0;
     final colorTheme =
         isBehind
@@ -233,7 +238,7 @@ class CitizenDetailPanel extends StatelessWidget {
               ),
               Text(
                 '${loan.fixedRate ? 'Fixed' : 'Variable'} '
-                '${_percentFormat.format(loan.currentInterestRate)}',
+                '${InterestRateFormat.weekly(loan.currentInterestRate)}',
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -253,7 +258,7 @@ class CitizenDetailPanel extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _buildLoanDetail(
-            'Payment',
+            'Pledged payment',
             _currencyFormat.format(loan.currentPaymentAmount),
           ),
           _buildLoanDetail(
@@ -271,7 +276,24 @@ class CitizenDetailPanel extends StatelessWidget {
               loan.missedPayments.toString(),
               valueColor: AppColors.errorRedDark,
             ),
+          if (isBehind && !isOwner) ...[
+            const SizedBox(height: 10),
+            _buildBailOutButton(citizen, loan),
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildBailOutButton(ColonyCitizen citizen, Loan loan) {
+    return FilledButton.icon(
+      onPressed: () => onBailOut(citizen, loan),
+      icon: const Icon(Icons.volunteer_activism_outlined, size: 18),
+      label: const Text('Bail out'),
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.emeraldGreenDark,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }

@@ -190,4 +190,110 @@ class SupabaseLoan {
       return null;
     }
   }
+
+  /// Moves the loan to the signed-in player. The pledged payment is reset to
+  /// 0 so nothing is withdrawn from the new owner until they set one.
+  Future<bool?> changeLoanOwnershipToSelf(int loanId) async {
+    try {
+      final userRowId = await SupabaseHelper.player.getPlayerId();
+      if (userRowId == 0) return null;
+
+      final response =
+          await _client
+              .from("loans")
+              .update({'user_id': userRowId, 'current_payment_amount': 0})
+              .eq('id', loanId)
+              .select('user_id')
+              .maybeSingle();
+
+      return response?['user_id'] == userRowId;
+    } catch (e) {
+      developer.log('Error assuming control of loan: $e');
+      return null;
+    }
+  }
+
+  Future<bool?> bailoutCitizenLoan(Loan loan, double amount) async {
+    try {
+      final userBalance = await SupabaseHelper.player.getUserBalance();
+
+      if (userBalance < amount) {
+        return false;
+      }
+
+      final updatedUserBalance = userBalance - amount;
+
+      final response = await SupabaseHelper.player.updatePlayerBalance(
+        updatedUserBalance,
+      );
+
+      if (response == true) {
+        if (amount >= loan.estimatedMissedAmount) {
+          await SupabaseHelper.loan.resetLoanMissedPayments(loan);
+        }
+        final principalResponse = await SupabaseHelper.loan
+            .decreaseLoanPrincipal(loan, amount);
+
+        if (principalResponse != true) {
+          await SupabaseHelper.player.updatePlayerBalance(userBalance);
+          return false;
+        }
+
+        return true;
+      }
+
+      return false;
+    } catch (e) {
+      developer.log('Error bailing out loan: $e');
+      return null;
+    }
+  }
+
+  /// Clears the loan's missed payments. Each cleared payment counts as a
+  /// completed one, so remaining installments drop by the same number.
+  Future<bool?> resetLoanMissedPayments(Loan loan) async {
+    try {
+      final remainingInstallments = max(
+        0,
+        loan.remainingInstallments - loan.missedPayments,
+      );
+
+      final response =
+          await _client
+              .from("loans")
+              .update({
+                "missed_payments": 0,
+                "remaining_installments": remainingInstallments,
+              })
+              .eq("id", loan.id)
+              .select("missed_payments")
+              .maybeSingle();
+
+      return response?['missed_payments'] == 0;
+    } catch (e) {
+      developer.log('Error resetting loan missed payments $e');
+      return null;
+    }
+  }
+
+  Future<bool?> decreaseLoanPrincipal(Loan loan, double amountDelta) async {
+    try {
+      final newPrincipal = loan.currentPrincipal - amountDelta;
+
+      final totalPaid = loan.totalPaid + amountDelta;
+
+      final response =
+          await _client
+              .from("loans")
+              .update({"principal": newPrincipal, "total_paid": totalPaid})
+              .eq("id", loan.id)
+              .select("id")
+              .maybeSingle();
+
+      return response?['id'] == loan.id;
+    } catch (e) {
+      developer.log('Error updating loan principal $e');
+      return null;
+    }
+  }
 }
