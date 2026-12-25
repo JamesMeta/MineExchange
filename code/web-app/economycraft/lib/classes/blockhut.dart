@@ -14,6 +14,12 @@ class Blockhut {
   final String name;
   final String minecraftTag;
   final String avatarUrl;
+
+  /// The hut's price in the catalogue, before inflation.
+  final double basePrice;
+
+  /// What the hut costs today: [basePrice] times the economy's cost
+  /// multiplier. Equal to [basePrice] until [withCostMultiplier] is applied.
   final double price;
 
   /// How strongly the hut is recommended; higher sorts first under
@@ -25,9 +31,10 @@ class Blockhut {
     required this.name,
     required this.minecraftTag,
     required this.avatarUrl,
-    required this.price,
+    required this.basePrice,
     required this.relevance,
-  });
+    double? price,
+  }) : price = price ?? basePrice;
 
   factory Blockhut.fromMap(Map<String, dynamic> map) {
     return Blockhut(
@@ -35,8 +42,22 @@ class Blockhut {
       name: map['name'],
       minecraftTag: map['minecraft_tag'],
       avatarUrl: map['avatar_url'],
-      price: (map['price'] as num).toDouble(),
+      basePrice: (map['price'] as num).toDouble(),
       relevance: map['relevance'] ?? 1,
+    );
+  }
+
+  /// This hut priced for today's economy: [basePrice] × [costMultiplier]
+  /// (the inflation tracker from `economy_metrics`).
+  Blockhut withCostMultiplier(double costMultiplier) {
+    return Blockhut(
+      id: id,
+      name: name,
+      minecraftTag: minecraftTag,
+      avatarUrl: avatarUrl,
+      basePrice: basePrice,
+      relevance: relevance,
+      price: basePrice * costMultiplier,
     );
   }
 

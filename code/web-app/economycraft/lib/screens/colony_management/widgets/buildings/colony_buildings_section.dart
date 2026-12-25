@@ -283,17 +283,23 @@ class _ColonyBuildingsSectionState extends State<ColonyBuildingsSection>
 
   // ── Data ───────────────────────────────────────────────────────────────────
 
-  /// Loads the catalogue and how many of each hut the owner holds.
+  /// Loads the catalogue priced for today's economy, and how many of each
+  /// hut the owner holds. Fails if the cost multiplier can't be loaded, so
+  /// huts are never sold at an out-of-date price.
   Future<_BuildingsData?> _fetchBuildings() async {
-    final (blockhuts, inventory) =
+    final (blockhuts, inventory, metrics) =
         await (
           Blockhut.loadCatalog(),
           SupabaseHelper.inventory.getUserInventory(),
+          SupabaseHelper.loan.getEconomyMetrics(),
         ).wait;
-    if (inventory == null) return null;
+    if (inventory == null || metrics == null) return null;
 
     return _BuildingsData(
-      blockhuts: blockhuts,
+      blockhuts: [
+        for (final hut in blockhuts)
+          hut.withCostMultiplier(metrics.costMultiplier),
+      ],
       ownedQuantities: {
         for (final item in inventory) item.marketItem.id: item.quantity,
       },
