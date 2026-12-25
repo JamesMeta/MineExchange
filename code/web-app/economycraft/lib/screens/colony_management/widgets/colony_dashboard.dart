@@ -5,6 +5,7 @@ import 'package:economycraft/screens/colony_management/widgets/citizens/colony_c
 import 'package:economycraft/screens/colony_management/widgets/colony_header_card.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_section_nav.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_section_placeholder.dart';
+import 'package:economycraft/screens/colony_management/widgets/marketing/colony_marketing_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/settings/colony_settings_section.dart';
 import 'package:flutter/material.dart';
 
@@ -118,6 +119,7 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
     return switch (section) {
       ColonySection.citizens => ColonyCitizensSection(colony: widget.colony),
       ColonySection.buildings => const ColonyBuildingsSection(),
+      ColonySection.marketing => ColonyMarketingSection(colony: widget.colony),
       ColonySection.settings => ColonySettingsSection(
         colony: widget.colony,
         onNameChanged: (name) => _updateColony((colony) => colony.name = name),

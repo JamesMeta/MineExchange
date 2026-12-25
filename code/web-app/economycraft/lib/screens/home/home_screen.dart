@@ -43,7 +43,8 @@ class _MyHomePageState extends State<MyHomePage> {
   late Future<List<Loan>?> _loansFuture;
   late Future<List<PriceVsTime>> _networthFuture;
   late Future<Company?> _colonyFuture;
-  late Future<({double interestRate, double inflation})?> _economyFuture;
+  late Future<({double interestRate, double inflation, double costMultiplier})?>
+  _economyFuture;
 
   @override
   void initState() {
@@ -315,7 +316,7 @@ class _MyHomePageState extends State<MyHomePage> {
     return response;
   }
 
-  Future<({double interestRate, double inflation})?>
+  Future<({double interestRate, double inflation, double costMultiplier})?>
   _getEconomyMetrics() async {
     return await SupabaseHelper.loan.getEconomyMetrics();
   }

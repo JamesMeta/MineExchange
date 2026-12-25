@@ -1,3 +1,4 @@
+import 'package:economycraft/classes/modals/colony_policy_event.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/services/modules/supabase_player.dart';
 import 'package:economycraft/services/supabase_helper.dart';
@@ -111,7 +112,8 @@ class SupabaseLoan {
     }
   }
 
-  Future<({double interestRate, double inflation})?> getEconomyMetrics() async {
+  Future<({double interestRate, double inflation, double costMultiplier})?>
+  getEconomyMetrics() async {
     final user = _client.auth.currentUser;
     if (user == null) {
       return null;
@@ -120,7 +122,7 @@ class SupabaseLoan {
       final response =
           await _client
               .from("economy_metrics")
-              .select('interest_rate, inflation')
+              .select('interest_rate, inflation, cost_multiplier')
               .order('created_at', ascending: false) // Sort newest first
               .limit(1) // Restrict to 1 row
               .maybeSingle();
@@ -131,13 +133,15 @@ class SupabaseLoan {
 
       final interestRate = response['interest_rate'];
       final inflation = response['inflation'];
-      if (interestRate is! num || inflation is! num) {
+      final costMultiplier = response['cost_multiplier'];
+      if (interestRate is! num || inflation is! num || costMultiplier is! num) {
         return null;
       }
 
       return (
         interestRate: interestRate.toDouble(),
         inflation: inflation.toDouble(),
+        costMultiplier: costMultiplier.toDouble(),
       );
     } catch (e) {
       developer.log('Error fetching economy metrics: $e');
@@ -293,6 +297,36 @@ class SupabaseLoan {
       return response?['id'] == loan.id;
     } catch (e) {
       developer.log('Error updating loan principal $e');
+      return null;
+    }
+  }
+
+  /// Records a `citizen_debt_reduced` policy event for [companyId]: the
+  /// owner paid towards a citizen's loan, or took it over. Stores the loan's
+  /// principal before and after.
+  Future<bool?> insertCitizenDebtReducedEvent({
+    required int companyId,
+    required double principalBefore,
+    required double principalAfter,
+  }) async {
+    try {
+      final response =
+          await _client
+              .from("colony_policy_events")
+              .insert(
+                ColonyPolicyEvent.toInsertMap(
+                  companyId: companyId,
+                  eventType: PolicyEventType.citizenDebtReduced,
+                  oldValue: principalBefore,
+                  newValue: principalAfter,
+                ),
+              )
+              .select("id")
+              .maybeSingle();
+
+      return response != null;
+    } catch (e) {
+      developer.log('Error inserting citizen debt reduced event: $e');
       return null;
     }
   }

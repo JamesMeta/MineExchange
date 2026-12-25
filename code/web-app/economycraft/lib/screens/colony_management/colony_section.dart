@@ -45,9 +45,8 @@ enum ColonySection {
     label: 'Marketing',
     icon: Icons.campaign_outlined,
     plannedContent: [
-      'Cheap, medium and expensive campaign tiers priced by population',
-      'Active campaign with time remaining and visibility boost',
-      'GDP chart with past campaigns plotted on it',
+      'Minor, medium and major campaign tiers priced per day by population',
+      'Active and scheduled campaigns with time remaining and visibility boost',
     ],
   ),
   buildings(

@@ -627,4 +627,19 @@ class SupabaseCompany {
       return null;
     }
   }
+
+  Future<List<ReputationEvent>?> getColonyReputationEvents(int colonyId) async {
+    try {
+      final response = await _client
+          .from("reputation_history")
+          .select()
+          .eq("company_id", colonyId)
+          .order("created_at", ascending: false);
+
+      return response.map((event) => ReputationEvent.fromMap(event)).toList();
+    } catch (e) {
+      developer.log('error getting colony reputation events: $e');
+      return null;
+    }
+  }
 }

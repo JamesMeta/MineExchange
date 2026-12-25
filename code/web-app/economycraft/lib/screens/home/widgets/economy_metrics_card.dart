@@ -6,7 +6,10 @@ import 'package:flutter/material.dart';
 
 /// Compact block with the central bank's current inflation and interest rate.
 class EconomyMetricsCard extends StatelessWidget {
-  final Future<({double interestRate, double inflation})?> metricsFuture;
+  final Future<
+    ({double interestRate, double inflation, double costMultiplier})?
+  >
+  metricsFuture;
 
   const EconomyMetricsCard({super.key, required this.metricsFuture});
 
@@ -16,7 +19,9 @@ class EconomyMetricsCard extends StatelessWidget {
       title: 'Central Bank',
       icon: Icons.account_balance,
       colorTheme: AppColorThemes.lapis,
-      child: FutureBuilder<({double interestRate, double inflation})?>(
+      child: FutureBuilder<
+        ({double interestRate, double inflation, double costMultiplier})?
+      >(
         future: metricsFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {

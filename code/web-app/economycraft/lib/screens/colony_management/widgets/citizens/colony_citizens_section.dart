@@ -1,3 +1,6 @@
+import 'dart:developer' as developer;
+import 'dart:math';
+
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/ai_type.dart';
 import 'package:economycraft/classes/modals/colony_citizen.dart';
@@ -295,8 +298,13 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection>
   /// balance and loan updates can't be half-applied.
   Future<bool> _bailOutLoan(Loan loan, double amount) async {
     final response = await SupabaseHelper.loan.bailoutCitizenLoan(loan, amount);
+    if (response != true) return false;
 
-    return response == true;
+    await _logDebtReduced(
+      principalBefore: loan.currentPrincipal,
+      principalAfter: max(0, loan.currentPrincipal - amount),
+    );
+    return true;
   }
 
   /// Moves [loan] from its citizen to the colony owner without paying
@@ -305,8 +313,32 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection>
     final response = await SupabaseHelper.loan.changeLoanOwnershipToSelf(
       loan.id,
     );
+    if (response != true) return false;
 
-    return response == true;
+    // The citizen no longer owes anything on this loan.
+    await _logDebtReduced(
+      principalBefore: loan.currentPrincipal,
+      principalAfter: 0,
+    );
+    return true;
+  }
+
+  /// Adds the bailout to the colony's policy history. The bailout has
+  /// already gone through, so a failed log is only reported, not undone.
+  Future<void> _logDebtReduced({
+    required double principalBefore,
+    required double principalAfter,
+  }) async {
+    final logged = await SupabaseHelper.loan.insertCitizenDebtReducedEvent(
+      companyId: widget.colony.id,
+      principalBefore: principalBefore,
+      principalAfter: principalAfter,
+    );
+    if (logged != true) {
+      developer.log(
+        'Bailout succeeded but was not added to the policy history',
+      );
+    }
   }
 
   void _refresh() {
