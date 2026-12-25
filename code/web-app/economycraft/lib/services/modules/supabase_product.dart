@@ -269,4 +269,18 @@ class SupabaseProduct {
       return false;
     }
   }
+
+  Future<List<Product>?> getNonMarketItems() async {
+    try {
+      final response = await _client
+          .from("valid_market_items")
+          .select()
+          .eq("ai_buys", false);
+
+      return response.map((item) => Product.fromMap(item)).toList();
+    } catch (e) {
+      developer.log('Error getting non market items: $e');
+      return null;
+    }
+  }
 }

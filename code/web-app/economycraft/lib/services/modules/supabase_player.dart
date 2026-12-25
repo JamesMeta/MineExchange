@@ -540,4 +540,24 @@ class SupabasePlayer {
       return null;
     }
   }
+
+  Future<bool?> updatePlayerBalance(double newBalance) async {
+    try {
+      final userRowId = await getPlayerId();
+      if (userRowId == 0) return null;
+
+      final response =
+          await _client
+              .from("users")
+              .update({"money": newBalance})
+              .eq("id", userRowId)
+              .select("money")
+              .maybeSingle();
+
+      return response?['money'] == newBalance;
+    } catch (e) {
+      developer.log('Error updating balance $e');
+      return null;
+    }
+  }
 }

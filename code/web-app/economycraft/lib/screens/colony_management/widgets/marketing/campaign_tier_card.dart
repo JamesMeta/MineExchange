@@ -1,0 +1,149 @@
+import 'package:economycraft/classes/ad_campaign_tier.dart';
+import 'package:economycraft/themes/app_colors.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+/// A selectable card for one campaign tier: what it does, its visibility
+/// boost and what a day of it costs this colony.
+class CampaignTierCard extends StatelessWidget {
+  static final _currencyFormat = NumberFormat.currency(
+    symbol: '\$',
+    decimalDigits: 2,
+  );
+
+  final AdCampaignTier tier;
+
+  /// What a day of this tier costs this colony today, population surcharge
+  /// included, or null while it is loading or if it couldn't be worked out.
+  final double? dailyCost;
+  final bool isSelected;
+  final VoidCallback onSelected;
+
+  const CampaignTierCard({
+    super.key,
+    required this.tier,
+    required this.dailyCost,
+    required this.isSelected,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = isSelected ? AppColors.emeraldGreenDark : AppColors.border;
+
+    return Material(
+      color: isSelected ? AppColors.emeraldGreenMint : AppColors.surfaceWhite,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: accent, width: isSelected ? 2 : 1),
+      ),
+      child: InkWell(
+        onTap: onSelected,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeader(),
+              const SizedBox(height: 10),
+              Text(
+                tier.description,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.35,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _buildBoostChip(),
+              const SizedBox(height: 12),
+              _buildPrice(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color:
+                isSelected
+                    ? AppColors.emeraldGreenLight
+                    : AppColors.surfaceMuted,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(
+            tier.icon,
+            size: 20,
+            color:
+                isSelected
+                    ? AppColors.emeraldGreenDark
+                    : AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            tier.label,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+        Icon(
+          isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
+          color: isSelected ? AppColors.emeraldGreenDark : AppColors.textMuted,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBoostChip() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.diamondBlueLight,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.diamondBlueSoft),
+      ),
+      child: Text(
+        '+${tier.visibilityBoostPercent}% visibility',
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.bold,
+          color: AppColors.diamondBlueDark,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPrice() {
+    final cost = dailyCost;
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: cost == null ? '—' : _currencyFormat.format(cost),
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const TextSpan(
+            text: ' / day',
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+}

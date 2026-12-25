@@ -1,3 +1,4 @@
+import 'package:economycraft/classes/modals/colony_policy_event.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/services/modules/supabase_player.dart';
 import 'package:economycraft/services/supabase_helper.dart';
@@ -111,7 +112,8 @@ class SupabaseLoan {
     }
   }
 
-  Future<({double interestRate, double inflation})?> getEconomyMetrics() async {
+  Future<({double interestRate, double inflation, double costMultiplier})?>
+  getEconomyMetrics() async {
     final user = _client.auth.currentUser;
     if (user == null) {
       return null;
@@ -120,7 +122,7 @@ class SupabaseLoan {
       final response =
           await _client
               .from("economy_metrics")
-              .select('interest_rate, inflation')
+              .select('interest_rate, inflation, cost_multiplier')
               .order('created_at', ascending: false) // Sort newest first
               .limit(1) // Restrict to 1 row
               .maybeSingle();
@@ -131,13 +133,15 @@ class SupabaseLoan {
 
       final interestRate = response['interest_rate'];
       final inflation = response['inflation'];
-      if (interestRate is! num || inflation is! num) {
+      final costMultiplier = response['cost_multiplier'];
+      if (interestRate is! num || inflation is! num || costMultiplier is! num) {
         return null;
       }
 
       return (
         interestRate: interestRate.toDouble(),
         inflation: inflation.toDouble(),
+        costMultiplier: costMultiplier.toDouble(),
       );
     } catch (e) {
       developer.log('Error fetching economy metrics: $e');
@@ -187,6 +191,142 @@ class SupabaseLoan {
       return true;
     } catch (e) {
       developer.log('Error creating loan: $e');
+      return null;
+    }
+  }
+
+  /// Moves the loan to the signed-in player. The pledged payment is reset to
+  /// 0 so nothing is withdrawn from the new owner until they set one.
+  Future<bool?> changeLoanOwnershipToSelf(int loanId) async {
+    try {
+      final userRowId = await SupabaseHelper.player.getPlayerId();
+      if (userRowId == 0) return null;
+
+      final response =
+          await _client
+              .from("loans")
+              .update({'user_id': userRowId, 'current_payment_amount': 0})
+              .eq('id', loanId)
+              .select('user_id')
+              .maybeSingle();
+
+      return response?['user_id'] == userRowId;
+    } catch (e) {
+      developer.log('Error assuming control of loan: $e');
+      return null;
+    }
+  }
+
+  Future<bool?> bailoutCitizenLoan(Loan loan, double amount) async {
+    try {
+      final userBalance = await SupabaseHelper.player.getUserBalance();
+
+      if (userBalance < amount) {
+        return false;
+      }
+
+      final updatedUserBalance = userBalance - amount;
+
+      final response = await SupabaseHelper.player.updatePlayerBalance(
+        updatedUserBalance,
+      );
+
+      if (response == true) {
+        if (amount >= loan.estimatedMissedAmount) {
+          await SupabaseHelper.loan.resetLoanMissedPayments(loan);
+        }
+        final principalResponse = await SupabaseHelper.loan
+            .decreaseLoanPrincipal(loan, amount);
+
+        if (principalResponse != true) {
+          await SupabaseHelper.player.updatePlayerBalance(userBalance);
+          return false;
+        }
+
+        return true;
+      }
+
+      return false;
+    } catch (e) {
+      developer.log('Error bailing out loan: $e');
+      return null;
+    }
+  }
+
+  /// Clears the loan's missed payments. Each cleared payment counts as a
+  /// completed one, so remaining installments drop by the same number.
+  Future<bool?> resetLoanMissedPayments(Loan loan) async {
+    try {
+      final remainingInstallments = max(
+        0,
+        loan.remainingInstallments - loan.missedPayments,
+      );
+
+      final response =
+          await _client
+              .from("loans")
+              .update({
+                "missed_payments": 0,
+                "remaining_installments": remainingInstallments,
+              })
+              .eq("id", loan.id)
+              .select("missed_payments")
+              .maybeSingle();
+
+      return response?['missed_payments'] == 0;
+    } catch (e) {
+      developer.log('Error resetting loan missed payments $e');
+      return null;
+    }
+  }
+
+  Future<bool?> decreaseLoanPrincipal(Loan loan, double amountDelta) async {
+    try {
+      final newPrincipal = loan.currentPrincipal - amountDelta;
+
+      final totalPaid = loan.totalPaid + amountDelta;
+
+      final response =
+          await _client
+              .from("loans")
+              .update({"principal": newPrincipal, "total_paid": totalPaid})
+              .eq("id", loan.id)
+              .select("id")
+              .maybeSingle();
+
+      return response?['id'] == loan.id;
+    } catch (e) {
+      developer.log('Error updating loan principal $e');
+      return null;
+    }
+  }
+
+  /// Records a `citizen_debt_reduced` policy event for [companyId]: the
+  /// owner paid towards a citizen's loan, or took it over. Stores the loan's
+  /// principal before and after.
+  Future<bool?> insertCitizenDebtReducedEvent({
+    required int companyId,
+    required double principalBefore,
+    required double principalAfter,
+  }) async {
+    try {
+      final response =
+          await _client
+              .from("colony_policy_events")
+              .insert(
+                ColonyPolicyEvent.toInsertMap(
+                  companyId: companyId,
+                  eventType: PolicyEventType.citizenDebtReduced,
+                  oldValue: principalBefore,
+                  newValue: principalAfter,
+                ),
+              )
+              .select("id")
+              .maybeSingle();
+
+      return response != null;
+    } catch (e) {
+      developer.log('Error inserting citizen debt reduced event: $e');
       return null;
     }
   }

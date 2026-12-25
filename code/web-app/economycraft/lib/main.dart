@@ -18,7 +18,7 @@ import 'package:economycraft/classes/order_role.dart';
 
 import 'package:economycraft/screens/market/market_screen.dart';
 import 'package:economycraft/screens/player_profile/player_profile_screen.dart';
-import 'package:economycraft/screens/holding/company_page_backend_screen.dart';
+import 'package:economycraft/screens/colony_management/colony_management_screen.dart';
 import 'package:economycraft/screens/server_info_screen.dart';
 import 'package:economycraft/screens/admin_screen.dart';
 import 'package:economycraft/services/supabase_helper.dart';
@@ -52,8 +52,10 @@ final GoRouter _router = GoRouter(
         GoRoute(
           path: 'colony',
           builder: (BuildContext context, GoRouterState state) {
-            final data = state.extra as Company;
-            return CompanyPageBackendScreen(company: data);
+            final colony = state.extra;
+            return ColonyManagementScreen(
+              initialColony: colony is Company ? colony : null,
+            );
           },
         ),
         GoRoute(
