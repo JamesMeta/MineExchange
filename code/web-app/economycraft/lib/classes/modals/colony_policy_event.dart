@@ -68,6 +68,10 @@ class ColonyPolicyEvent {
   /// The other colony involved, for tariff events only.
   final int? targetCompanyId;
 
+  /// [targetCompanyId]'s name, when the row was loaded with the joined
+  /// `target_colony:target_company_id(name)`.
+  final String? targetColonyName;
+
   ColonyPolicyEvent({
     required this.id,
     required this.createdAt,
@@ -76,6 +80,7 @@ class ColonyPolicyEvent {
     this.oldValue,
     this.newValue,
     this.targetCompanyId,
+    this.targetColonyName,
   });
 
   /// [oldValue] as a number, or null if it isn't one.
@@ -95,6 +100,8 @@ class ColonyPolicyEvent {
       oldValue: map['old_value']?.toString(),
       newValue: map['new_value']?.toString(),
       targetCompanyId: _toInt(map['target_company_id']),
+      targetColonyName:
+          (map['target_colony'] as Map<String, dynamic>?)?['name']?.toString(),
     );
   }
 

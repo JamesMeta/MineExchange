@@ -6,6 +6,7 @@ import 'package:economycraft/screens/colony_management/widgets/colony_header_car
 import 'package:economycraft/screens/colony_management/widgets/colony_section_nav.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_section_placeholder.dart';
 import 'package:economycraft/screens/colony_management/widgets/marketing/colony_marketing_section.dart';
+import 'package:economycraft/screens/colony_management/widgets/policy/colony_policy_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/settings/colony_settings_section.dart';
 import 'package:flutter/material.dart';
 
@@ -120,6 +121,11 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
       ColonySection.citizens => ColonyCitizensSection(colony: widget.colony),
       ColonySection.buildings => const ColonyBuildingsSection(),
       ColonySection.marketing => ColonyMarketingSection(colony: widget.colony),
+      ColonySection.policy => ColonyPolicySection(
+        colony: widget.colony,
+        onTaxRateChanged:
+            (rate) => _updateColony((colony) => colony.taxRate = rate),
+      ),
       ColonySection.settings => ColonySettingsSection(
         colony: widget.colony,
         onNameChanged: (name) => _updateColony((colony) => colony.name = name),

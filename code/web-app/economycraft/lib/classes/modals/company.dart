@@ -9,7 +9,7 @@ class Company {
   final DateTime createdAt;
   final bool verified;
   double? visibilityFactor;
-  final double taxRate;
+  double taxRate;
   final double taxIncomeDaily;
   int population;
 
