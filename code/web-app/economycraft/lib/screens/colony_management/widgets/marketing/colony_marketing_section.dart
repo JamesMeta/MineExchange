@@ -113,37 +113,29 @@ class _ColonyMarketingSectionState extends State<ColonyMarketingSection> {
 
   /// The colony's campaigns that haven't ended yet, soonest-ending first.
   Future<List<AdCampaign>?> _fetchActiveCampaigns() async {
-    // TODO: Connect backend - select `ad_campaigns` rows where company_id =
-    // widget.colony.id and ends_at > now(), ordered by ends_at ascending,
-    // mapped with AdCampaign.fromMap. Return null on error.
-    return const [];
+    return SupabaseHelper.company.fetchAdCampaignsForColonyId(widget.colony.id);
   }
 
   /// Saves [order] as an `ad_campaigns` row. Resolves to true on success.
   Future<bool> _insertCampaign(AdCampaignOrder order) async {
-    // TODO: Connect backend - insert into `ad_campaigns` (chain .select()):
-    //   company_id: widget.colony.id,
-    //   tier: order.tier.dbValue,
-    //   started_at: order.startDate.toUtc().toIso8601String(),
-    //   ends_at: order.endDate.toUtc().toIso8601String(),
-    //   cost: order.totalCost,
-    //   population_at_purchase: order.population,
-    //   visibility_factor: order.tier.visibilityFactor,
-    // Applying visibility_factor to `companies` when the campaign starts, and
-    // resetting it when it ends, is left to a cron job.
-    return false;
+    return SupabaseHelper.company.insertAdCampaignForColonyId(
+      colonyId: widget.colony.id,
+      tier: order.tier,
+      startTime: order.startDate,
+      endTime: order.endDate,
+      cost: order.totalCost,
+      populationAtPurchase: order.population,
+    );
   }
 
   /// Adds the campaign to the colony's policy history. Resolves to true on
   /// success.
   Future<bool> _logCampaignPolicyEvent(AdCampaignOrder order) async {
-    // TODO: Connect backend - insert into `colony_policy_events` the row from
-    // ColonyPolicyEvent.toInsertMap(
-    //   companyId: widget.colony.id,
-    //   eventType: order.tier.policyEventType,
-    //   newValue: order.totalCost,
-    // ).
-    return false;
+    return SupabaseHelper.company.logPolicyEvent(
+      colonyId: widget.colony.id,
+      eventType: order.tier.policyEventType,
+      newValue: order.totalCost,
+    );
   }
 
   void _refresh() {

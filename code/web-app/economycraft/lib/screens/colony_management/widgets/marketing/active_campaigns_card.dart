@@ -72,7 +72,7 @@ class ActiveCampaignsCard extends StatelessWidget {
   }
 
   Widget _buildCampaignRow(AdCampaign campaign) {
-    final boostPercent = ((campaign.visibilityFactor - 1) * 100).round();
+    final boostPercent = campaign.tier?.visibilityBoostPercent ?? 0;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/ai_type.dart';
 import 'package:economycraft/classes/modals/colony_citizen.dart';
+import 'package:economycraft/classes/modals/colony_policy_event.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/modals/reputation_event.dart';
@@ -329,12 +330,13 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection>
     required double principalBefore,
     required double principalAfter,
   }) async {
-    final logged = await SupabaseHelper.loan.insertCitizenDebtReducedEvent(
-      companyId: widget.colony.id,
-      principalBefore: principalBefore,
-      principalAfter: principalAfter,
+    final logged = await SupabaseHelper.company.logPolicyEvent(
+      colonyId: widget.colony.id,
+      eventType: PolicyEventType.citizenDebtReduced,
+      oldValue: principalBefore,
+      newValue: principalAfter,
     );
-    if (logged != true) {
+    if (!logged) {
       developer.log(
         'Bailout succeeded but was not added to the policy history',
       );

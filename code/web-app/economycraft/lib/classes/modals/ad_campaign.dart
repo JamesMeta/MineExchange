@@ -15,7 +15,6 @@ class AdCampaign {
   final DateTime endsAt;
   final double cost;
   final int populationAtPurchase;
-  final double visibilityFactor;
 
   AdCampaign({
     required this.id,
@@ -26,7 +25,6 @@ class AdCampaign {
     required this.endsAt,
     required this.cost,
     required this.populationAtPurchase,
-    required this.visibilityFactor,
   });
 
   /// Bought, but its start date hasn't arrived yet.
@@ -88,7 +86,6 @@ class AdCampaign {
       endsAt: _toDate(map['ends_at']),
       cost: (map['cost'] as num?)?.toDouble() ?? 0,
       populationAtPurchase: _toInt(map['population_at_purchase']) ?? 0,
-      visibilityFactor: (map['visibility_factor'] as num?)?.toDouble() ?? 1,
     );
   }
 

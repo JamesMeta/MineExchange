@@ -1,4 +1,3 @@
-import 'package:economycraft/classes/modals/colony_policy_event.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/services/modules/supabase_player.dart';
 import 'package:economycraft/services/supabase_helper.dart';
@@ -297,36 +296,6 @@ class SupabaseLoan {
       return response?['id'] == loan.id;
     } catch (e) {
       developer.log('Error updating loan principal $e');
-      return null;
-    }
-  }
-
-  /// Records a `citizen_debt_reduced` policy event for [companyId]: the
-  /// owner paid towards a citizen's loan, or took it over. Stores the loan's
-  /// principal before and after.
-  Future<bool?> insertCitizenDebtReducedEvent({
-    required int companyId,
-    required double principalBefore,
-    required double principalAfter,
-  }) async {
-    try {
-      final response =
-          await _client
-              .from("colony_policy_events")
-              .insert(
-                ColonyPolicyEvent.toInsertMap(
-                  companyId: companyId,
-                  eventType: PolicyEventType.citizenDebtReduced,
-                  oldValue: principalBefore,
-                  newValue: principalAfter,
-                ),
-              )
-              .select("id")
-              .maybeSingle();
-
-      return response != null;
-    } catch (e) {
-      developer.log('Error inserting citizen debt reduced event: $e');
       return null;
     }
   }

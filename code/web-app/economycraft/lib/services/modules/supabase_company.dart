@@ -1,7 +1,10 @@
 import 'dart:math';
 
+import 'package:economycraft/classes/ad_campaign_tier.dart';
+import 'package:economycraft/classes/modals/ad_campaign.dart';
 import 'package:economycraft/classes/modals/ai_type.dart';
 import 'package:economycraft/classes/modals/colony_citizen.dart';
+import 'package:economycraft/classes/modals/colony_policy_event.dart';
 import 'package:economycraft/classes/modals/reputation_event.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/modals/player.dart';
@@ -640,6 +643,99 @@ class SupabaseCompany {
     } catch (e) {
       developer.log('error getting colony reputation events: $e');
       return null;
+    }
+  }
+
+  /// The colony's campaigns that haven't ended yet (running or scheduled),
+  /// soonest-ending first.
+  Future<List<AdCampaign>?> fetchAdCampaignsForColonyId(int colonyId) async {
+    try {
+      final response = await _client
+          .from("ad_campaigns")
+          .select()
+          .eq("company_id", colonyId)
+          .gt("ends_at", DateTime.now().toUtc().toIso8601String())
+          .order("ends_at", ascending: true);
+
+      return response.map((event) => AdCampaign.fromMap(event)).toList();
+    } catch (e) {
+      developer.log('error getting ad campaign events: $e');
+      return null;
+    }
+  }
+
+  Future<bool> insertAdCampaignForColonyId({
+    required int colonyId,
+    required AdCampaignTier tier,
+    required DateTime startTime,
+    required DateTime endTime,
+    required double cost,
+    required int populationAtPurchase,
+  }) async {
+    try {
+      final response =
+          await _client
+              .from("ad_campaigns")
+              .insert({
+                "company_id": colonyId,
+                "tier": tier.dbValue,
+                // DateTime isn't JSON-encodable; send UTC ISO strings so the
+                // owner's local midnight is stored as the right instant.
+                "started_at": startTime.toUtc().toIso8601String(),
+                "ends_at": endTime.toUtc().toIso8601String(),
+                "cost": cost,
+                "population_at_purchase": populationAtPurchase,
+              })
+              .select()
+              .maybeSingle();
+
+      if (response != null) {
+        return true;
+      }
+
+      return false;
+    } catch (e) {
+      developer.log('Unable to insert ad campaign for colony id $e');
+      return false;
+    }
+  }
+
+  /// Adds a row to `colony_policy_events`, the colony's policy history.
+  ///
+  /// [oldValue] and [newValue] are stored as text (numbers are converted);
+  /// leave [oldValue] out when something is created and [newValue] out when
+  /// something is removed. Tariff events need [targetColonyId].
+  Future<bool> logPolicyEvent({
+    required int colonyId,
+    required PolicyEventType eventType,
+    Object? oldValue,
+    Object? newValue,
+    int? targetColonyId,
+  }) async {
+    try {
+      final response =
+          await _client
+              .from("colony_policy_events")
+              .insert(
+                ColonyPolicyEvent.toInsertMap(
+                  companyId: colonyId,
+                  eventType: eventType,
+                  oldValue: oldValue,
+                  newValue: newValue,
+                  targetCompanyId: targetColonyId,
+                ),
+              )
+              .select()
+              .maybeSingle();
+
+      if (response != null) {
+        return true;
+      }
+
+      return false;
+    } catch (e) {
+      developer.log('Unable to log policy event ${eventType.dbValue}: $e');
+      return false;
     }
   }
 }

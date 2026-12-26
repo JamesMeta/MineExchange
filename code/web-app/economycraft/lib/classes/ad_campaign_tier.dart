@@ -22,6 +22,7 @@ enum AdCampaignTier {
     icon: Icons.campaign_outlined,
     baseDailyCost: 25,
     visibilityFactor: 1.10,
+    reputationBonus: 0,
     description:
         'Posters around town. AI buyers notice your colony\'s listings a '
         'little more often.',
@@ -33,6 +34,7 @@ enum AdCampaignTier {
     icon: Icons.record_voice_over_outlined,
     baseDailyCost: 75,
     visibilityFactor: 1.25,
+    reputationBonus: 0.10,
     description:
         'A steady push across the server. AI buyers pick your colony\'s '
         'listings noticeably more often.',
@@ -44,6 +46,7 @@ enum AdCampaignTier {
     icon: Icons.auto_awesome_outlined,
     baseDailyCost: 200,
     visibilityFactor: 1.50,
+    reputationBonus: 0.15,
     description:
         'Your colony is the talk of the server. AI buyers favour your '
         'colony\'s listings strongly while it runs.',
@@ -68,6 +71,11 @@ enum AdCampaignTier {
   /// 25% more visible to AI buyers.
   final double visibilityFactor;
 
+  /// Extra reputation the colony earns while the campaign runs, as a
+  /// fraction: 0.10 means +10%. 0 for tiers without a bonus. Shown on the
+  /// card only for now; nothing applies it yet.
+  final double reputationBonus;
+
   /// What the campaign does once it is running, shown on its card.
   final String description;
 
@@ -80,6 +88,7 @@ enum AdCampaignTier {
     required this.icon,
     required this.baseDailyCost,
     required this.visibilityFactor,
+    required this.reputationBonus,
     required this.description,
     required this.policyEventType,
   });
@@ -101,6 +110,9 @@ enum AdCampaignTier {
 
   /// The visibility boost as a percentage, e.g. 25 for 1.25.
   int get visibilityBoostPercent => ((visibilityFactor - 1) * 100).round();
+
+  /// The reputation bonus as a percentage, e.g. 10 for 0.10.
+  int get reputationBonusPercent => (reputationBonus * 100).round();
 
   /// What one day of this campaign costs for a colony of [population].
   double dailyCost({required int population, required double costMultiplier}) {

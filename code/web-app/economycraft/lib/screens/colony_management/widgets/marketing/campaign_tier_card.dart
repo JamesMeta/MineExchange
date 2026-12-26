@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 /// A selectable card for one campaign tier: what it does, its visibility
-/// boost and what a day of it costs this colony.
+/// boost and any reputation bonus, and what a day of it costs this colony.
 class CampaignTierCard extends StatelessWidget {
   static final _currencyFormat = NumberFormat.currency(
     symbol: '\$',
@@ -56,7 +56,21 @@ class CampaignTierCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              _buildBoostChip(),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _buildEffectChip(
+                    '+${tier.visibilityBoostPercent}% visibility',
+                    AppColorThemes.diamond,
+                  ),
+                  if (tier.reputationBonusPercent > 0)
+                    _buildEffectChip(
+                      '+${tier.reputationBonusPercent}% reputation',
+                      AppColorThemes.emerald,
+                    ),
+                ],
+              ),
               const SizedBox(height: 12),
               _buildPrice(),
             ],
@@ -106,20 +120,21 @@ class CampaignTierCard extends StatelessWidget {
     );
   }
 
-  Widget _buildBoostChip() {
+  /// A small coloured label for one of the campaign's effects.
+  Widget _buildEffectChip(String label, AppColorTheme theme) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.diamondBlueLight,
+        color: theme.light,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.diamondBlueSoft),
+        border: Border.all(color: theme.primary.withValues(alpha: 0.4)),
       ),
       child: Text(
-        '+${tier.visibilityBoostPercent}% visibility',
-        style: const TextStyle(
+        label,
+        style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.bold,
-          color: AppColors.diamondBlueDark,
+          color: theme.dark,
         ),
       ),
     );
