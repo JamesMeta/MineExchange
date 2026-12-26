@@ -9,6 +9,7 @@ import 'package:economycraft/classes/modals/reputation_event.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/modals/player.dart';
 import 'package:economycraft/classes/modals/product.dart';
+import 'package:economycraft/classes/modals/tariff.dart';
 import 'package:economycraft/services/modules/supabase_player.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -735,6 +736,147 @@ class SupabaseCompany {
       return false;
     } catch (e) {
       developer.log('Unable to log policy event ${eventType.dbValue}: $e');
+      return false;
+    }
+  }
+
+  /// One page of the colony's policy history, newest first, or null if it
+  /// could not be loaded. With [types], only events of those types.
+  Future<List<ColonyPolicyEvent>?> fetchPolicyEvents({
+    required int colonyId,
+    required int offset,
+    required int limit,
+    List<PolicyEventType>? types,
+  }) async {
+    try {
+      var query = _client
+          .from('colony_policy_events')
+          .select('*, target_colony:target_company_id(name)')
+          .eq('company_id', colonyId);
+      if (types != null) {
+        query = query.inFilter('event_type', [
+          for (final type in types) type.dbValue,
+        ]);
+      }
+      final response = await query
+          .order('created_at', ascending: false)
+          .range(offset, offset + limit - 1);
+      return response.map(ColonyPolicyEvent.fromMap).toList();
+    } catch (e) {
+      developer.log('Error fetching policy events: $e');
+      return null;
+    }
+  }
+
+  // ── Policy: tax and tariffs ────────────────────────────────────────────────
+
+  /// Every colony, verified or not and AI colonies included, sorted by name.
+  /// Unlike [getCompanies], which only returns verified colonies.
+  Future<List<Company>?> getAllColonies() async {
+    try {
+      final response = await _client
+          .from('companies')
+          .select()
+          .order('name', ascending: true);
+      return response.map(Company.fromMap).toList();
+    } catch (e) {
+      developer.log('Error fetching all colonies: $e');
+      return null;
+    }
+  }
+
+  /// Sets the colony's tax rate, a fraction from 0 to 1. Returns true when
+  /// the row was updated.
+  Future<bool> updateColonyTaxRate(int colonyId, double rate) async {
+    try {
+      final response =
+          await _client
+              .from('companies')
+              .update({'tax_rate': rate})
+              .eq('id', colonyId)
+              .select('id')
+              .maybeSingle();
+      return response != null;
+    } catch (e) {
+      developer.log('Error updating colony tax rate: $e');
+      return false;
+    }
+  }
+
+  /// Tariffs [colonyId] places on other colonies, most recently changed
+  /// first, each joined with its target colony. Null if they could not be
+  /// loaded.
+  Future<List<Tariff>?> fetchTariffsSetByColony(int colonyId) async {
+    try {
+      final response = await _client
+          .from('tariffs')
+          .select('*, colony:target_company_id(id, name, avatar_url)')
+          .eq('company_id', colonyId)
+          .order('updated_at', ascending: false);
+      return response.map(Tariff.fromMap).toList();
+    } catch (e) {
+      developer.log('Error fetching tariffs set by colony: $e');
+      return null;
+    }
+  }
+
+  /// Tariffs other colonies place on [colonyId], highest rate first, each
+  /// joined with the colony that set it. Null if they could not be loaded.
+  Future<List<Tariff>?> fetchTariffsOnColony(int colonyId) async {
+    try {
+      final response = await _client
+          .from('tariffs')
+          .select('*, colony:company_id(id, name, avatar_url)')
+          .eq('target_company_id', colonyId)
+          .order('rate', ascending: false);
+      return response.map(Tariff.fromMap).toList();
+    } catch (e) {
+      developer.log('Error fetching tariffs on colony: $e');
+      return null;
+    }
+  }
+
+  /// Places [colonyId]'s tariff on [targetColonyId] at [rate] (a fraction,
+  /// [Tariff.minRate]–[Tariff.maxRate]), or changes it if one already
+  /// exists. Relies on the `tariffs_pair_unique` constraint. Returns true
+  /// when the row was saved.
+  Future<bool> upsertTariff({
+    required int colonyId,
+    required int targetColonyId,
+    required double rate,
+  }) async {
+    try {
+      final response =
+          await _client
+              .from('tariffs')
+              .upsert({
+                'company_id': colonyId,
+                'target_company_id': targetColonyId,
+                'rate': rate,
+                'updated_at': DateTime.now().toUtc().toIso8601String(),
+              }, onConflict: 'company_id,target_company_id')
+              .select('id')
+              .maybeSingle();
+      return response != null;
+    } catch (e) {
+      developer.log('Error saving tariff: $e');
+      return false;
+    }
+  }
+
+  /// Deletes the tariff row [tariffId]. Returns true when a row was deleted.
+  Future<bool> deleteTariff(int tariffId) async {
+    try {
+      final response =
+          await _client
+              .from('tariffs')
+              .delete()
+              .eq('id', tariffId)
+              .select('id')
+              .maybeSingle();
+      return response != null;
+    } catch (e) {
+      developer.log('Error deleting tariff: $e');
       return false;
     }
   }

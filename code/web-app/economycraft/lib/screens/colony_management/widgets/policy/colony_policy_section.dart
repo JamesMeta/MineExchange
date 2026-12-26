@@ -173,7 +173,7 @@ class _ColonyPolicySectionState extends State<ColonyPolicySection>
           (_) => TariffEditorDialog(
             fixedTarget: fixedTarget,
             existingTariff: existingTariff,
-            loadColonies: SupabaseHelper.company.getCompanies,
+            loadColonies: _fetchTariffableColonies,
             excludedColonyIds: excludedColonyIds,
             onSave:
                 (target, rate) => _setTariff(
@@ -295,48 +295,41 @@ class _ColonyPolicySectionState extends State<ColonyPolicySection>
 
   // ── Data ───────────────────────────────────────────────────────────────────
 
+  /// Every colony that can be tariffed, AI colonies included. The dialog
+  /// leaves out this colony and those it already tariffs.
+  Future<List<Company>> _fetchTariffableColonies() async {
+    return await SupabaseHelper.company.getAllColonies() ?? const [];
+  }
+
   /// Saves [rate] (a fraction, 0–1) as the colony's tax rate. Resolves to
   /// true on success.
-  Future<bool> _updateTaxRate(double rate) async {
-    // TODO: Connect backend - update `companies` set tax_rate = rate where
-    // id = widget.colony.id (chain .select() to confirm the row changed).
-    return false;
+  Future<bool> _updateTaxRate(double rate) {
+    return SupabaseHelper.company.updateColonyTaxRate(widget.colony.id, rate);
   }
 
   /// Tariffs this colony places on others, newest change first.
-  Future<List<Tariff>?> _fetchYourTariffs() async {
-    // TODO: Connect backend - select from `tariffs`
-    //   '*, colony:target_company_id(id, name, avatar_url)'
-    // where company_id = widget.colony.id, ordered by updated_at descending,
-    // mapped with Tariff.fromMap. Return null on error.
-    return const [];
+  Future<List<Tariff>?> _fetchYourTariffs() {
+    return SupabaseHelper.company.fetchTariffsSetByColony(widget.colony.id);
   }
 
   /// Tariffs other colonies place on this one, highest rate first.
-  Future<List<Tariff>?> _fetchTariffsOnColony() async {
-    // TODO: Connect backend - select from `tariffs`
-    //   '*, colony:company_id(id, name, avatar_url)'
-    // where target_company_id = widget.colony.id, ordered by rate
-    // descending, mapped with Tariff.fromMap. Return null on error.
-    return const [];
+  Future<List<Tariff>?> _fetchTariffsOnColony() {
+    return SupabaseHelper.company.fetchTariffsOnColony(widget.colony.id);
   }
 
   /// Places or changes this colony's tariff on [targetColonyId]. Resolves to
   /// true on success.
-  Future<bool> _upsertTariff(int targetColonyId, double rate) async {
-    // TODO: Connect backend - upsert into `tariffs`
-    //   {company_id: widget.colony.id, target_company_id: targetColonyId,
-    //    rate: rate, updated_at: DateTime.now().toUtc().toIso8601String()}
-    // with onConflict: 'company_id,target_company_id' (needs the unique
-    // constraint on that pair), then .select().
-    return false;
+  Future<bool> _upsertTariff(int targetColonyId, double rate) {
+    return SupabaseHelper.company.upsertTariff(
+      colonyId: widget.colony.id,
+      targetColonyId: targetColonyId,
+      rate: rate,
+    );
   }
 
   /// Deletes the tariff row [tariffId]. Resolves to true on success.
-  Future<bool> _deleteTariff(int tariffId) async {
-    // TODO: Connect backend - delete from `tariffs` where id = tariffId
-    // (chain .select() to confirm a row was deleted).
-    return false;
+  Future<bool> _deleteTariff(int tariffId) {
+    return SupabaseHelper.company.deleteTariff(tariffId);
   }
 
   /// One page of the colony's policy events, newest first.
@@ -344,14 +337,13 @@ class _ColonyPolicySectionState extends State<ColonyPolicySection>
     required int offset,
     required int limit,
     List<PolicyEventType>? types,
-  }) async {
-    // TODO: Connect backend - select from `colony_policy_events`
-    //   '*, target_colony:target_company_id(name)'
-    // where company_id = widget.colony.id, and when types is not null
-    // .inFilter('event_type', [for (t in types) t.dbValue]),
-    // ordered by created_at descending, .range(offset, offset + limit - 1),
-    // mapped with ColonyPolicyEvent.fromMap. Return null on error.
-    return const [];
+  }) {
+    return SupabaseHelper.company.fetchPolicyEvents(
+      colonyId: widget.colony.id,
+      offset: offset,
+      limit: limit,
+      types: types,
+    );
   }
 
   void _refreshTariffs() {
