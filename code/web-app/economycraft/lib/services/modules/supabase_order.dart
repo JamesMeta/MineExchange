@@ -7,9 +7,9 @@ import 'dart:developer' as developer;
 class SupabaseOrder {
   static final _client = Supabase.instance.client;
 
-  /// Order row plus its product, seller and buyer, aliased to `product`,
-  /// `seller` and `buyer` so [Order.fromMap] can build the nested [Product]
-  /// and [Player]s.
+  /// Order row (including `sales_tax` and `tariff_tax`) plus its product,
+  /// seller and buyer, aliased to `product`, `seller` and `buyer` so
+  /// [Order.fromMap] can build the nested [Product] and [Player]s.
   static const orderDetailsSelect = '''
     *,
     seller:seller_id(${SupabasePlayer.playerSelect}),
@@ -28,6 +28,12 @@ class SupabaseOrder {
     )
   ''';
 
+  // TODO: Connect backend - replace the `create_order_player` call here and the
+  // `create_product_sell_order` call below with the `process_order` RPC
+  // (schema/functions/order_payments.sql), params
+  // {'p_product_id': productId, 'p_quantity': quantity}. It handles both kinds
+  // of listing, charges and pays out both taxes, returns the new order's id
+  // and throws if the order can't be placed.
   Future<bool> createProductBuyOrder(
     Map<int, int> products, // <productId, quantity>
   ) async {
@@ -96,6 +102,9 @@ class SupabaseOrder {
     return _cancelOrder(orderId);
   }
 
+  // TODO: Connect backend - replace `cancel_order` with the `refund_order` RPC,
+  // params {'p_order_id': orderId}. Switch it together with `process_order`,
+  // or cancelled orders won't have their taxes refunded.
   Future<bool> _cancelOrder(int orderId) async {
     final user = _client.auth.currentUser;
     if (user == null) {

@@ -30,19 +30,22 @@ class SupabaseInventory {
     }
   }
 
+  /// The item's average sale price per hour, oldest first, from its most
+  /// recent sales. Null if it could not be loaded.
   Future<List<PriceVsTime>?> getMarketItemPriceHistory(int marketItemId) async {
     try {
       final response = await _client
           .from("market_item_price_history")
           .select("*")
           .eq("market_item_id", marketItemId)
-          .order("created_at", ascending: true)
+          .order("created_at", ascending: false)
           .limit(3000);
 
       // Aggregate price histories that have the same hour and find the average price for that hour
       final Map<String, List<double>> hourlyPrices = {};
 
-      for (var priceHistoryMap in response) {
+      // The newest rows are fetched; reversed so the chart runs oldest to newest
+      for (var priceHistoryMap in response.reversed) {
         final priceHistory = PriceVsTime(
           time: DateTime.parse(priceHistoryMap['created_at']),
           price: priceHistoryMap['sold_price'],
