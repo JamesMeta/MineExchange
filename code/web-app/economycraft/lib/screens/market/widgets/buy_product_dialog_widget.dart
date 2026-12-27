@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
@@ -24,7 +25,8 @@ class BuyProductDialogWidget extends StatefulWidget {
   State<BuyProductDialogWidget> createState() => _BuyProductDialogWidgetState();
 }
 
-class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget> {
+class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
+    with SnackbarService {
   late int _selectedQuantity;
 
   int get _ownedQuantity => widget.userInventoryItem?.quantity ?? 0;
@@ -39,36 +41,26 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget> {
     _selectedQuantity = _maxSellQuantity > 0 ? 1 : 0;
   }
 
-  /// Blank action handler for fulfilling a buy listing.
+  /// Sells the selected quantity to the listing. Closes the dialog on
+  /// success; on failure it stays open so the player can try again.
   Future<void> _completeBuyOrder() async {
-    final productId = widget.product.id;
-    final quantity = _selectedQuantity;
-
-    final result = await SupabaseHelper.order.createProductSellOrder({
-      productId: quantity,
+    final sold = await SupabaseHelper.order.createProductSellOrder({
+      widget.product.id: _selectedQuantity,
     });
-
     if (!mounted) return;
-    if (result) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Successfully fulfilled the buy listing!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        context.pop(
-          true,
-        ); // Close the dialog and return true to indicate success.
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to fulfill the buy listing.'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+
+    if (!sold) {
+      showErrorSnackbar(
+        context,
+        'The sale failed. The buyer may not be able to afford it, or the '
+        'listing may have changed.',
+        duration: const Duration(seconds: 5),
+      );
+      return;
     }
+
+    showSuccessSnackbar(context, 'Successfully fulfilled the buy listing!');
+    context.pop(true);
   }
 
   @override

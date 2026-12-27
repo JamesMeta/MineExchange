@@ -7,8 +7,8 @@ Last updated 2026-12-27. Work through the sections in order. "James" or "Claude"
 Until this is done, no tax is charged and orders don't record a colony, so the Economy tab has no trade, GDP or tax data.
 
 - [ ] Commit the current changes
-- [ ] Place orders with `process_order` instead of `create_order_player` and `create_product_sell_order` (TODO in `lib/services/modules/supabase_order.dart`)
-- [ ] Cancel orders with `refund_order` instead of `cancel_order` (TODO in the same file; switch both together)
+- [x] Place orders with `process_order` instead of `create_order_player` and `create_product_sell_order`
+- [x] Cancel orders with `refund_order` instead of `cancel_order`
 - [ ] Test: place, deliver and receive an order between two colonies that have a tax and a tariff, then cancel another
 - [ ] The next day, check that `company_history` has one row per colony
 
