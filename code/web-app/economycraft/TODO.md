@@ -24,11 +24,11 @@ Until this is done, no tax is charged and orders don't record a colony, so the E
   - [x] Colony debt: owner's debt and citizens' debt, history chart, top 5 citizen debts
   - [x] Reputation chart with a feed of what caused each change
   - [x] Weekly GDP change in the colony header
-- [ ] James: module functions (TODOs with the exact queries are in `lib/classes/colony_economy_loader.dart`)
-  - [ ] `getColonyHistory`
-  - [ ] `getColonyTrade`
-  - [ ] `fetchAdCampaignsInRange`
-  - [ ] `fetchPolicyEventsInRange`
+- [x] Module functions (written by Claude, James to review)
+  - [x] `getColonyHistory`
+  - [x] `getColonyTrade`
+  - [x] `fetchAdCampaignsInRange`
+  - [x] `fetchPolicyEventsInRange`
 
 ## 3. Finish the colony screen
 

@@ -4,7 +4,9 @@ import 'package:economycraft/classes/ad_campaign_tier.dart';
 import 'package:economycraft/classes/modals/ad_campaign.dart';
 import 'package:economycraft/classes/modals/ai_type.dart';
 import 'package:economycraft/classes/modals/colony_citizen.dart';
+import 'package:economycraft/classes/modals/colony_history_entry.dart';
 import 'package:economycraft/classes/modals/colony_policy_event.dart';
+import 'package:economycraft/classes/modals/colony_trade_entry.dart';
 import 'package:economycraft/classes/modals/reputation_event.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/modals/player.dart';
@@ -19,6 +21,7 @@ import 'package:economycraft/classes/modals/share.dart';
 import 'package:economycraft/classes/company_info.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:fraction/fraction.dart';
+import 'package:intl/intl.dart';
 
 class SupabaseCompany {
   static final _client = Supabase.instance.client;
@@ -665,6 +668,29 @@ class SupabaseCompany {
     }
   }
 
+  /// Campaigns that have started and ran at any time after [since], ended
+  /// ones included, oldest first. Null if they could not be loaded.
+  Future<List<AdCampaign>?> fetchAdCampaignsInRange(
+    int colonyId, {
+    DateTime? since,
+  }) async {
+    try {
+      var query = _client
+          .from('ad_campaigns')
+          .select()
+          .eq('company_id', colonyId)
+          .lt('started_at', DateTime.now().toUtc().toIso8601String());
+      if (since != null) {
+        query = query.gt('ends_at', since.toUtc().toIso8601String());
+      }
+      final response = await query.order('started_at', ascending: true);
+      return response.map(AdCampaign.fromMap).toList();
+    } catch (e) {
+      developer.log('Error fetching ad campaigns in range: $e');
+      return null;
+    }
+  }
+
   Future<bool> insertAdCampaignForColonyId({
     required int colonyId,
     required AdCampaignTier tier,
@@ -764,6 +790,86 @@ class SupabaseCompany {
       return response.map(ColonyPolicyEvent.fromMap).toList();
     } catch (e) {
       developer.log('Error fetching policy events: $e');
+      return null;
+    }
+  }
+
+  /// Every policy change since [since], oldest first, or null if they could
+  /// not be loaded. Unlike [fetchPolicyEvents], this isn't paged.
+  Future<List<ColonyPolicyEvent>?> fetchPolicyEventsInRange(
+    int colonyId, {
+    DateTime? since,
+  }) async {
+    try {
+      var query = _client
+          .from('colony_policy_events')
+          .select('*, target_colony:target_company_id(name)')
+          .eq('company_id', colonyId);
+      if (since != null) {
+        query = query.gte('created_at', since.toUtc().toIso8601String());
+      }
+      // Newest first, so Supabase's row limit can only drop the oldest.
+      final response = await query.order('created_at', ascending: false);
+      return response.reversed.map(ColonyPolicyEvent.fromMap).toList();
+    } catch (e) {
+      developer.log('Error fetching policy events in range: $e');
+      return null;
+    }
+  }
+
+  // ── Economy ────────────────────────────────────────────────────────────────
+
+  /// The colony's daily figures since [since], oldest first, or null if they
+  /// could not be loaded.
+  Future<List<ColonyHistoryEntry>?> getColonyHistory(
+    int colonyId, {
+    DateTime? since,
+  }) async {
+    try {
+      var query = _client
+          .from('company_history')
+          .select(
+            'created_at, evaluation, tax_revenue, owner_debt, citizen_debt',
+          )
+          .eq('company_id', colonyId);
+      if (since != null) {
+        query = query.gte('created_at', since.toUtc().toIso8601String());
+      }
+      // Newest first, so Supabase's row limit can only drop the oldest.
+      final response = await query.order('created_at', ascending: false);
+      return response.reversed.map(ColonyHistoryEntry.fromMap).toList();
+    } catch (e) {
+      developer.log('Error fetching colony history: $e');
+      return null;
+    }
+  }
+
+  /// What the colony traded per day, item and partner, oldest first, or null
+  /// if it could not be loaded. Only the colony's owner may load it.
+  ///
+  /// [sinceDay] is the first calendar day to include, not a moment in time,
+  /// so it is sent exactly as given without converting it to UTC.
+  Future<List<ColonyTradeEntry>?> getColonyTrade(
+    int colonyId, {
+    DateTime? sinceDay,
+  }) async {
+    try {
+      final response = await _client.rpc<List<dynamic>>(
+        'get_colony_trade',
+        params: {
+          'p_company_id': colonyId,
+          'p_since':
+              sinceDay == null
+                  ? null
+                  : DateFormat('yyyy-MM-dd').format(sinceDay),
+        },
+      );
+      return response
+          .cast<Map<String, dynamic>>()
+          .map(ColonyTradeEntry.fromMap)
+          .toList();
+    } catch (e) {
+      developer.log('Error fetching colony trade: $e');
       return null;
     }
   }
