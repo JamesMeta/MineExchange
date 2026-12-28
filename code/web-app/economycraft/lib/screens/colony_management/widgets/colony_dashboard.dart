@@ -1,3 +1,6 @@
+import 'package:economycraft/classes/colony_economy_loader.dart';
+import 'package:economycraft/classes/colony_gdp_change.dart';
+import 'package:economycraft/classes/economy_range.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/screens/colony_management/colony_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/buildings/colony_buildings_section.dart';
@@ -5,6 +8,7 @@ import 'package:economycraft/screens/colony_management/widgets/citizens/colony_c
 import 'package:economycraft/screens/colony_management/widgets/colony_header_card.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_section_nav.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_section_placeholder.dart';
+import 'package:economycraft/screens/colony_management/widgets/economy/colony_economy_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/marketing/colony_marketing_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/colony_policy_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/settings/colony_settings_section.dart';
@@ -16,8 +20,13 @@ import 'package:flutter/material.dart';
 /// each section loads its data once, and only if the owner visits it.
 class ColonyDashboard extends StatefulWidget {
   final Company colony;
+  final ColonyEconomyLoader economyLoader;
 
-  const ColonyDashboard({super.key, required this.colony});
+  const ColonyDashboard({
+    super.key,
+    required this.colony,
+    this.economyLoader = const ColonyEconomyLoader(),
+  });
 
   @override
   State<ColonyDashboard> createState() => _ColonyDashboardState();
@@ -30,6 +39,14 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
 
   ColonySection _selectedSection = ColonySection.overview;
   final Set<ColonySection> _openedSections = {ColonySection.overview};
+
+  late final Future<ColonyGdpChange?> _gdpChangeFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _gdpChangeFuture = _fetchGdpChange();
+  }
 
   void _selectSection(ColonySection section) {
     setState(() {
@@ -51,7 +68,10 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ColonyHeaderCard(colony: widget.colony),
+                  ColonyHeaderCard(
+                    colony: widget.colony,
+                    gdpChangeFuture: _gdpChangeFuture,
+                  ),
                   const SizedBox(height: 20),
                   Expanded(
                     child: isWide ? _buildWideBody() : _buildNarrowBody(),
@@ -119,6 +139,12 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
   Widget _buildSection(ColonySection section) {
     return switch (section) {
       ColonySection.citizens => ColonyCitizensSection(colony: widget.colony),
+      ColonySection.economy => ColonyEconomySection(
+        colony: widget.colony,
+        gdpChangeFuture: _gdpChangeFuture,
+        onOpenSection: _selectSection,
+        loader: widget.economyLoader,
+      ),
       ColonySection.buildings => const ColonyBuildingsSection(),
       ColonySection.marketing => ColonyMarketingSection(colony: widget.colony),
       ColonySection.policy => ColonyPolicySection(
@@ -145,5 +171,21 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
   /// every section show the new value.
   void _updateColony(void Function(Company colony) applyEdit) {
     setState(() => applyEdit(widget.colony));
+  }
+
+  // ── Data ───────────────────────────────────────────────────────────────────
+
+  /// How GDP moved over the last week, or null if there isn't enough history.
+  Future<ColonyGdpChange?> _fetchGdpChange() async {
+    final today = economyToday();
+    final history = await widget.economyLoader.fetchHistory(
+      widget.colony.id,
+      sinceDay: DateTime(
+        today.year,
+        today.month,
+        today.day - ColonyGdpChange.historyDays,
+      ),
+    );
+    return history == null ? null : ColonyGdpChange.fromHistory(history);
   }
 }

@@ -1,12 +1,19 @@
+import 'package:flutter/material.dart';
+
 /// Why a colony's reputation changed, matching `reputation_history.category`.
 enum ReputationCategory {
-  loan,
-  pricing,
-  order,
-  admin,
+  loan('Loan', Icons.request_quote_outlined),
+  pricing('Pricing', Icons.sell_outlined),
+  order('Order', Icons.local_shipping_outlined),
+  admin('Admin adjustment', Icons.gavel_outlined),
 
   /// A category value the app doesn't know yet.
-  other;
+  other('Reputation change', Icons.circle_outlined);
+
+  final String label;
+  final IconData icon;
+
+  const ReputationCategory(this.label, this.icon);
 
   static ReputationCategory fromName(String? name) {
     return ReputationCategory.values.firstWhere(
@@ -46,6 +53,12 @@ class ReputationEvent {
   });
 
   bool get isPositive => delta > 0;
+
+  /// The change with its sign, e.g. '+3'.
+  String get deltaLabel => delta > 0 ? '+$delta' : '$delta';
+
+  /// The description, or the category's label when it has none.
+  String get summary => description.isEmpty ? category.label : description;
 
   factory ReputationEvent.fromMap(Map<String, dynamic> map) {
     return ReputationEvent(

@@ -7,6 +7,8 @@ class Order {
   final int userId;
   final int sellerId;
   final int quantity;
+
+  /// What the seller receives, before tax.
   final double payment;
 
   /// Sales tax on the whole order, in dollars. 0 for orders placed before tax
@@ -43,6 +45,11 @@ class Order {
     this.seller,
     this.buyer,
   });
+
+  /// What the buyer pays: the payment plus both taxes.
+  double get totalPayment => payment + salesTax + tariffTax;
+
+  bool get hasTaxes => salesTax > 0 || tariffTax > 0;
 
   factory Order.fromMap(Map<String, dynamic> map) {
     return Order(

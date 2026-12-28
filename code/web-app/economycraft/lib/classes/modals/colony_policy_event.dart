@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 /// What kind of policy change a colony made, matching
 /// `colony_policy_events.event_type`.
 enum PolicyEventType {
@@ -52,6 +54,14 @@ enum PolicyEventType {
 /// A row of `colony_policy_events`: one policy change a colony owner made,
 /// shown in the Policy history and as markers on the Economy charts.
 class ColonyPolicyEvent {
+  static final _percentFormat = NumberFormat.decimalPercentPattern(
+    decimalDigits: 1,
+  );
+  static final _currencyFormat = NumberFormat.currency(
+    symbol: '\$',
+    decimalDigits: 2,
+  );
+
   final int id;
   final DateTime createdAt;
 
@@ -88,6 +98,36 @@ class ColonyPolicyEvent {
 
   /// [newValue] as a number, or null if it isn't one.
   double? get newNumber => double.tryParse(newValue ?? '');
+
+  /// The change as a sentence, e.g. 'Tax rate changed from 5.0% to 8.0%'.
+  String get description {
+    final oldRate = _percent(oldNumber);
+    final newRate = _percent(newNumber);
+    final colonyName = targetColonyName ?? 'another colony';
+
+    return switch (eventType) {
+      PolicyEventType.taxRate => 'Tax rate changed from $oldRate to $newRate',
+      PolicyEventType.tariffSet => 'Tariff of $newRate placed on $colonyName',
+      PolicyEventType.tariffChanged =>
+        'Tariff on $colonyName changed from $oldRate to $newRate',
+      PolicyEventType.tariffRemoved =>
+        'Tariff of $oldRate on $colonyName removed',
+      PolicyEventType.adCampaignMinor ||
+      PolicyEventType.adCampaignMedium ||
+      PolicyEventType.adCampaignMajor =>
+        '${eventType.label} launched for ${_money(newNumber)}',
+      PolicyEventType.citizenDebtReduced =>
+        'Citizen debt reduced from ${_money(oldNumber)} to '
+            '${_money(newNumber)}',
+      PolicyEventType.unknown => eventType.label,
+    };
+  }
+
+  static String _percent(double? rate) =>
+      rate == null ? '?' : _percentFormat.format(rate);
+
+  static String _money(double? amount) =>
+      amount == null ? '?' : _currencyFormat.format(amount);
 
   factory ColonyPolicyEvent.fromMap(Map<String, dynamic> map) {
     return ColonyPolicyEvent(

@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:economycraft/classes/modals/product.dart';
+import 'package:economycraft/classes/order_price_breakdown.dart';
+import 'package:economycraft/classes/order_tax_rates.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
+import 'package:economycraft/screens/market/widgets/order_price_breakdown_card.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -29,13 +32,34 @@ class SellProductDialogWidget extends StatefulWidget {
 class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
   late double _userBalance;
   late int _selectedQuantity;
+  OrderTaxRates? _taxRates;
+  bool _taxRatesFailed = false;
+
+  /// What [quantity] items cost with taxes, or without them until the rates
+  /// have loaded.
+  double _totalCostOf(int quantity) {
+    return OrderPriceBreakdown.taxesAdded(
+      unitPrice: widget.product.price,
+      quantity: quantity,
+      rates: _taxRates ?? const OrderTaxRates(salesTaxRate: 0, tariffRate: 0),
+    ).buyerPays;
+  }
 
   int get _maxAffordable {
     if (widget.product.price <= 0) {
       return widget.product.quantity > 0 ? widget.product.quantity : 0;
     }
     if (_userBalance <= 0) return 0;
-    return (_userBalance / widget.product.price).floor();
+    final rates = _taxRates;
+    final taxFactor =
+        rates == null ? 1 : 1 + rates.salesTaxRate + rates.tariffRate;
+    // Start one above the estimate, since rounding to cents can go either way
+    var quantity =
+        (_userBalance / (widget.product.price * taxFactor)).floor() + 1;
+    while (quantity > 0 && _totalCostOf(quantity) > _userBalance) {
+      quantity--;
+    }
+    return quantity;
   }
 
   int get _maxBuyQuantity {
@@ -50,6 +74,28 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
     _userBalance = widget.userBalance;
     _selectedQuantity = _maxBuyQuantity > 0 ? 1 : 0;
     _syncBalanceIfNeeded();
+    _loadTaxRates();
+  }
+
+  /// Loads the taxes for this trade. The order can't be placed until they are
+  /// shown.
+  Future<void> _loadTaxRates() async {
+    if (_taxRatesFailed) setState(() => _taxRatesFailed = false);
+    final rates = await OrderTaxRates.loadForListing(widget.product);
+    if (!mounted) return;
+    setState(() {
+      _taxRates = rates;
+      _taxRatesFailed = rates == null;
+      _limitSelectedQuantity();
+    });
+  }
+
+  /// Keeps the quantity within what the player can afford, after the balance
+  /// or the taxes have changed.
+  void _limitSelectedQuantity() {
+    final int maxQty = _maxBuyQuantity;
+    _selectedQuantity =
+        maxQty <= 0 ? 0 : _selectedQuantity.clamp(1, maxQty).toInt();
   }
 
   Future<void> _syncBalanceIfNeeded() async {
@@ -60,12 +106,7 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
       if (!mounted) return;
       setState(() {
         _userBalance = latestBalance;
-        final int maxQty = _maxBuyQuantity;
-        if (maxQty <= 0) {
-          _selectedQuantity = 0;
-        } else if (_selectedQuantity <= 0 || _selectedQuantity > maxQty) {
-          _selectedQuantity = _selectedQuantity <= 0 ? 1 : maxQty;
-        }
+        _limitSelectedQuantity();
       });
     } catch (_) {
       // Keep initial balance if future fails.
@@ -110,7 +151,7 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
       darkAccentColor: MarketTheme.diamondBlueDark,
       actionLabel: 'Buy Item',
       actionIcon: Icons.shopping_cart_checkout,
-      isActionEnabled: maxQty > 0,
+      isActionEnabled: maxQty > 0 && _taxRates != null,
       onCompleteAction: _completeSellOrder,
       bodyChildren: [
         MarketDialogProductSummary(
@@ -130,7 +171,7 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
         const SizedBox(height: 16),
         MarketQuantitySelector(
           title: 'Quantity to Buy',
-          totalLabel: 'Total Cost',
+          totalLabel: 'Before Taxes',
           maxQuantity: maxQty,
           quantity: _selectedQuantity,
           unitPrice: widget.product.price,
@@ -144,6 +185,16 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
           onQuantityChanged: (value) {
             setState(() => _selectedQuantity = value);
           },
+        ),
+        const SizedBox(height: 16),
+        OrderPriceBreakdownCard(
+          isBuying: true,
+          unitPrice: widget.product.price,
+          quantity: _selectedQuantity,
+          rates: _taxRates,
+          hasError: _taxRatesFailed,
+          onRetry: _loadTaxRates,
+          accentColor: MarketTheme.diamondBlueDark,
         ),
       ],
     );
@@ -196,7 +247,7 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
                 Text(
                   canAffordOne
                       ? 'You can buy up to $_maxBuyQuantity of ${widget.product.quantity} listed'
-                      : 'Insufficient funds for 1 item (${formatMarketCurrency(widget.product.price)})',
+                      : 'Insufficient funds for 1 item (${formatMarketCurrency(_totalCostOf(1))})',
                   style: TextStyle(fontSize: 12, color: Colors.grey[700]),
                 ),
               ],

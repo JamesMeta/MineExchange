@@ -2,19 +2,10 @@ import 'package:economycraft/classes/modals/colony_policy_event.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 /// One entry in the policy history: an icon and a sentence describing the
 /// change, with when it happened.
 class PolicyEventTile extends StatelessWidget {
-  static final _percentFormat = NumberFormat.decimalPercentPattern(
-    decimalDigits: 1,
-  );
-  static final _currencyFormat = NumberFormat.currency(
-    symbol: '\$',
-    decimalDigits: 2,
-  );
-
   final ColonyPolicyEvent event;
 
   const PolicyEventTile({super.key, required this.event});
@@ -38,7 +29,7 @@ class PolicyEventTile extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              _description,
+              event.description,
               style: const TextStyle(
                 fontSize: 14,
                 color: AppColors.textPrimary,
@@ -58,39 +49,7 @@ class PolicyEventTile extends StatelessWidget {
     );
   }
 
-  // ── Wording ────────────────────────────────────────────────────────────────
-
-  String get _colonyName => event.targetColonyName ?? 'another colony';
-
-  String _percent(double? rate) =>
-      rate == null ? '?' : _percentFormat.format(rate);
-
-  String _money(double? amount) =>
-      amount == null ? '?' : _currencyFormat.format(amount);
-
-  String get _description {
-    final oldValue = event.oldNumber;
-    final newValue = event.newNumber;
-
-    return switch (event.eventType) {
-      PolicyEventType.taxRate =>
-        'Tax rate changed from ${_percent(oldValue)} to ${_percent(newValue)}',
-      PolicyEventType.tariffSet =>
-        'Tariff of ${_percent(newValue)} placed on $_colonyName',
-      PolicyEventType.tariffChanged =>
-        'Tariff on $_colonyName changed from ${_percent(oldValue)} to '
-            '${_percent(newValue)}',
-      PolicyEventType.tariffRemoved =>
-        'Tariff of ${_percent(oldValue)} on $_colonyName removed',
-      PolicyEventType.adCampaignMinor ||
-      PolicyEventType.adCampaignMedium ||
-      PolicyEventType.adCampaignMajor =>
-        '${event.eventType.label} launched for ${_money(newValue)}',
-      PolicyEventType.citizenDebtReduced =>
-        'Citizen debt reduced from ${_money(oldValue)} to ${_money(newValue)}',
-      PolicyEventType.unknown => event.eventType.label,
-    };
-  }
+  // ── Look ───────────────────────────────────────────────────────────────────
 
   IconData get _icon {
     final type = event.eventType;

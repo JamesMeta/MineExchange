@@ -1,5 +1,7 @@
+import 'package:economycraft/classes/colony_gdp_change.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_stat_tile.dart';
+import 'package:economycraft/screens/colony_management/widgets/economy/gdp_change_indicator.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -9,7 +11,14 @@ import 'package:intl/intl.dart';
 class ColonyHeaderCard extends StatelessWidget {
   final Company colony;
 
-  const ColonyHeaderCard({super.key, required this.colony});
+  /// How GDP moved over the last week, shown beside it once loaded.
+  final Future<ColonyGdpChange?> gdpChangeFuture;
+
+  const ColonyHeaderCard({
+    super.key,
+    required this.colony,
+    required this.gdpChangeFuture,
+  });
 
   static const double _avatarSize = 72;
   static const double _wideLayoutBreakpoint = 1100;
@@ -196,11 +205,16 @@ class ColonyHeaderCard extends StatelessWidget {
         icon: Icons.star_outline,
         colorTheme: AppColorThemes.warning,
       ),
-      ColonyStatTile(
-        label: 'GDP (7d)',
-        value: _currencyFormat.format(colony.evaluation),
-        icon: Icons.trending_up,
-        colorTheme: AppColorThemes.emerald,
+      FutureBuilder<ColonyGdpChange?>(
+        future: gdpChangeFuture,
+        builder:
+            (context, snapshot) => ColonyStatTile(
+              label: 'GDP (7d)',
+              value: _currencyFormat.format(colony.evaluation),
+              icon: Icons.trending_up,
+              colorTheme: AppColorThemes.emerald,
+              change: buildGdpChangeIndicator(snapshot.data),
+            ),
       ),
       ColonyStatTile(
         label: 'Tax rate',

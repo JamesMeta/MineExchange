@@ -135,17 +135,11 @@ class _CitizenReputationListState extends State<CitizenReputationList> {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Icon(
-            _iconFor(event.category),
-            size: 16,
-            color: AppColors.textSecondary,
-          ),
+          Icon(event.category.icon, size: 16, color: AppColors.textSecondary),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              event.description.isEmpty
-                  ? _labelFor(event.category)
-                  : event.description,
+              event.summary,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 13),
             ),
@@ -159,7 +153,7 @@ class _CitizenReputationListState extends State<CitizenReputationList> {
           SizedBox(
             width: 40,
             child: Text(
-              _formatDelta(event.delta),
+              event.deltaLabel,
               textAlign: TextAlign.right,
               style: TextStyle(
                 fontSize: 13,
@@ -181,24 +175,4 @@ class _CitizenReputationListState extends State<CitizenReputationList> {
   }
 
   String _formatDelta(int delta) => delta > 0 ? '+$delta' : '$delta';
-
-  IconData _iconFor(ReputationCategory category) {
-    return switch (category) {
-      ReputationCategory.loan => Icons.request_quote_outlined,
-      ReputationCategory.pricing => Icons.sell_outlined,
-      ReputationCategory.order => Icons.local_shipping_outlined,
-      ReputationCategory.admin => Icons.gavel_outlined,
-      ReputationCategory.other => Icons.circle_outlined,
-    };
-  }
-
-  String _labelFor(ReputationCategory category) {
-    return switch (category) {
-      ReputationCategory.loan => 'Loan',
-      ReputationCategory.pricing => 'Pricing',
-      ReputationCategory.order => 'Order',
-      ReputationCategory.admin => 'Admin adjustment',
-      ReputationCategory.other => 'Reputation change',
-    };
-  }
 }

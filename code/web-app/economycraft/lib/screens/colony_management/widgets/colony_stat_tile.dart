@@ -1,3 +1,4 @@
+import 'package:economycraft/common_widgets/change_indicator.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 
@@ -8,12 +9,20 @@ class ColonyStatTile extends StatelessWidget {
   final IconData icon;
   final AppColorTheme colorTheme;
 
+  /// Shown beside the value, e.g. how it moved over a week.
+  final ChangeIndicator? change;
+
+  /// Small print under the value.
+  final String? caption;
+
   const ColonyStatTile({
     super.key,
     required this.label,
     required this.value,
     required this.icon,
     required this.colorTheme,
+    this.change,
+    this.caption,
   });
 
   @override
@@ -44,15 +53,34 @@ class ColonyStatTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            value,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: colorTheme.dark,
-            ),
+          // Wraps so a narrow tile never cuts the value short to fit the change.
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                value,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: colorTheme.dark,
+                ),
+              ),
+              if (change != null) change!,
+            ],
           ),
+          if (caption != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              caption!,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
         ],
       ),
     );

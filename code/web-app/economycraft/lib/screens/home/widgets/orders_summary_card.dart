@@ -1,4 +1,5 @@
 import 'package:economycraft/classes/modals/order.dart';
+import 'package:economycraft/classes/order_role.dart';
 import 'package:economycraft/classes/order_status.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
@@ -14,6 +15,9 @@ class OrdersSummaryCard extends StatelessWidget {
   final IconData icon;
   final AppColorTheme colorTheme;
   final Future<List<Order>> ordersFuture;
+
+  /// Whether these are the player's purchases or sales.
+  final OrderRole role;
   final String emptyMessage;
   final VoidCallback onViewAll;
 
@@ -26,6 +30,7 @@ class OrdersSummaryCard extends StatelessWidget {
     required this.title,
     required this.icon,
     required this.ordersFuture,
+    required this.role,
     required this.emptyMessage,
     required this.onViewAll,
     this.colorTheme = AppColorThemes.diamond,
@@ -102,6 +107,7 @@ class OrdersSummaryCard extends StatelessWidget {
             final status = OrderStatus.fromOrder(order);
             return _OrderRow(
               order: order,
+              role: role,
               status: status,
               statusTheme: _colorThemeForStatus(status),
             );
@@ -166,11 +172,13 @@ class _OrderStatusCountChip extends StatelessWidget {
 
 class _OrderRow extends StatelessWidget {
   final Order order;
+  final OrderRole role;
   final OrderStatus status;
   final AppColorTheme statusTheme;
 
   const _OrderRow({
     required this.order,
+    required this.role,
     required this.status,
     required this.statusTheme,
   });
@@ -180,6 +188,13 @@ class _OrderRow extends StatelessWidget {
     decimalDigits: 2,
   );
   static final _dateFormat = DateFormat('MMM d');
+
+  /// Buyers see their total with taxes, sellers what they were paid.
+  String get _amountText {
+    return role == OrderRole.buyer
+        ? '${_currencyFormat.format(order.totalPayment)} paid'
+        : '${_currencyFormat.format(order.payment)} earned';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -210,7 +225,7 @@ class _OrderRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${_currencyFormat.format(order.payment)}'
+                  '$_amountText'
                   ' · due ${_dateFormat.format(order.orderTimeout.toLocal())}',
                   style: const TextStyle(
                     fontSize: 12,

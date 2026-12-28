@@ -203,3 +203,4 @@ code/web-app/economycraft/schema/functions/company_history_cron.sql
 code/web-app/economycraft/schema/functions/order_payments.sql
 code/web-app/economycraft/schema/functions/functions.json
 code/web-app/economycraft/schema/functions/functions.sql
+code/web-app/economycraft/schema/functions/colony_trade.sql

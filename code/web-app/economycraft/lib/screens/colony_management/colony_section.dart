@@ -10,7 +10,7 @@ enum ColonySection {
     icon: Icons.dashboard_outlined,
     plannedContent: [
       'Needs attention: missed loan payments, reputation drops, campaigns ending soon',
-      'Sparklines for GDP, tax revenue, reputation and evaluation',
+      'Sparklines for GDP, tax revenue and reputation',
       'Active tariffs and advertisement campaign at a glance',
     ],
   ),
@@ -27,7 +27,7 @@ enum ColonySection {
     label: 'Economy',
     icon: Icons.insights_outlined,
     plannedContent: [
-      'GDP (7-day rolling), tax revenue, evaluation and trade balance charts',
+      'GDP (7-day rolling), government revenue, trade balance and debt charts',
       'Reputation history chart with the events that caused each change',
       'Policy changes and campaigns marked on the charts',
     ],

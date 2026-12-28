@@ -196,6 +196,7 @@ class _MyHomePageState extends State<MyHomePage> {
       colorTheme: AppColorThemes.diamond,
       overdueColorTheme: AppColorThemes.errorSoft,
       ordersFuture: _buyerOrdersFuture,
+      role: OrderRole.buyer,
       emptyMessage: 'You have not placed any orders yet.',
       onViewAll:
           () => context.go('/home/orders?view=${OrderRole.buyer.queryValue}'),
@@ -205,6 +206,7 @@ class _MyHomePageState extends State<MyHomePage> {
       icon: Icons.local_shipping,
       colorTheme: AppColorThemes.emerald,
       ordersFuture: _sellerOrdersFuture,
+      role: OrderRole.seller,
       emptyMessage: 'No one has ordered your products yet.',
       onViewAll:
           () => context.go('/home/orders?view=${OrderRole.seller.queryValue}'),

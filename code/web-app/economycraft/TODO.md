@@ -14,16 +14,17 @@ Until this is done, no tax is charged and orders don't record a colony, so the E
 
 ## 2. Finish the Economy tab
 
-- [ ] Claude: SQL function for trade totals by day, item and partner colony (received orders only)
-- [ ] Claude: Economy UI
-  - [ ] Date range (7D / 30D / 90D / All, opens on 30D) and summary tiles
-  - [ ] GDP chart with campaign bands and policy change markers
-  - [ ] Government revenue chart (sales tax and tariffs)
-  - [ ] Trade balance chart, top surplus and deficit items, and the trade-by-item dialog
-  - [ ] Colony debt: owner's debt and citizens' debt, history chart, top 5 citizen debts
-  - [ ] Reputation chart with a feed of what caused each change
-  - [ ] Weekly GDP change in the colony header
-- [ ] James: module functions (Claude leaves a TODO with the exact query for each)
+- [x] Claude: SQL function for trade totals by day, item and partner colony (received orders only)
+- [x] James: run `schema/functions/colony_trade.sql` in Supabase
+- [x] Claude: Economy UI
+  - [x] Date range (7D / 30D / 90D / All, opens on 30D) and summary tiles
+  - [x] GDP chart with campaign bands and policy change markers
+  - [x] Government revenue chart (sales tax and tariffs)
+  - [x] Trade balance chart, top surplus and deficit items, and the trade-by-item dialog
+  - [x] Colony debt: owner's debt and citizens' debt, history chart, top 5 citizen debts
+  - [x] Reputation chart with a feed of what caused each change
+  - [x] Weekly GDP change in the colony header
+- [ ] James: module functions (TODOs with the exact queries are in `lib/classes/colony_economy_loader.dart`)
   - [ ] `getColonyHistory`
   - [ ] `getColonyTrade`
   - [ ] `fetchAdCampaignsInRange`
@@ -37,10 +38,10 @@ Until this is done, no tax is charged and orders don't record a colony, so the E
 
 ## 4. Update the rest of the web app
 
-- [ ] Market: show prices with tax and tariffs before buying
-- [ ] Order screens: show sales tax and tariffs in the order details
+- [x] Market dialogs: show tax and tariffs as line items when buying and selling
+- [x] James: rerun `schema/functions/order_payments.sql` in Supabase, so buy listings take taxes out of the listing price
+- [x] Order screens: show sales tax and tariffs in the order tiles and details
 - [ ] Loan screen: fix `calculateUsersAvgWeeklyIncome`, which uses the removed `orders.company_id`, so the maximum loan payment can't be calculated
-- [ ] Shopping cart: fix the "can't order your own product" check (`isProductOwner`), which uses the removed `products.company_id`
 - [ ] Building huts: set real prices and relevance in `assets/data/blockhuts.json`
 
 ## 5. After the web app is complete
@@ -50,3 +51,4 @@ Until this is done, no tax is charged and orders don't record a colony, so the E
 ## Not doing
 
 - Stock market and shares: removed from the simulation, so broken share code and functions can stay broken.
+- Shopping cart screen: deprecated, because every purchase now goes through the market screen's dialogs. Don't fix or update it.
