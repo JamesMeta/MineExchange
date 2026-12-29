@@ -1,7 +1,5 @@
-import 'package:economycraft/classes/pie_chart_data.dart';
 import 'package:economycraft/classes/modals/player.dart';
 import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
-import 'package:economycraft/common_widgets/pie_chart_1_widget.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -222,52 +220,6 @@ class PlayerCardWidget extends StatelessWidget {
                                 data: snapshot.data!,
                               ),
                             );
-                          } else {
-                            return Container(
-                              child: CircularProgressIndicator(),
-                            );
-                          }
-                        },
-                      ),
-                    ),
-                    Expanded(
-                      child: FutureBuilder(
-                        future: SupabaseHelper.player.getUsersNetworthBreakdown(
-                          player.id,
-                        ),
-                        builder: (context, snapshot) {
-                          if (snapshot.connectionState ==
-                              ConnectionState.done) {
-                            if (snapshot.hasData) {
-                              final List<PieChartData> pieChartData = [];
-
-                              final double total = snapshot.data!.values.fold(
-                                0,
-                                (value, element) => value + element,
-                              );
-
-                              snapshot.data!.forEach((key, value) {
-                                pieChartData.add(
-                                  PieChartData(
-                                    categoryTitle:
-                                        "$key ${((value / total) * 100).toStringAsFixed(1)}%",
-                                    proportion: value,
-                                  ),
-                                );
-                              });
-
-                              return ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: PieChart1Widget(
-                                  title: "Networth Breakdown",
-                                  chartData: pieChartData,
-                                ),
-                              );
-                            } else {
-                              return Container(
-                                child: Center(child: Text("No Data Found")),
-                              );
-                            }
                           } else {
                             return Container(
                               child: CircularProgressIndicator(),

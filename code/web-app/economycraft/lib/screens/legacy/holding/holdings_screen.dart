@@ -1,11 +1,11 @@
 import 'package:economycraft/classes/modals/company.dart';
-import 'package:economycraft/classes/modals/share.dart';
+import 'package:economycraft/classes/legacy/share.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
-import 'package:economycraft/common_widgets/linegraph_2_widget.dart';
+import 'package:economycraft/common_widgets/legacy/linegraph_2_widget.dart';
 
 class HoldingsScreen extends StatefulWidget {
   const HoldingsScreen({super.key});
@@ -1277,7 +1277,7 @@ class _HoldingsScreenState extends State<HoldingsScreen> {
 
   // Keep existing methods for data fetching
   Future<double> getUsersValue() async {
-    return await SupabaseHelper.player.getUsersAssetEvaluation();
+    return await SupabaseHelper.share.getUsersAssetEvaluation();
   }
 
   Future<List<Share>?> getUsersShares() async {

@@ -14,7 +14,6 @@ import 'package:economycraft/services/supabase_helper.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'dart:developer' as developer;
 
 /// The dashboard: a side navigation bar to every `/home` sub-route and a grid
 /// of blocks with quick insights from each part of the app.
@@ -36,7 +35,6 @@ class _MyHomePageState extends State<MyHomePage> {
   static const double _maxContentWidth = 1500;
   static const double _gap = 16;
 
-  late Future<bool> _isAdminFuture;
   late Future<Map<String, dynamic>?> _userDataFuture;
   late Future<List<Order>> _buyerOrdersFuture;
   late Future<List<Order>> _sellerOrdersFuture;
@@ -64,7 +62,6 @@ class _MyHomePageState extends State<MyHomePage> {
               : Drawer(
                 child: SafeArea(
                   child: HomeNavigationBar(
-                    isAdminFuture: _isAdminFuture,
                     colonyFuture: _colonyFuture,
                     isCollapsible: false,
                   ),
@@ -76,11 +73,7 @@ class _MyHomePageState extends State<MyHomePage> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (useSideNav)
-                HomeNavigationBar(
-                  isAdminFuture: _isAdminFuture,
-                  colonyFuture: _colonyFuture,
-                ),
+              if (useSideNav) HomeNavigationBar(colonyFuture: _colonyFuture),
               Expanded(child: _buildDashboard()),
             ],
           ),
@@ -272,7 +265,6 @@ class _MyHomePageState extends State<MyHomePage> {
 
   /// Starts every dashboard query. Each block awaits only its own future.
   void _loadDashboard() {
-    _isAdminFuture = _isAdmin();
     _userDataFuture = _fetchUserData();
     _buyerOrdersFuture = _fetchUserIsBuyerOrders();
     _sellerOrdersFuture = _fetchUserIsSellerOrders();
@@ -280,12 +272,6 @@ class _MyHomePageState extends State<MyHomePage> {
     _networthFuture = _fetchNetWorthHistory();
     _colonyFuture = _fetchUserColony();
     _economyFuture = _getEconomyMetrics();
-  }
-
-  Future<bool> _isAdmin() async {
-    final response = await SupabaseHelper.admin.isAdmin();
-    developer.log('Is admin: $response');
-    return response;
   }
 
   Future<Map<String, dynamic>?> _fetchUserData() async {

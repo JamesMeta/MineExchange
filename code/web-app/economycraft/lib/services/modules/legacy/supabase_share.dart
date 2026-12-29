@@ -2,10 +2,12 @@ import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
 import 'package:economycraft/classes/price_vs_time.dart';
-import 'package:economycraft/classes/modals/share.dart';
+import 'package:economycraft/classes/legacy/share.dart';
 import 'package:economycraft/classes/modals/company.dart';
-import 'package:economycraft/classes/modals/buy_order.dart';
-import 'package:economycraft/classes/modals/company_share.dart';
+import 'package:economycraft/classes/legacy/buy_order.dart';
+import 'package:economycraft/classes/legacy/company_share.dart';
+import 'package:economycraft/classes/legacy/company_info.dart';
+import 'package:economycraft/classes/legacy/share_changes.dart';
 import 'package:economycraft/classes/modals/player.dart';
 
 class SupabaseShare {
@@ -627,6 +629,436 @@ class SupabaseShare {
     } catch (e) {
       developer.log('Error fetching shares by company ID: $e');
       return [];
+    }
+  }
+
+  // ── Moved from other modules ──────────────────────────────────────────────
+
+  Future<CompanyInfo?> getCompanyInfo(Company company) async {
+    final userRowId = await SupabaseHelper.player.getPlayerId();
+    late final List<Map<String, dynamic>>? orderResponse;
+    late final List<Map<String, dynamic>>? companyHistoryResponse;
+    late final Map<String, dynamic>? companyShareResponse;
+
+    try {
+      await Future.wait([
+        _client
+            .from('orders')
+            .select("*")
+            .eq("company_id", company.id)
+            .then((value) => orderResponse = value),
+        _client
+            .from('company_history')
+            .select("*")
+            .eq("company_id", company.id)
+            .order("created_at", ascending: false)
+            .then((value) => companyHistoryResponse = value),
+        _client
+            .from('company_share')
+            .select("*")
+            .eq("company_id", company.id)
+            .limit(1)
+            .single()
+            .then((value) => companyShareResponse = value),
+      ]);
+
+      late final List<Map<String, dynamic>> userOwnedShares;
+      late final List<Map<String, dynamic>> existingShares;
+      late final List<Map<String, dynamic>> shareHistory;
+      late final Share share;
+      late final double cheapestShare;
+
+      await Future.wait([
+        _client
+            .from('shares')
+            .select("*")
+            .eq("share_id", companyShareResponse!["id"])
+            .then((value) => existingShares = value),
+        _client
+            .from('share_history')
+            .select("*")
+            .eq("share_id", companyShareResponse!["id"])
+            .gt("created_at", DateTime.now().subtract(Duration(days: 120)))
+            .then((value) => shareHistory = value),
+        SupabaseHelper.share
+            .findCheapestShareForCompanyShareId(companyShareResponse!["id"])
+            .then((value) => cheapestShare = value),
+      ]);
+
+      final shareSingular = existingShares.first;
+
+      share = Share(
+        id: shareSingular["id"],
+        createdAt: DateTime.parse(shareSingular["created_at"]),
+        companyId: shareSingular["company_id"],
+        stake: shareSingular["stake"],
+        purchasePrice: shareSingular["purchased_price"],
+        value: companyShareResponse!["value"],
+        salePrice: shareSingular["sale_price"],
+        purchasable: shareSingular["purchasable"],
+        userId: shareSingular["user_id"],
+        isPublic: companyShareResponse!["is_public"],
+        numberOfShares: companyShareResponse!["number_of_shares"],
+        companyShareId: shareSingular["share_id"],
+      );
+
+      userOwnedShares =
+          existingShares
+              .where((share) => share["user_id"] == userRowId)
+              .toList();
+
+      final dailyOrderTotals = <String, double>{};
+
+      for (final row in orderResponse!) {
+        final createdAt = DateTime.parse(row['created_at']);
+        final day = DateTime(
+          createdAt.year,
+          createdAt.month,
+          createdAt.day,
+        ).toIso8601String().substring(0, 10);
+
+        final payment = (row['payment'] as num).toDouble();
+
+        dailyOrderTotals.update(
+          day,
+          (value) => value + payment,
+          ifAbsent: () => payment,
+        );
+      }
+
+      final now = DateTime.now();
+      final thisMonth = now.month;
+      final lastMonth = now.month - 1;
+      final thisYear = now.year;
+
+      final Map<String, double> thisMonthFiltered = Map.fromEntries(
+        dailyOrderTotals.entries.where((entry) {
+          final date = DateTime.parse(entry.key);
+          return date.month == thisMonth && date.year == thisYear;
+        }),
+      );
+
+      final Map<String, double> lastMonthFiltered = Map.fromEntries(
+        dailyOrderTotals.entries.where((entry) {
+          final date = DateTime.parse(entry.key);
+          return date.month == lastMonth && date.year == thisYear;
+        }),
+      );
+
+      final double thisMonthTotalSales = thisMonthFiltered.values.toList().fold(
+        0,
+        (a, b) => a + b,
+      );
+      final double lastMonthTotalSales = lastMonthFiltered.values.toList().fold(
+        0,
+        (a, b) => a + b,
+      );
+      final double total120DaySales = dailyOrderTotals.values.toList().fold(
+        0,
+        (a, b) => a + b,
+      );
+
+      List<PriceVsTime> reputation = [];
+      List<PriceVsTime> sales = [];
+      List<PriceVsTime> stockPrice = [];
+      List<PriceVsTime> companyEvaluation = [];
+      List<Share> shares = [];
+
+      for (final day in dailyOrderTotals.entries) {
+        sales.add(PriceVsTime(time: DateTime.parse(day.key), price: day.value));
+      }
+
+      for (final entry in companyHistoryResponse!) {
+        reputation.add(
+          PriceVsTime(
+            time: DateTime.parse(entry["created_at"]),
+            price: entry["reputation"],
+          ),
+        );
+        companyEvaluation.add(
+          PriceVsTime(
+            time: DateTime.parse(entry["created_at"]),
+            price: entry["evaluation"],
+          ),
+        );
+      }
+
+      for (final entry in shareHistory) {
+        stockPrice.add(
+          PriceVsTime(
+            time: DateTime.parse(entry["created_at"]),
+            price: entry['value'],
+          ),
+        );
+      }
+
+      for (final entry in userOwnedShares) {
+        shares.add(
+          Share(
+            companyId: company.id,
+            userId: entry['user_id'],
+            stake: entry['stake']?.toDouble() ?? 0.0,
+            id: entry['id'],
+            createdAt: DateTime.parse(entry['created_at']),
+            purchasePrice: entry['purchased_price'],
+            value: companyShareResponse!["value"],
+            salePrice: entry['sale_price'],
+            purchasable: entry['purchasable'],
+            isPublic: companyShareResponse!["is_public"],
+            numberOfShares: companyShareResponse!["number_of_shares"],
+            company: company,
+            companyShareId: companyShareResponse!["id"],
+          ),
+        );
+      }
+
+      final ownerName = await SupabaseHelper.player.getPlayerNameByUserRowID(
+        company.userId,
+      );
+
+      reputation.sort((a, b) => a.time.compareTo(b.time));
+      sales.sort((a, b) => a.time.compareTo(b.time));
+      companyEvaluation.sort((a, b) => a.time.compareTo(b.time));
+      stockPrice.sort((a, b) => a.time.compareTo(b.time));
+
+      return CompanyInfo(
+        company: company,
+        share: share,
+        reputation: reputation,
+        sales: sales,
+        stockPrice: stockPrice,
+        companyEvaluation: companyEvaluation,
+        usersShares: shares,
+        thisMonthTotalSales: thisMonthTotalSales,
+        lastMonthTotalSales: lastMonthTotalSales,
+        total120DaySales: total120DaySales,
+        cheapestShare: cheapestShare,
+        ownerName: ownerName,
+      );
+    } catch (e) {
+      developer.log("Error getting company info $e");
+      return null;
+    }
+  }
+
+  Future<List<PriceVsTime>> getSnP500PriceHistory() async {
+    try {
+      final response = await _client
+          .from('company_history')
+          .select('id, created_at, evaluation');
+
+      if (response.isEmpty) {
+        developer.log('No S&P 500 price history found');
+        return [];
+      }
+
+      // Daily Value of the Exchange
+
+      final Map<String, double> dailyPrices = {};
+      for (var entry in response) {
+        final String date = entry['created_at'].split('T')[0];
+        final double value = entry['evaluation']?.toDouble() ?? 0.0;
+
+        if (dailyPrices.containsKey(date)) {
+          dailyPrices[date] =
+              (dailyPrices[date]! + value); // Average the values
+        } else {
+          dailyPrices[date] = value;
+        }
+      }
+
+      final List<PriceVsTime> priceHistory =
+          dailyPrices.entries.map((entry) {
+            final String rounded = entry.value.toStringAsFixed(2);
+
+            return PriceVsTime(
+              time: DateTime.parse('${entry.key}T00:00:00Z'),
+              price: double.parse(rounded),
+            );
+          }).toList();
+
+      priceHistory.sort((a, b) => a.time.compareTo(b.time)); // Sort by time
+
+      // return last 30 days of data
+      developer.log('S&P 500 price history fetched successfully');
+      if (priceHistory.length > 30) {
+        return priceHistory.sublist(priceHistory.length - 30);
+      }
+      return priceHistory;
+    } catch (e) {
+      developer.log('Error fetching S&P 500 price history: $e');
+      return [];
+    }
+  }
+
+  Future<Share> getOneShareByCompanyShareId(companyShareId) async {
+    try {
+      final response = await _client
+          .from('shares')
+          .select(
+            "*, company_share:share_id (id, value, is_public, number_of_shares), companies:company_id (id, name, avatar_url, reputation, evaluation, is_public, user_id, created_at, verified, visibility_factor, tax_rate, tax_income_daily, population)",
+          )
+          .eq('share_id', companyShareId)
+          .limit(1);
+      final responseData = response[0];
+
+      final companyShareData = responseData['company_share'];
+      final companyData = responseData['companies'];
+      return Share(
+        id: responseData['id'],
+        createdAt: DateTime.parse(responseData['created_at']),
+        companyId: responseData['company_id'],
+        stake: responseData['stake'],
+        purchasePrice: responseData['purchased_price'],
+        value: companyShareData['value']?.toDouble() ?? 0.0,
+        salePrice: responseData['sale_price'] ?? 0.0,
+        purchasable: responseData['purchasable'],
+        userId: responseData['user_id'],
+        isPublic: companyShareData['is_public'] ?? false,
+        numberOfShares: companyShareData['number_of_shares'] ?? 0,
+        company: companyData != null ? Company.fromMap(companyData) : null,
+        companyShareId: companyShareData['id'],
+      );
+    } catch (e) {
+      developer.log('Error fetching share by company share ID: $e');
+      throw Exception('Failed to fetch share: $e');
+    }
+  }
+
+  Future<List<ShareChanges>> getShareChanges() async {
+    try {
+      final companyShares = await _client
+          .from('company_share')
+          .select('id, value, is_public, number_of_shares')
+          .eq('is_public', true)
+          .order('value', ascending: false);
+      if (companyShares.isEmpty) {
+        developer.log('No public company shares found');
+        return [];
+      }
+
+      final List<ShareChanges> shareChanges = [];
+      for (var companyShare in companyShares) {
+        final response = await _client
+            .from('share_history')
+            .select()
+            .eq('share_id', companyShare['id'])
+            .order('created_at', ascending: false)
+            .limit(5);
+        if (response.isEmpty) {
+          developer.log(
+            'No share history found for share ID: ${companyShare['id']}',
+          );
+          continue;
+        }
+
+        final Share share = await getOneShareByCompanyShareId(
+          companyShare['id'],
+        );
+        if (share.company == null) {
+          developer.log(
+            'Error: Company not found for share ID: ${companyShare['id']}',
+          );
+          continue;
+        }
+        // Extract the latest and previous prices from the response
+        if (response.length < 2) {
+          developer.log(
+            'Error: Not enough data to calculate changes for share ID: ${companyShare['id']}',
+          );
+          continue;
+        }
+        // Assuming the response is sorted by created_at in descending order
+        // and contains at least two entries for latest and previous prices
+        final double? latestPrice = response.first['value']?.toDouble();
+        final double? previousPrice =
+            response.length > 1 ? response.last['value']?.toDouble() : null;
+        if (latestPrice != null) {
+          final double change =
+              previousPrice != null
+                  ? ((latestPrice - previousPrice) / previousPrice) * 100
+                  : 0.0; // Calculate percentage change
+          shareChanges.add(
+            ShareChanges(
+              share: share,
+              latestValue: latestPrice,
+              previousValue: previousPrice ?? 0.0,
+              change: change,
+            ),
+          );
+        } else {
+          developer.log(
+            'Error: Latest price is null for share ID: ${companyShare['id']}',
+          );
+        }
+      }
+      developer.log('Share changes fetched successfully');
+      return shareChanges;
+    } catch (e) {
+      developer.log('Error fetching share changes: $e');
+      return [];
+    }
+  }
+
+  Future<double> getUsersAssetEvaluation() async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      return 0.0;
+    }
+    try {
+      final userRowId = await SupabaseHelper.player.getPlayerId();
+      final shareEvaluations = await _client
+          .from('shares')
+          .select('company_share:share_id (value)')
+          .eq('user_id', userRowId);
+
+      double totalEvaluation = 0.0;
+      for (var evaluation in shareEvaluations) {
+        final companyShare = evaluation['company_share'];
+        totalEvaluation += companyShare['value']?.toDouble() ?? 0.0;
+      }
+      return totalEvaluation;
+    } catch (e) {
+      developer.log('Error fetching player asset evaluation: $e');
+      return 0.0;
+    }
+  }
+
+  Future<Map<String, double>> getUsersNetworthBreakdown(int userRowId) async {
+    try {
+      final shareEvaluations = await _client
+          .from('shares')
+          .select(
+            '*, company_share:share_id (value), companies:company_id (name)',
+          )
+          .eq('user_id', userRowId);
+
+      final Map<String, double> networthBreakdown = {};
+
+      for (var evaluation in shareEvaluations) {
+        final shareValue = evaluation['company_share']['value'] ?? 0.0;
+        final companyName = evaluation['companies']['name'] ?? "Unknown";
+
+        networthBreakdown.update(
+          companyName,
+          (existingValue) => existingValue + shareValue,
+          ifAbsent: () => shareValue,
+        );
+      }
+
+      final currentBalance = await SupabaseHelper.player
+          .getUserBalanceForUserRowId(userRowId);
+
+      networthBreakdown.update(
+        'Cash',
+        (existingValue) => existingValue + currentBalance,
+        ifAbsent: () => currentBalance,
+      );
+
+      return networthBreakdown;
+    } catch (e) {
+      developer.log('Error fetching player asset evaluation: $e');
+      return {};
     }
   }
 }

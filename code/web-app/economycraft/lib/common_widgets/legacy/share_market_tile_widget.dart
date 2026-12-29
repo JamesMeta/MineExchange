@@ -1,4 +1,4 @@
-import 'package:economycraft/classes/modals/share.dart';
+import 'package:economycraft/classes/legacy/share.dart';
 import 'package:flutter/material.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:intl/intl.dart';

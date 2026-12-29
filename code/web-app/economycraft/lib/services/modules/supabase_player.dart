@@ -186,50 +186,6 @@ class SupabasePlayer {
     }
   }
 
-  Future<double> getPlayerAssetEvaluation(int playerId) async {
-    try {
-      final shareEvaluations = await _client
-          .from('shares')
-          .select('company_share:share_id (value)')
-          .eq('user_id', playerId);
-
-      double totalEvaluation = 0.0;
-
-      for (var evaluation in shareEvaluations) {
-        final companyShare = evaluation['company_share'];
-        totalEvaluation += companyShare['value']?.toDouble() ?? 0.0;
-      }
-      return totalEvaluation;
-    } catch (e) {
-      developer.log('Error fetching player asset evaluation: $e');
-      return 0.0;
-    }
-  }
-
-  Future<double> getUsersAssetEvaluation() async {
-    final user = _client.auth.currentUser;
-    if (user == null) {
-      return 0.0;
-    }
-    try {
-      final userRowId = await getPlayerId();
-      final shareEvaluations = await _client
-          .from('shares')
-          .select('company_share:share_id (value)')
-          .eq('user_id', userRowId);
-
-      double totalEvaluation = 0.0;
-      for (var evaluation in shareEvaluations) {
-        final companyShare = evaluation['company_share'];
-        totalEvaluation += companyShare['value']?.toDouble() ?? 0.0;
-      }
-      return totalEvaluation;
-    } catch (e) {
-      developer.log('Error fetching player asset evaluation: $e');
-      return 0.0;
-    }
-  }
-
   Future<double> getUsersOwedAmount() async {
     final user = _client.auth.currentUser;
     if (user == null) {
@@ -249,25 +205,6 @@ class SupabasePlayer {
       return totalOwed;
     } catch (e) {
       developer.log('Error fetching user owed amount: $e');
-      return 0.0;
-    }
-  }
-
-  Future<double> getUsersAssetEvaluationForUserRowId(int userRowId) async {
-    try {
-      final shareEvaluations = await _client
-          .from('shares')
-          .select('company_share:share_id (value)')
-          .eq('user_id', userRowId);
-
-      double totalEvaluation = 0.0;
-      for (var evaluation in shareEvaluations) {
-        final companyShare = evaluation['company_share'];
-        totalEvaluation += companyShare['value']?.toDouble() ?? 0.0;
-      }
-      return totalEvaluation;
-    } catch (e) {
-      developer.log('Error fetching player asset evaluation: $e');
       return 0.0;
     }
   }
@@ -337,9 +274,9 @@ class SupabasePlayer {
           }).toList();
 
       // add the current net worth to the history
-      final currentNetworth =
-          await getUsersAssetEvaluationForUserRowId(userRowId) +
-          await getUserBalanceForUserRowId(userRowId);
+      // TODO: Run schema/functions/networth_history.sql in Supabase. Until then
+      // saved points still include share values, but this one is cash only.
+      final currentNetworth = await getUserBalanceForUserRowId(userRowId);
       networthHistory.add(
         PriceVsTime(time: DateTime.now(), price: currentNetworth),
       );
@@ -349,44 +286,6 @@ class SupabasePlayer {
     } catch (e) {
       developer.log('Error fetching net worth history: $e');
       return [];
-    }
-  }
-
-  //TODO update to subtract Loans
-  Future<Map<String, double>> getUsersNetworthBreakdown(int userRowId) async {
-    try {
-      final shareEvaluations = await _client
-          .from('shares')
-          .select(
-            '*, company_share:share_id (value), companies:company_id (name)',
-          )
-          .eq('user_id', userRowId);
-
-      final Map<String, double> NetworthBreakdown = {};
-
-      for (var evaluation in shareEvaluations) {
-        final shareValue = evaluation['company_share']['value'] ?? 0.0;
-        final companyName = evaluation['companies']['name'] ?? "Unknown";
-
-        NetworthBreakdown.update(
-          companyName,
-          (existingValue) => existingValue + shareValue,
-          ifAbsent: () => shareValue,
-        );
-      }
-
-      final currentBalance = await getUserBalanceForUserRowId(userRowId);
-
-      NetworthBreakdown.update(
-        'Cash',
-        (existingValue) => existingValue + currentBalance,
-        ifAbsent: () => currentBalance,
-      );
-
-      return NetworthBreakdown;
-    } catch (e) {
-      developer.log('Error fetching player asset evaluation: $e');
-      return {};
     }
   }
 
@@ -438,20 +337,6 @@ class SupabasePlayer {
       for (var tax in responseTaxes) {
         includeEntryDate(tax['created_at']);
         final payment = tax['tax_revenue'];
-        if (payment is num) revenue += payment.toDouble();
-      }
-
-      //Revenue from dividends
-
-      final responseDividends = await _client
-          .from('dividend_history')
-          .select('dividend_payout, created_at')
-          .eq("user_id", userRowId)
-          .gte('created_at', fourWeeksAgo);
-
-      for (var dividend in responseDividends) {
-        includeEntryDate(dividend['created_at']);
-        final payment = dividend['dividend_payout'];
         if (payment is num) revenue += payment.toDouble();
       }
 
