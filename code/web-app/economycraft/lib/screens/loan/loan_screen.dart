@@ -151,12 +151,12 @@ class _LoanScreenState extends State<LoanScreen> {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return _buildLoadingState();
-          } else if (snapshot.hasError) {
-            return _buildErrorState(snapshot.error.toString());
-          } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return _buildEmptyState();
           }
-          return _buildLoanListView(snapshot.data!);
+          // The loans are null when they could not be loaded
+          final loans = snapshot.data;
+          if (snapshot.hasError || loans == null) return _buildErrorState();
+          if (loans.isEmpty) return _buildEmptyState();
+          return _buildLoanListView(loans);
         },
       ),
     );
@@ -187,16 +187,19 @@ class _LoanScreenState extends State<LoanScreen> {
     );
   }
 
-  Widget _buildErrorState(String error) {
-    return Center(
+  Widget _buildErrorState() {
+    return const Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.error_outline, color: Colors.red, size: 60),
-          const SizedBox(height: 16),
-          const Text('Error loading loans', style: TextStyle(fontSize: 16)),
-          const SizedBox(height: 8),
-          Text(error, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          Icon(Icons.error_outline, color: Colors.red, size: 60),
+          SizedBox(height: 16),
+          Text('Could not load your loans', style: TextStyle(fontSize: 16)),
+          SizedBox(height: 8),
+          Text(
+            'Press Refresh below to try again.',
+            style: TextStyle(fontSize: 12, color: Colors.grey),
+          ),
         ],
       ),
     );

@@ -1,4 +1,4 @@
-import 'dart:math';
+import 'package:economycraft/classes/loan_calculator.dart';
 
 class Loan {
   final int id;
@@ -57,20 +57,18 @@ class Loan {
 
   bool get isPaidOff => currentPrincipal <= 0;
 
-  /// Estimated amount due at the next weekly installment, matching the loan
-  /// detail screen: the principal compounded over the remaining installments,
-  /// spread evenly across them.
-  double get nextInstallmentDue {
-    if (remainingInstallments <= 0) return currentPrincipal;
-    final compounded =
-        currentPrincipal *
-        pow(1 + currentInterestRate, remainingInstallments).toDouble();
-    return compounded / remainingInstallments;
-  }
+  /// The amount due at the next weekly installment.
+  double get nextInstallmentDue => LoanCalculator.weeklyPayment(
+    principal: currentPrincipal,
+    weeklyRate: currentInterestRate,
+    weeks: remainingInstallments,
+  );
 
-  /// How far the pledged payment falls short of [nextInstallmentDue], or 0
-  /// if the pledge covers it.
+  /// How far the pledged payment falls short of [nextInstallmentDue], or 0 if
+  /// the pledge covers it. Always 0 with auto-pay, which ignores the pledge and
+  /// takes the full installment.
   double get pledgeShortfall {
+    if (autoPay) return 0;
     final shortfall = nextInstallmentDue - currentPaymentAmount;
     return shortfall > 0 ? shortfall : 0;
   }

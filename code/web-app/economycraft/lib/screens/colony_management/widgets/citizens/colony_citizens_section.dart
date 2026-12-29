@@ -311,9 +311,6 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection>
 
   /// Pays [amount] from the owner's balance towards [loan]. Resolves to
   /// true on success.
-  ///
-  /// Uses client-side table calls for now; to move to an RPC later so the
-  /// balance and loan updates can't be half-applied.
   Future<bool> _bailOutLoan(Loan loan, double amount) async {
     final response = await SupabaseHelper.loan.bailoutCitizenLoan(loan, amount);
     if (response != true) return false;

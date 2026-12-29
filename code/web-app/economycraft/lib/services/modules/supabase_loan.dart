@@ -77,34 +77,19 @@ class SupabaseLoan {
     }
   }
 
+  /// The most the player can afford to pay each week on a new loan, after the
+  /// payments on their current loans. Calculated by the same database function
+  /// that enforces the limit in [createLoan]. Returns null if it failed.
   Future<double?> calculateMaxWeeklyPayment() async {
     final user = _client.auth.currentUser;
     if (user == null) {
       return null;
     }
     try {
-      final results = await Future.wait<dynamic>([
-        SupabaseHelper.player.calculateUsersAvgWeeklyIncome(),
-        _client
-            .from("economy_metrics")
-            .select('inflation, interest_rate')
-            .order('created_at', ascending: false) // Sort newest first
-            .limit(1) // Restrict to 1 row
-            .maybeSingle(),
-      ]);
-      final averageWeeklyIncome = results[0] as double?;
-      final response = results[1] as Map<String, dynamic>?;
-
-      if (response == null || averageWeeklyIncome == null) {
-        return null;
-      }
-
-      final double inflation = response["inflation"];
-
-      final safeWeeklySurplus = averageWeeklyIncome * (1 - inflation);
-      final maximumSafePayment = safeWeeklySurplus * 0.5;
-
-      return maximumSafePayment;
+      // TODO: Rerun schema/functions/create_loan.sql in Supabase, which now
+      // adds get_max_weekly_payment. Until then the New Loan screen can't load.
+      final response = await _client.rpc('get_max_weekly_payment');
+      return (response as num?)?.toDouble();
     } catch (e) {
       developer.log('Error calculating max weekly payment  $e');
       return null;
@@ -148,6 +133,10 @@ class SupabaseLoan {
     }
   }
 
+  /// Takes out a loan and pays the principal into the player's balance, in one
+  /// transaction. The database sets the interest rate, and refuses the loan if
+  /// there is no current rate or it is over the player's borrowing limit.
+  /// Returns null if it failed.
   Future<bool?> createLoan(
     double principal,
     int durationWeeks,
@@ -159,35 +148,16 @@ class SupabaseLoan {
       return null;
     }
     try {
-      final userRowId = await SupabaseHelper.player.getPlayerId();
-
-      final metrics = await SupabaseHelper.loan.getEconomyMetrics();
-
-      final interestRate =
-          fixedRate
-              ? (metrics?.interestRate ?? 0.0) + 0.02
-              : (metrics?.interestRate ?? 0.0);
-
-      final oneWeekFromNow = DateTime.now().add(const Duration(days: 7));
-
-      final response =
-          await _client.from("loans").insert({
-            "user_id": userRowId,
-            "principal": principal,
-            "starting_principal": principal,
-            "remaining_installments": durationWeeks,
-            "current_interest_rate": interestRate,
-            "next_payment_due": oneWeekFromNow.toIso8601String(),
-            "fixed_rate": fixedRate,
-            "auto_pay": autoPay,
-            "current_payment_amount": 0.0, // Initialize with 0
-            "total_paid": 0.0, // Initialize with 0
-          }).select();
-
-      if (response == null || response.isEmpty) {
-        return false;
-      }
-      return true;
+      final loanId = await _client.rpc(
+        'create_loan',
+        params: {
+          'p_principal': principal,
+          'p_duration_weeks': durationWeeks,
+          'p_fixed_rate': fixedRate,
+          'p_auto_pay': autoPay,
+        },
+      );
+      return loanId != null;
     } catch (e) {
       developer.log('Error creating loan: $e');
       return null;
@@ -216,36 +186,18 @@ class SupabaseLoan {
     }
   }
 
+  /// Pays [amount] of a citizen's loan from the signed-in colony owner's
+  /// balance, in one transaction. Paying at least the missed amount also clears
+  /// the missed payments. Returns null if it failed, with nothing changed.
   Future<bool?> bailoutCitizenLoan(Loan loan, double amount) async {
     try {
-      final userBalance = await SupabaseHelper.player.getUserBalance();
-
-      if (userBalance < amount) {
-        return false;
-      }
-
-      final updatedUserBalance = userBalance - amount;
-
-      final response = await SupabaseHelper.player.updatePlayerBalance(
-        updatedUserBalance,
+      // TODO: Run schema/functions/bail_out_loan.sql in Supabase. Until then
+      // bailouts fail.
+      final principalLeft = await _client.rpc(
+        'bail_out_loan',
+        params: {'p_loan_id': loan.id, 'p_amount': amount},
       );
-
-      if (response == true) {
-        if (amount >= loan.estimatedMissedAmount) {
-          await SupabaseHelper.loan.resetLoanMissedPayments(loan);
-        }
-        final principalResponse = await SupabaseHelper.loan
-            .decreaseLoanPrincipal(loan, amount);
-
-        if (principalResponse != true) {
-          await SupabaseHelper.player.updatePlayerBalance(userBalance);
-          return false;
-        }
-
-        return true;
-      }
-
-      return false;
+      return principalLeft != null;
     } catch (e) {
       developer.log('Error bailing out loan: $e');
       return null;

@@ -1,6 +1,6 @@
 # EconomyCraft to-do list
 
-Last updated 2026-12-27. Work through the sections in order. "James" or "Claude" marks who is expected to do an item.
+Last updated 2026-12-29. Work through the sections in order. "James" or "Claude" marks who is expected to do an item.
 
 ## 1. Switch the app to the new order functions
 
@@ -41,7 +41,12 @@ Until this is done, no tax is charged and orders don't record a colony, so the E
 - [x] Market dialogs: show tax and tariffs as line items when buying and selling
 - [x] James: rerun `schema/functions/order_payments.sql` in Supabase, so buy listings take taxes out of the listing price
 - [x] Order screens: show sales tax and tariffs in the order tiles and details
-- [ ] Loan screen: fix `calculateUsersAvgWeeklyIncome`, which uses the removed `orders.company_id`, so the maximum loan payment can't be calculated
+- [x] Loan screen: fix `calculateUsersAvgWeeklyIncome`, which uses the removed `orders.company_id`, so the maximum loan payment can't be calculated
+- [x] James: run `schema/functions/create_loan.sql` in Supabase
+- [x] Loan screens: one weekly payment formula, and a borrowing limit that counts current loans
+- [ ] James: rerun `schema/functions/create_loan.sql` in Supabase, for the borrowing limit. The New Loan screen can't load until then
+- [x] Loan screens and bailouts: fix the remaining bugs from the 2026-12-29 review
+- [ ] James: run `schema/functions/bail_out_loan.sql` in Supabase. Bailouts fail until then
 - [ ] Building huts: set real prices and relevance in `assets/data/blockhuts.json`
 
 ## 5. After the web app is complete

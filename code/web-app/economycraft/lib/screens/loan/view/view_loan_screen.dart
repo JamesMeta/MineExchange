@@ -1,4 +1,8 @@
+import 'dart:math';
+
 import 'package:economycraft/classes/interest_rate_format.dart';
+import 'package:economycraft/classes/loan_calculator.dart';
+import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
@@ -16,12 +20,13 @@ class ViewLoanScreen extends StatefulWidget {
   State<ViewLoanScreen> createState() => _ViewLoanScreenState();
 }
 
-class _ViewLoanScreenState extends State<ViewLoanScreen> {
+class _ViewLoanScreenState extends State<ViewLoanScreen> with SnackbarService {
   // ── State ────────────────────────────────────────────────────────────────────
 
   late bool _autoPay;
   final TextEditingController _paymentController = TextEditingController();
   bool _isSubmittingPayment = false;
+  bool _isSavingAutoPay = false;
   bool _allowPop = false;
   bool _isHandlingBackPress = false;
 
@@ -56,15 +61,12 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> {
   late final Loan _loan = widget.loan!;
   late double _paymentAmount = _loan.currentPaymentAmount;
 
-  /// Remaining payment total:
-  ///   compoundedPrincipal = currentPrincipal * (1 + interestRate)^remainingInstallments
-  ///   remainingTotal      = compoundedPrincipal / remainingInstallments - currentPaymentAmount
+  /// What the next installment still needs on top of the pledge. Auto-pay
+  /// ignores the pledge and takes the full installment.
   double get _remainingPaymentTotal {
-    final n = _loan.remainingInstallments;
-    if (n <= 0) return 0.0;
-    final compounded =
-        _loan.currentPrincipal * _pow(1 + _loan.currentInterestRate, n);
-    return (compounded / n) - _loan.currentPaymentAmount;
+    final amountDue = _loan.nextInstallmentDue;
+    if (_autoPay) return amountDue;
+    return max(0, amountDue - _paymentAmount);
   }
 
   /// Generate amortisation data-points: remaining principal after each weekly
@@ -79,23 +81,20 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> {
       date = DateTime.now();
     }
 
-    // Anchor: current principal one week before the first future payment.
-    final startDate = date.subtract(const Duration(days: 7));
-    points.add(PriceVsTime(time: startDate, price: _loan.currentPrincipal));
+    final remaining = LoanCalculator.remainingPrincipals(
+      principal: _loan.currentPrincipal,
+      weeklyRate: _loan.currentInterestRate,
+      weeks: _loan.remainingInstallments,
+    );
 
-    double runningPrincipal = _loan.currentPrincipal;
-    final rate = _loan.currentInterestRate;
-    int installmentsLeft = _loan.remainingInstallments;
-
-    while (runningPrincipal > 0 && installmentsLeft > 0) {
-      final payment = (runningPrincipal * (1 + rate)) / installmentsLeft;
-
-      runningPrincipal = runningPrincipal - payment;
-      if (runningPrincipal < 0) runningPrincipal = 0;
-      installmentsLeft--;
-
-      points.add(PriceVsTime(time: date, price: runningPrincipal));
-      date = date.add(const Duration(days: 7));
+    // The first point is the current principal, a week before the next payment.
+    for (final (week, principal) in remaining.indexed) {
+      points.add(
+        PriceVsTime(
+          time: date.add(Duration(days: 7 * (week - 1))),
+          price: principal,
+        ),
+      );
     }
 
     return points;
@@ -367,7 +366,7 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> {
         ),
         _buildInfoTile(
           icon: Icons.payments,
-          label: 'Current Payment Amount',
+          label: 'Weekly Pledge',
           value: _formatCurrency(_paymentAmount),
           accent: _accentGreen,
         ),
@@ -491,7 +490,7 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> {
           Switch(
             value: _autoPay,
             activeColor: _accentGreen,
-            onChanged: (value) => _toggleAutoPay(value),
+            onChanged: _isSavingAutoPay ? null : _toggleAutoPay,
           ),
         ],
       ),
@@ -563,7 +562,7 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> {
               ),
               const SizedBox(width: 12),
               const Text(
-                'Make a Payment',
+                'Set Your Weekly Pledge',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -576,7 +575,11 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> {
           Padding(
             padding: const EdgeInsets.only(left: 46),
             child: Text(
-              'This amount will be subtracted from your account on the installment date.',
+              _autoPay
+                  ? 'Auto-pay is on, so the full installment is taken and your '
+                      'pledge is not used.'
+                  : 'This amount will be taken from your account on each payment '
+                      'date. Enter 0 to pledge nothing.',
               style: TextStyle(fontSize: 12, color: Colors.grey[600]),
             ),
           ),
@@ -602,7 +605,7 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> {
         FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
       ],
       decoration: InputDecoration(
-        hintText: 'Enter payment amount',
+        hintText: 'Enter weekly pledge',
         prefixText: '\$ ',
         filled: true,
         fillColor: const Color.fromARGB(255, 248, 248, 248),
@@ -646,7 +649,7 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> {
                   ),
                 )
                 : const Icon(Icons.check_circle_outline, size: 18),
-        label: const Text('Submit Payment'),
+        label: const Text('Save Pledge'),
         style: ElevatedButton.styleFrom(
           backgroundColor: _accentTeal,
           foregroundColor: Colors.white,
@@ -677,10 +680,11 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> {
             'Illager Bank — your trusted lender',
             style: TextStyle(color: Colors.grey[600], fontSize: 14),
           ),
-          Text(
-            'Grace Period: ${_formatDate(_loan.gracePeriod)}',
-            style: TextStyle(color: Colors.grey[500], fontSize: 13),
-          ),
+          if (_loan.gracePeriod.isNotEmpty)
+            Text(
+              'Grace Period: ${_formatDate(_loan.gracePeriod)}',
+              style: TextStyle(color: Colors.grey[500], fontSize: 13),
+            ),
         ],
       ),
     );
@@ -728,57 +732,63 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> {
 
   // ── Actions ───────────────────────────────────────────────────────────────────
 
-  /// Toggles auto-pay on/off. Replace the TODO with the database call.
-  void _toggleAutoPay(bool value) async {
-    setState(() => _autoPay = value);
+  /// Turns auto-pay on or off, and switches it back if it couldn't be saved.
+  Future<void> _toggleAutoPay(bool value) async {
+    setState(() {
+      _autoPay = value;
+      _isSavingAutoPay = true;
+    });
 
-    SupabaseHelper.loan.updateLoanAutopaymentStatus(_loan, value);
+    final isSaved = await SupabaseHelper.loan.updateLoanAutopaymentStatus(
+      _loan,
+      value,
+    );
+    if (!mounted) return;
+
+    setState(() {
+      if (isSaved != true) _autoPay = !value;
+      _isSavingAutoPay = false;
+    });
+    if (isSaved != true) {
+      showErrorSnackbar(
+        context,
+        'Could not change auto-pay. Please try again.',
+      );
+    }
   }
 
-  /// Submits a manual payment against the loan. Replace the TODO with the
-  /// database call.
+  /// Saves the amount to be taken at each weekly payment. 0 clears the pledge.
   Future<void> _submitPayment() async {
-    final raw = _paymentController.text.trim();
-    final amount = double.tryParse(raw);
-
-    if (amount == null || amount <= 0) {
-      _showSnackBar('Please enter a valid payment amount.', isError: true);
+    final amount = double.tryParse(_paymentController.text.trim());
+    if (amount == null) {
+      showErrorSnackbar(context, 'Please enter a valid amount.');
       return;
     }
 
     setState(() => _isSubmittingPayment = true);
 
-    try {
-      final loan = _loan;
+    final isSaved = await SupabaseHelper.loan.setLoanPaymentForPayPeriod(
+      _loan,
+      amount,
+    );
+    if (!mounted) return;
 
-      if (loan == null) {
-        return;
-      }
-
-      final response = await SupabaseHelper.loan.setLoanPaymentForPayPeriod(
-        loan,
-        amount,
+    setState(() {
+      if (isSaved == true) _paymentAmount = amount;
+      _isSubmittingPayment = false;
+    });
+    if (isSaved != true) {
+      showErrorSnackbar(
+        context,
+        'Could not save your pledge. Please try again.',
       );
-
-      _paymentController.clear();
-
-      if (response == true) {
-        _showSnackBar('Payment of ${_formatCurrency(amount)} submitted!');
-
-        setState(() {
-          _paymentAmount = amount;
-        });
-      } else {
-        _showSnackBar(
-          'Failed to submit payment: response was empty or null',
-          isError: true,
-        );
-      }
-    } catch (e) {
-      _showSnackBar('Failed to submit payment: $e', isError: true);
-    } finally {
-      if (mounted) setState(() => _isSubmittingPayment = false);
+      return;
     }
+    _paymentController.clear();
+    showSuccessSnackbar(
+      context,
+      'Your weekly pledge is now ${_formatCurrency(amount)}.',
+    );
   }
 
   void _handleBackPress() {
@@ -796,18 +806,6 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> {
     });
   }
 
-  void _showSnackBar(String message, {bool isError = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? _errorRed : _accentGreen,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
-  }
-
   // ── Formatting Helpers ────────────────────────────────────────────────────────
 
   String _formatCurrency(double value) => '\$${value.toStringAsFixed(2)}';
@@ -819,16 +817,5 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> {
     } catch (_) {
       return rawDate;
     }
-  }
-
-  // ── Math Helpers ──────────────────────────────────────────────────────────────
-
-  /// Iterative integer exponentiation — avoids importing dart:math.
-  double _pow(double base, int exponent) {
-    double result = 1.0;
-    for (int i = 0; i < exponent; i++) {
-      result *= base;
-    }
-    return result;
   }
 }
