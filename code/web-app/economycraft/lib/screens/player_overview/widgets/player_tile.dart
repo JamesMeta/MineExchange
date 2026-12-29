@@ -34,10 +34,11 @@ class PlayerTile extends StatefulWidget {
 
 class _PlayerTileState extends State<PlayerTile> {
   static const double _avatarSize = 36;
-  static const double _figureWidth = 110;
+  static const double _figureWidth = 130;
+  static const double _figureGap = 24;
 
   /// Narrowest the tile can be with the figures beside the name.
-  static const double _wideLayoutBreakpoint = 560;
+  static const double _wideLayoutBreakpoint = 720;
   static final _dateFormat = DateFormat('MMM d, yyyy');
 
   bool _isExpanded = false;
@@ -186,6 +187,7 @@ class _PlayerTileState extends State<PlayerTile> {
 
     return Row(
       mainAxisSize: isWide ? MainAxisSize.min : MainAxisSize.max,
+      spacing: isWide ? _figureGap : _figureGap / 2,
       children: [
         for (final figure in figures)
           isWide

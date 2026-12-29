@@ -5,13 +5,17 @@ import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/screens/player_overview/widgets/colony_roster_card.dart';
+import 'package:economycraft/screens/player_overview/widgets/combined_gdp_card.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 
-/// Searchable, sortable list of colonies and their players, with server-wide
-/// totals underneath.
+/// The combined GDP chart, then a searchable, sortable list of colonies and
+/// their players. Server-wide totals stay in view underneath.
 class ColonyRosterList extends StatefulWidget {
   final List<ColonyRoster> rosters;
+
+  /// Every colony's GDP added together, one point per day.
+  final Future<List<PriceVsTime>?> combinedGdpFuture;
 
   /// Loads what a colony's players owe, by player id. Null if unavailable.
   final Future<Map<int, double>?> Function(Company? colony) loadDebts;
@@ -20,6 +24,7 @@ class ColonyRosterList extends StatefulWidget {
   const ColonyRosterList({
     super.key,
     required this.rosters,
+    required this.combinedGdpFuture,
     required this.loadDebts,
     required this.loadNetworthHistory,
   });
@@ -39,21 +44,28 @@ class _ColonyRosterListState extends State<ColonyRosterList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildControls(),
-        const Divider(height: 1, color: AppColors.divider),
         Expanded(
-          child:
-              visibleRosters.isEmpty
-                  ? Center(
-                    child: DashboardEmptyState(
-                      icon: Icons.search_off,
-                      message:
-                          _searchQuery.trim().isEmpty
-                              ? 'There are no colonies yet.'
-                              : 'No colonies or players match your search.',
-                    ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
+              children: [
+                CombinedGdpCard(historyFuture: widget.combinedGdpFuture),
+                _buildControls(),
+                if (visibleRosters.isEmpty)
+                  DashboardEmptyState(
+                    icon: Icons.search_off,
+                    message:
+                        _searchQuery.trim().isEmpty
+                            ? 'There are no colonies yet.'
+                            : 'No colonies or players match your search.',
                   )
-                  : _buildCards(visibleRosters),
+                else
+                  _buildCards(visibleRosters),
+              ],
+            ),
+          ),
         ),
         const Divider(height: 1, color: AppColors.divider),
         _buildTotals(),
@@ -64,41 +76,38 @@ class _ColonyRosterListState extends State<ColonyRosterList> {
   // ── Controls ───────────────────────────────────────────────────────────────
 
   Widget _buildControls() {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 3,
-            child: TextField(
-              decoration: _inputDecoration(
-                hintText: 'Search colonies or players',
-                icon: Icons.search,
-              ),
-              onChanged: (query) => setState(() => _searchQuery = query),
+    return Row(
+      children: [
+        Expanded(
+          flex: 3,
+          child: TextField(
+            decoration: _inputDecoration(
+              hintText: 'Search colonies or players',
+              icon: Icons.search,
             ),
+            onChanged: (query) => setState(() => _searchQuery = query),
           ),
-          const SizedBox(width: 16),
-          Expanded(
-            flex: 2,
-            child: DropdownButtonFormField<ColonyRosterSort>(
-              value: _sort,
-              isExpanded: true,
-              decoration: _inputDecoration(icon: Icons.sort),
-              items: [
-                for (final sort in ColonyRosterSort.values)
-                  DropdownMenuItem(
-                    value: sort,
-                    child: Text(sort.label, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (sort) {
-                if (sort != null) setState(() => _sort = sort);
-              },
-            ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          flex: 2,
+          child: DropdownButtonFormField<ColonyRosterSort>(
+            value: _sort,
+            isExpanded: true,
+            decoration: _inputDecoration(icon: Icons.sort),
+            items: [
+              for (final sort in ColonyRosterSort.values)
+                DropdownMenuItem(
+                  value: sort,
+                  child: Text(sort.label, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (sort) {
+              if (sort != null) setState(() => _sort = sort);
+            },
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -119,21 +128,18 @@ class _ColonyRosterListState extends State<ColonyRosterList> {
 
   /// Not a lazy list, so open cards stay open when scrolled out of view.
   Widget _buildCards(List<ColonyRoster> rosters) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
-        children: [
-          for (final roster in rosters)
-            ColonyRosterCard(
-              key: ValueKey(roster.colony?.id),
-              roster: roster,
-              loadDebts: () => widget.loadDebts(roster.colony),
-              loadNetworthHistory: widget.loadNetworthHistory,
-            ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        for (final roster in rosters)
+          ColonyRosterCard(
+            key: ValueKey(roster.colony?.id),
+            roster: roster,
+            loadDebts: () => widget.loadDebts(roster.colony),
+            loadNetworthHistory: widget.loadNetworthHistory,
+          ),
+      ],
     );
   }
 

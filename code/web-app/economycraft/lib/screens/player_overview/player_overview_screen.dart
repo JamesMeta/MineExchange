@@ -1,4 +1,6 @@
 import 'package:economycraft/classes/colony_roster.dart';
+import 'package:economycraft/classes/combined_gdp.dart';
+import 'package:economycraft/classes/modals/colony_history_entry.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/common_widgets/base_screen_widget.dart';
@@ -11,7 +13,8 @@ import 'package:economycraft/screens/player_overview/widgets/colony_roster_list.
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
 
-/// Every colony with its owner, GDP and players.
+/// The combined GDP of all colonies over time, then every colony with its
+/// owner, GDP and players.
 class PlayerOverviewScreen extends StatefulWidget {
   const PlayerOverviewScreen({super.key});
 
@@ -23,18 +26,20 @@ class _PlayerOverviewScreenState extends State<PlayerOverviewScreen> {
   static const double _wideLayoutBreakpoint = 1000;
 
   late Future<List<ColonyRoster>?> _rostersFuture;
+  late Future<List<PriceVsTime>?> _combinedGdpFuture;
 
   @override
   void initState() {
     super.initState();
-    _rostersFuture = _fetchRosters();
+    _loadData();
   }
 
-  void _refresh() {
-    setState(() {
-      _rostersFuture = _fetchRosters();
-    });
+  void _loadData() {
+    _rostersFuture = _fetchRosters();
+    _combinedGdpFuture = _fetchCombinedGdp(_rostersFuture);
   }
+
+  void _refresh() => setState(_loadData);
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +74,7 @@ class _PlayerOverviewScreenState extends State<PlayerOverviewScreen> {
           builder:
               (context, rosters) => ColonyRosterList(
                 rosters: rosters,
+                combinedGdpFuture: _combinedGdpFuture,
                 loadDebts: _fetchDebts,
                 loadNetworthHistory: _fetchNetworthHistory,
               ),
@@ -104,6 +110,25 @@ class _PlayerOverviewScreenState extends State<PlayerOverviewScreen> {
         ).wait;
     if (colonies == null || players.isEmpty) return null;
     return ColonyRoster.group(colonies: colonies, players: players);
+  }
+
+  /// Every colony's GDP added together per day. Null if any colony's history
+  /// could not be loaded, because the total would be too low without it.
+  Future<List<PriceVsTime>?> _fetchCombinedGdp(
+    Future<List<ColonyRoster>?> rostersFuture,
+  ) async {
+    final rosters = await rostersFuture;
+    if (rosters == null) return null;
+
+    final histories = await Future.wait([
+      for (final roster in rosters)
+        if (roster.colony case final colony?)
+          SupabaseHelper.company.getColonyHistory(colony.id),
+    ]);
+    final loadedHistories =
+        histories.whereType<List<ColonyHistoryEntry>>().toList();
+    if (loadedHistories.length < histories.length) return null;
+    return combineGdpByDay(loadedHistories);
   }
 
   /// What each player linked to [colony] owes on loans, by player id. Null if
