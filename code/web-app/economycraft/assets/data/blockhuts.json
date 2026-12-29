@@ -1,0 +1,512 @@
+[
+  {
+    "id": 41,
+    "created_at": "2026-12-17 14:42:08.869021+00",
+    "name": "Chicken Farmer's Hut",
+    "minecraft_tag": "minecolonies:blockhutchickenherder",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/chickenfarmer.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 9,
+    "created_at": "2026-12-17 14:29:31.484363+00",
+    "name": "University",
+    "minecraft_tag": "minecolonies:blockhutuniversity",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/university.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 2
+  },
+  {
+    "id": 45,
+    "created_at": "2026-12-17 14:43:58.981352+00",
+    "name": "Combat Academy",
+    "minecraft_tag": "minecolonies:blockhutcombatacademy",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/combatacademy.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 35,
+    "created_at": "2026-12-17 14:39:21.633461+00",
+    "name": "Composter's Hut",
+    "minecraft_tag": "minecolonies:blockhutcomposter",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/composter.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 50,
+    "created_at": "2026-12-17 14:47:56.37349+00",
+    "name": "Concrete Mixer's Hut",
+    "minecraft_tag": "minecolonies:blockhutconcretemixer",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/concrete.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 10,
+    "created_at": "2026-12-17 14:29:44.196941+00",
+    "name": "Sawmill",
+    "minecraft_tag": "minecolonies:blockhutsawmill",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/sawmill.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 2
+  },
+  {
+    "id": 8,
+    "created_at": "2026-12-09 18:11:03.88821+00",
+    "name": "Courier's Hut",
+    "minecraft_tag": "minecolonies:blockhutdeliveryman",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/courier.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 2
+  },
+  {
+    "id": 42,
+    "created_at": "2026-12-17 14:42:27.332397+00",
+    "name": "Cowhand's Hut",
+    "minecraft_tag": "minecolonies:blockhutcowboy",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/cowhand.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 34,
+    "created_at": "2026-12-17 14:39:07.031648+00",
+    "name": "Crusher",
+    "minecraft_tag": "minecolonies:blockhutcrusher",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/crusher.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 6,
+    "created_at": "2026-12-09 18:10:58.424776+00",
+    "name": "Dining Hall",
+    "minecraft_tag": "minecolonies:blockhutcook",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/dininghall.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 2
+  },
+  {
+    "id": 26,
+    "created_at": "2026-12-17 14:36:48.849524+00",
+    "name": "Dyer's Hut",
+    "minecraft_tag": "minecolonies:blockhutdyer",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/dyer.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 37,
+    "created_at": "2026-12-17 14:39:54.937881+00",
+    "name": "Enchanter's Tower",
+    "minecraft_tag": "minecolonies:blockhutenchanter",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/enchanter.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 48,
+    "created_at": "2026-12-17 14:46:37.014147+00",
+    "name": "Alchemist Tower",
+    "minecraft_tag": "minecolonies:blockhutalchemist",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/alchemist.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 30,
+    "created_at": "2026-12-17 14:38:04.329003+00",
+    "name": "Apiary",
+    "minecraft_tag": "minecolonies:blockhutbeekeeper",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/apiary.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 52,
+    "created_at": "2026-12-17 14:48:47.228015+00",
+    "name": "Archery",
+    "minecraft_tag": "minecolonies:blockhutarchery",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/archery.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 38,
+    "created_at": "2026-12-17 14:40:05.871214+00",
+    "name": "Bakery",
+    "minecraft_tag": "minecolonies:blockhutbaker",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/bakery.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 21,
+    "created_at": "2026-12-17 14:35:11.049018+00",
+    "name": "Barracks",
+    "minecraft_tag": "minecolonies:blockhutbarracks",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/barracks.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 40,
+    "created_at": "2026-12-17 14:40:58.427134+00",
+    "name": "Blacksmith's Hut",
+    "minecraft_tag": "minecolonies:blockhutblacksmith",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/blacksmith.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 51,
+    "created_at": "2026-12-17 14:48:30.530328+00",
+    "name": "Brickyard",
+    "minecraft_tag": "minecolonies:blockhutstonesmeltery",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/brickyard.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 3,
+    "created_at": "2026-12-09 18:10:47.340217+00",
+    "name": "Builder's Hut",
+    "minecraft_tag": "minecolonies:blockhutbuilder",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/builder.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 3
+  },
+  {
+    "id": 44,
+    "created_at": "2026-12-17 14:43:33.34308+00",
+    "name": "Chef's Kitchen",
+    "minecraft_tag": "minecolonies:blockhutkitchen",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/chefkitchen.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 15,
+    "created_at": "2026-12-17 14:33:27.811845+00",
+    "name": "Farm",
+    "minecraft_tag": "minecolonies:blockhutfarmer",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/farmer.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 2
+  },
+  {
+    "id": 33,
+    "created_at": "2026-12-17 14:38:56.875745+00",
+    "name": "Fisher's Hut",
+    "minecraft_tag": "minecolonies:blockhutfisherman",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/fisher.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 27,
+    "created_at": "2026-12-17 14:37:02.604742+00",
+    "name": "Fletcher's Hut",
+    "minecraft_tag": "minecolonies:blockhutfletcher",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/fletcher.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 47,
+    "created_at": "2026-12-17 14:45:50.920581+00",
+    "name": "Flower Shop",
+    "minecraft_tag": "minecolonies:blockhutflorist",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/flowershop.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 17,
+    "created_at": "2026-12-17 14:33:57.54802+00",
+    "name": "Forester's Hut",
+    "minecraft_tag": "minecolonies:blockhutlumberjack",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/forester.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 2
+  },
+  {
+    "id": 28,
+    "created_at": "2026-12-17 14:37:23.344353+00",
+    "name": "Glassblower's Hut",
+    "minecraft_tag": "minecolonies:blockhutglassblower",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/glassblower.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 23,
+    "created_at": "2026-12-17 14:35:37.518634+00",
+    "name": "Gatehouse",
+    "minecraft_tag": "minecolonies:blockhutgatehouse",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/gatehouse.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 22,
+    "created_at": "2026-12-17 14:35:24.948971+00",
+    "name": "Graveyard",
+    "minecraft_tag": "minecolonies:blockhutgraveyard",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/graveyard.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 12,
+    "created_at": "2026-12-17 14:32:37.813781+00",
+    "name": "Guard Tower",
+    "minecraft_tag": "minecolonies:blockhutguardtower",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/guardtower.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 13,
+    "created_at": "2026-12-17 14:33:03.472635+00",
+    "name": "Hospital",
+    "minecraft_tag": "minecolonies:blockhuthospital",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/hospital.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 2
+  },
+  {
+    "id": 14,
+    "created_at": "2026-12-17 14:33:16.373835+00",
+    "name": "Library",
+    "minecraft_tag": "minecolonies:blockhutlibrary",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/library.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 32,
+    "created_at": "2026-12-17 14:38:40.819873+00",
+    "name": "Mechanic's Hut",
+    "minecraft_tag": "minecolonies:blockhutmechanic",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/mechanic.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 16,
+    "created_at": "2026-12-17 14:33:43.394355+00",
+    "name": "Mine",
+    "minecraft_tag": "minecolonies:blockhutminer",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/mine.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 2
+  },
+  {
+    "id": 49,
+    "created_at": "2026-12-17 14:46:57.429631+00",
+    "name": "Nether Mine",
+    "minecraft_tag": "minecolonies:blockhutnetherworker",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/nethermine.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 31,
+    "created_at": "2026-12-17 14:38:20.441813+00",
+    "name": "Rabbit Hutch",
+    "minecraft_tag": "minecolonies:blockhutrabbithutch",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/rabbit.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 20,
+    "created_at": "2026-12-17 14:34:54.257579+00",
+    "name": "Sifter",
+    "minecraft_tag": "minecolonies:blockhutsifter",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/sifter.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 19,
+    "created_at": "2026-12-17 14:34:31.871216+00",
+    "name": "Smeltery",
+    "minecraft_tag": "minecolonies:blockhutsmeltery",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/smeltery.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 11,
+    "created_at": "2026-12-17 14:30:04.699657+00",
+    "name": "Stonemason's  Hut",
+    "minecraft_tag": "minecolonies:blockhutstonemason",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/stonemason.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 3
+  },
+  {
+    "id": 5,
+    "created_at": "2026-12-09 18:10:55.600795+00",
+    "name": "Tavern (One Per Colony)",
+    "minecraft_tag": "minecolonies:blockhuttavern",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/tavern.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 3
+  },
+  {
+    "id": 46,
+    "created_at": "2026-12-17 14:45:31.834743+00",
+    "name": "Medium Quarry",
+    "minecraft_tag": "minecolonies:mediumquarry",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/quarry.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 24,
+    "created_at": "2026-12-17 14:35:59.548459+00",
+    "name": "Mystical Site",
+    "minecraft_tag": "minecolonies:blockhutmysticalsite",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/mine.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 25,
+    "created_at": "2026-12-17 14:36:33.465752+00",
+    "name": "Plantation",
+    "minecraft_tag": "minecolonies:blockhutplantation",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/plantation.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 4,
+    "created_at": "2026-12-09 18:10:52.865188+00",
+    "name": "Residence",
+    "minecraft_tag": "minecolonies:blockhutcitizen",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/residence.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 4
+  },
+  {
+    "id": 18,
+    "created_at": "2026-12-17 14:34:17.040716+00",
+    "name": "School",
+    "minecraft_tag": "minecolonies:blockhutschool",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/school.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 36,
+    "created_at": "2026-12-17 14:39:37.35054+00",
+    "name": "Sherperd's Hut",
+    "minecraft_tag": "minecolonies:blockhutshepherd",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/shepherd.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 39,
+    "created_at": "2026-12-17 14:40:38.713535+00",
+    "name": "Simple Quarry",
+    "minecraft_tag": "minecolonies:simplequarry",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/quarry.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 43,
+    "created_at": "2026-12-17 14:43:13.732957+00",
+    "name": "Stable",
+    "minecraft_tag": "minecolonies:blockhutstable",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/stable.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 29,
+    "created_at": "2026-12-17 14:37:46.689797+00",
+    "name": "Swineherd's Hut",
+    "minecraft_tag": "minecolonies:blockhutswineherder",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/swineherd.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 1
+  },
+  {
+    "id": 2,
+    "created_at": "2026-12-09 18:10:42.105383+00",
+    "name": "Townhall (One Per Colony)",
+    "minecraft_tag": "minecolonies:blockhuttownhall",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/townhall.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 5
+  },
+  {
+    "id": 7,
+    "created_at": "2026-12-09 18:11:01.106089+00",
+    "name": "Warehouse",
+    "minecraft_tag": "minecolonies:blockhutwarehouse",
+    "avatar_url": "https://ylgfgklcypqtbqrkhsba.supabase.co/storage/v1/object/public/product-images/public/warehouse.png",
+    "ai_buys": false,
+    "price": 100.0,
+    "relevance": 3
+  }
+]

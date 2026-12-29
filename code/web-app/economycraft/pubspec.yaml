@@ -81,6 +81,7 @@ flutter:
     - assets/images/sofm.png
     - assets/images/new.png
     - assets/images/returning.png
+    - assets/data/blockhuts.json
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

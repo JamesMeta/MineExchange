@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
+import 'package:economycraft/classes/order_tax_rates.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
+import 'package:economycraft/screens/market/widgets/order_price_breakdown_card.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -24,8 +27,11 @@ class BuyProductDialogWidget extends StatefulWidget {
   State<BuyProductDialogWidget> createState() => _BuyProductDialogWidgetState();
 }
 
-class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget> {
+class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
+    with SnackbarService {
   late int _selectedQuantity;
+  OrderTaxRates? _taxRates;
+  bool _taxRatesFailed = false;
 
   int get _ownedQuantity => widget.userInventoryItem?.quantity ?? 0;
 
@@ -37,38 +43,41 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget> {
   void initState() {
     super.initState();
     _selectedQuantity = _maxSellQuantity > 0 ? 1 : 0;
+    _loadTaxRates();
   }
 
-  /// Blank action handler for fulfilling a buy listing.
-  Future<void> _completeBuyOrder() async {
-    final productId = widget.product.id;
-    final quantity = _selectedQuantity;
-
-    final result = await SupabaseHelper.order.createProductSellOrder({
-      productId: quantity,
-    });
-
+  /// Loads the taxes for this trade. The order can't be placed until they are
+  /// shown.
+  Future<void> _loadTaxRates() async {
+    if (_taxRatesFailed) setState(() => _taxRatesFailed = false);
+    final rates = await OrderTaxRates.loadForListing(widget.product);
     if (!mounted) return;
-    if (result) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Successfully fulfilled the buy listing!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        context.pop(
-          true,
-        ); // Close the dialog and return true to indicate success.
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to fulfill the buy listing.'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+    setState(() {
+      _taxRates = rates;
+      _taxRatesFailed = rates == null;
+    });
+  }
+
+  /// Sells the selected quantity to the listing. Closes the dialog on
+  /// success; on failure it stays open so the player can try again.
+  Future<void> _completeBuyOrder() async {
+    final sold = await SupabaseHelper.order.createProductSellOrder({
+      widget.product.id: _selectedQuantity,
+    });
+    if (!mounted) return;
+
+    if (!sold) {
+      showErrorSnackbar(
+        context,
+        'The sale failed. The buyer may not be able to afford it, or the '
+        'listing may have changed.',
+        duration: const Duration(seconds: 5),
+      );
+      return;
     }
+
+    showSuccessSnackbar(context, 'Successfully fulfilled the buy listing!');
+    context.pop(true);
   }
 
   @override
@@ -84,7 +93,10 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget> {
       actionLabel: 'Sell Item',
       actionIcon: Icons.sell_outlined,
       isActionEnabled:
-          _ownedQuantity > 0 && _selectedQuantity > 0 && maxQty > 0,
+          _ownedQuantity > 0 &&
+          _selectedQuantity > 0 &&
+          maxQty > 0 &&
+          _taxRates != null,
       onCompleteAction: _completeBuyOrder,
       bodyChildren: [
         MarketDialogProductSummary(
@@ -104,7 +116,7 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget> {
         const SizedBox(height: 16),
         MarketQuantitySelector(
           title: 'Quantity to Sell',
-          totalLabel: 'Total Payout',
+          totalLabel: 'Before Taxes',
           maxQuantity: maxQty,
           quantity: _selectedQuantity,
           unitPrice: widget.product.price,
@@ -118,6 +130,16 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget> {
           onQuantityChanged: (value) {
             setState(() => _selectedQuantity = value);
           },
+        ),
+        const SizedBox(height: 16),
+        OrderPriceBreakdownCard(
+          isBuying: false,
+          unitPrice: widget.product.price,
+          quantity: _selectedQuantity,
+          rates: _taxRates,
+          hasError: _taxRatesFailed,
+          onRetry: _loadTaxRates,
+          accentColor: MarketTheme.emeraldGreenDark,
         ),
       ],
     );

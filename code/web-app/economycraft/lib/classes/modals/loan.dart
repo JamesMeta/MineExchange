@@ -1,3 +1,5 @@
+import 'dart:math';
+
 class Loan {
   final int id;
   final String createdAt;
@@ -5,11 +7,16 @@ class Loan {
   final double currentPrincipal;
   final double startingPrincipal;
   final double currentInterestRate;
+
+  /// What the borrower has pledged to have withdrawn automatically at each
+  /// weekly payment. Not the amount currently due.
   final double currentPaymentAmount;
   final double totalPaid;
   final String nextPaymentDue;
   final String gracePeriod;
   final int missedPayments;
+
+  /// Installments left; only decreases on a successful full payment.
   final int remainingInstallments;
   final bool fixedRate;
   final bool autoPay;
@@ -30,6 +37,52 @@ class Loan {
     required this.fixedRate,
     required this.autoPay,
   });
+
+  /// Estimated size of one installment: the remaining principal spread over
+  /// the remaining installments. All of it if no installments are left.
+  double get estimatedInstallment {
+    if (remainingInstallments <= 0) return currentPrincipal;
+    return currentPrincipal / remainingInstallments;
+  }
+
+  /// Estimated amount needed to cover the missed payments, capped at the
+  /// remaining principal.
+  ///
+  /// Slightly high: the remaining principal includes interest added since
+  /// the payments were missed. Close enough for the simulation.
+  double get estimatedMissedAmount {
+    final estimate = estimatedInstallment * missedPayments;
+    return estimate > currentPrincipal ? currentPrincipal : estimate;
+  }
+
+  bool get isPaidOff => currentPrincipal <= 0;
+
+  /// Estimated amount due at the next weekly installment, matching the loan
+  /// detail screen: the principal compounded over the remaining installments,
+  /// spread evenly across them.
+  double get nextInstallmentDue {
+    if (remainingInstallments <= 0) return currentPrincipal;
+    final compounded =
+        currentPrincipal *
+        pow(1 + currentInterestRate, remainingInstallments).toDouble();
+    return compounded / remainingInstallments;
+  }
+
+  /// How far the pledged payment falls short of [nextInstallmentDue], or 0
+  /// if the pledge covers it.
+  double get pledgeShortfall {
+    final shortfall = nextInstallmentDue - currentPaymentAmount;
+    return shortfall > 0 ? shortfall : 0;
+  }
+
+  /// Fraction of the starting principal repaid so far, from 0 to 1.
+  double get repaidFraction {
+    if (startingPrincipal <= 0) return 0;
+    return ((startingPrincipal - currentPrincipal) / startingPrincipal).clamp(
+      0.0,
+      1.0,
+    );
+  }
 
   factory Loan.fromMap(Map<String, dynamic> map) {
     return Loan(

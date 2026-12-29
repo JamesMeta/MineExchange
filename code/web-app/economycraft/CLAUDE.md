@@ -33,6 +33,7 @@ The app is web-only: services import `package:web` and use `window.localStorage`
 - **Screens (`lib/screens/<feature>/`)**: each feature folder has its screen plus a `widgets/` folder for that feature's widgets and dialogs. Most screens wrap content in `common_widgets/base_screen_widget.dart` (app bar + quartz background); auth screens use `screens/login/widgets/auth_card_shell.dart`.
 - **Theme**: `lib/themes/app_colors.dart` (`AppColors`, `AppColorThemes`) with a Minecraft-inspired palette and the custom `Minecraft` font declared in `pubspec.yaml`. Some older market code still uses `MarketTheme` from `screens/market/widgets/market_shared_widgets.dart`.
 - **Assets**: every image must be listed individually under `flutter: assets:` in `pubspec.yaml`.
+- **Supabase Schema**: the database schema for the supabase server can be found in `/schema/supabase.sql`. Database functions are in `/schema/functions/functions.sql`, grouped by status (many are deprecated or broken, so check its index first).
 
 ## Coding rules
 
@@ -54,3 +55,4 @@ These are the rules I expect you to follow when working on the EconomyCraft proj
 15. Use /lib/common_widgets/confirmation_dialog_widget.dart for any simple true or false confirmation dialog.
 16. This project now uses colonies to reference what is still called companies in the postgres table. There will still be alot of functions that use company instead of colony but they are functionally the same thing just from a previous version of this app.
 17. You can read and review code from SupabaseHelper.dart modules but do not edit any, or write and new code in these files without my express permission to do so.
+18. Mark anything that requires my attention with a `// TODO:` comment so my IDE lists it: placeholder backend calls waiting on a SupabaseHelper module function (`// TODO: Connect backend - ` followed by the exact table, columns, filters and return value needed), features left as stubs (e.g. `// TODO: Notifications - ...`), and any decision or follow-up I need to make. Put the comment at the exact spot in the code that needs the change, and mention every new TODO in your reply.

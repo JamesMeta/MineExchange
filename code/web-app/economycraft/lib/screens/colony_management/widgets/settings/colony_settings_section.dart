@@ -1,0 +1,127 @@
+import 'package:economycraft/classes/modals/ai_type.dart';
+import 'package:economycraft/classes/modals/company.dart';
+import 'package:economycraft/classes/modals/player.dart';
+import 'package:economycraft/screens/colony_management/widgets/settings/colony_details_card.dart';
+import 'package:economycraft/screens/colony_management/widgets/settings/colony_identity_card.dart';
+import 'package:economycraft/screens/colony_management/widgets/settings/colony_population_card.dart';
+import 'package:economycraft/services/supabase_helper.dart';
+import 'package:flutter/material.dart';
+
+/// Settings section: the colony's name and avatar, its population and its
+/// read-only details. Holds the backend calls; the cards own their UI state.
+class ColonySettingsSection extends StatelessWidget {
+  final Company colony;
+  final ValueChanged<String> onNameChanged;
+  final ValueChanged<String> onAvatarChanged;
+  final ValueChanged<int> onPopulationChanged;
+
+  const ColonySettingsSection({
+    super.key,
+    required this.colony,
+    required this.onNameChanged,
+    required this.onAvatarChanged,
+    required this.onPopulationChanged,
+  });
+
+  static const double _wideLayoutBreakpoint = 800;
+
+  @override
+  Widget build(BuildContext context) {
+    final identityCard = ColonyIdentityCard(
+      colony: colony,
+      onRename: _renameColony,
+      onChangeAvatar: _changeAvatar,
+    );
+    final populationCard = ColonyPopulationCard(
+      population: colony.population,
+      loadJobs: _loadJobs,
+      isNameAvailable: _isCitizenNameAvailable,
+      onAddCitizen: _addCitizen,
+    );
+    final detailsCard = ColonyDetailsCard(colony: colony);
+
+    return SingleChildScrollView(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < _wideLayoutBreakpoint) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                identityCard,
+                const SizedBox(height: 20),
+                populationCard,
+                const SizedBox(height: 20),
+                detailsCard,
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: identityCard),
+              const SizedBox(width: 20),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    populationCard,
+                    const SizedBox(height: 20),
+                    detailsCard,
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  // ── Data ───────────────────────────────────────────────────────────────────
+
+  /// Returns false if the name is taken. updateCompanyName doesn't report
+  /// failures, so a successful availability check counts as success.
+  Future<bool> _renameColony(String newName) async {
+    final isAvailable = await SupabaseHelper.company.checkForCompanyName(
+      newName,
+    );
+    if (!isAvailable) return false;
+
+    await SupabaseHelper.company.updateCompanyName(colony.id, newName);
+    onNameChanged(newName);
+    return true;
+  }
+
+  Future<String?> _changeAvatar() async {
+    final newAvatarUrl = await SupabaseHelper.storage.updateCompanyAvatar(
+      colony.id,
+    );
+    if (newAvatarUrl != null) onAvatarChanged(newAvatarUrl);
+    return newAvatarUrl;
+  }
+
+  Future<List<AiType>> _loadJobs() {
+    return SupabaseHelper.company.getAiTypes();
+  }
+
+  Future<bool> _isCitizenNameAvailable(String name) {
+    return SupabaseHelper.company.isCitizenNameAvailable(name);
+  }
+
+  /// Creates the AI citizen, then recounts the colony's population. If the
+  /// recount fails the citizen still exists; the next recount corrects it.
+  Future<Player?> _addCitizen(AiType job, String? name) async {
+    final citizen = await SupabaseHelper.company.addAiCitizen(
+      colonyId: colony.id,
+      job: job,
+      name: name,
+    );
+    if (citizen == null) return null;
+
+    final population = await SupabaseHelper.company.updateColonyPopulation(
+      colony.id,
+    );
+    if (population != null) onPopulationChanged(population);
+    return citizen;
+  }
+}

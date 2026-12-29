@@ -43,7 +43,8 @@ class _MyHomePageState extends State<MyHomePage> {
   late Future<List<Loan>?> _loansFuture;
   late Future<List<PriceVsTime>> _networthFuture;
   late Future<Company?> _colonyFuture;
-  late Future<({double interestRate, double inflation})?> _economyFuture;
+  late Future<({double interestRate, double inflation, double costMultiplier})?>
+  _economyFuture;
 
   @override
   void initState() {
@@ -195,6 +196,7 @@ class _MyHomePageState extends State<MyHomePage> {
       colorTheme: AppColorThemes.diamond,
       overdueColorTheme: AppColorThemes.errorSoft,
       ordersFuture: _buyerOrdersFuture,
+      role: OrderRole.buyer,
       emptyMessage: 'You have not placed any orders yet.',
       onViewAll:
           () => context.go('/home/orders?view=${OrderRole.buyer.queryValue}'),
@@ -204,6 +206,7 @@ class _MyHomePageState extends State<MyHomePage> {
       icon: Icons.local_shipping,
       colorTheme: AppColorThemes.emerald,
       ordersFuture: _sellerOrdersFuture,
+      role: OrderRole.seller,
       emptyMessage: 'No one has ordered your products yet.',
       onViewAll:
           () => context.go('/home/orders?view=${OrderRole.seller.queryValue}'),
@@ -315,7 +318,7 @@ class _MyHomePageState extends State<MyHomePage> {
     return response;
   }
 
-  Future<({double interestRate, double inflation})?>
+  Future<({double interestRate, double inflation, double costMultiplier})?>
   _getEconomyMetrics() async {
     return await SupabaseHelper.loan.getEconomyMetrics();
   }

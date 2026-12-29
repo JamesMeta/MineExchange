@@ -1,0 +1,54 @@
+# EconomyCraft to-do list
+
+Last updated 2026-12-27. Work through the sections in order. "James" or "Claude" marks who is expected to do an item.
+
+## 1. Switch the app to the new order functions
+
+Until this is done, no tax is charged and orders don't record a colony, so the Economy tab has no trade, GDP or tax data.
+
+- [ ] Commit the current changes
+- [x] Place orders with `process_order` instead of `create_order_player` and `create_product_sell_order`
+- [x] Cancel orders with `refund_order` instead of `cancel_order`
+- [ ] Test: place, deliver and receive an order between two colonies that have a tax and a tariff, then cancel another
+- [ ] The next day, check that `company_history` has one row per colony
+
+## 2. Finish the Economy tab
+
+- [x] Claude: SQL function for trade totals by day, item and partner colony (received orders only)
+- [x] James: run `schema/functions/colony_trade.sql` in Supabase
+- [x] Claude: Economy UI
+  - [x] Date range (7D / 30D / 90D / All, opens on 30D) and summary tiles
+  - [x] GDP chart with campaign bands and policy change markers
+  - [x] Government revenue chart (sales tax and tariffs)
+  - [x] Trade balance chart, top surplus and deficit items, and the trade-by-item dialog
+  - [x] Colony debt: owner's debt and citizens' debt, history chart, top 5 citizen debts
+  - [x] Reputation chart with a feed of what caused each change
+  - [x] Weekly GDP change in the colony header
+- [x] Module functions (written by Claude, James to review)
+  - [x] `getColonyHistory`
+  - [x] `getColonyTrade`
+  - [x] `fetchAdCampaignsInRange`
+  - [x] `fetchPolicyEventsInRange`
+
+## 3. Finish the colony screen
+
+- [x] Overview tab
+- [ ] Test every colony tab in the browser
+- [ ] Decide how notifications work, then add tariff notifications (TODO in `colony_policy_section.dart`)
+
+## 4. Update the rest of the web app
+
+- [x] Market dialogs: show tax and tariffs as line items when buying and selling
+- [x] James: rerun `schema/functions/order_payments.sql` in Supabase, so buy listings take taxes out of the listing price
+- [x] Order screens: show sales tax and tariffs in the order tiles and details
+- [ ] Loan screen: fix `calculateUsersAvgWeeklyIncome`, which uses the removed `orders.company_id`, so the maximum loan payment can't be calculated
+- [ ] Building huts: set real prices and relevance in `assets/data/blockhuts.json`
+
+## 5. After the web app is complete
+
+- [ ] Bot and cron code: update it for the new schema and order functions
+
+## Not doing
+
+- Stock market and shares: removed from the simulation, so broken share code and functions can stay broken.
+- Shopping cart screen: deprecated, because every purchase now goes through the market screen's dialogs. Don't fix or update it.

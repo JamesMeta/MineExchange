@@ -117,9 +117,27 @@ class OrderDetailsDialog extends StatelessWidget {
           value: _currencyFormat.format(unitPrice),
         ),
         _DetailRow(
-          label: 'Total payment',
+          label: 'Subtotal',
           value: _currencyFormat.format(order.payment),
         ),
+        _DetailRow(
+          label: 'Sales tax',
+          value: _currencyFormat.format(order.salesTax),
+        ),
+        _DetailRow(
+          label: 'Tariff',
+          value: _currencyFormat.format(order.tariffTax),
+        ),
+        _DetailRow(
+          label: 'Total payment',
+          value: _currencyFormat.format(order.totalPayment),
+        ),
+        if (role == OrderRole.seller)
+          _DetailRow(
+            label: 'You earned',
+            value: _currencyFormat.format(order.payment),
+            valueColor: AppColors.emeraldGreenDark,
+          ),
         const Divider(height: 24, color: AppColors.divider),
         _DetailRow(
           label: 'Placed',

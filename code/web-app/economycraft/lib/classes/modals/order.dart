@@ -7,7 +7,16 @@ class Order {
   final int userId;
   final int sellerId;
   final int quantity;
+
+  /// What the seller receives, before tax.
   final double payment;
+
+  /// Sales tax on the whole order, in dollars. 0 for orders placed before tax
+  /// was tracked.
+  final double salesTax;
+
+  /// Import tariff on the whole order, in dollars. 0 when no tariff applied.
+  final double tariffTax;
   final DateTime orderTimeout;
   final DateTime createdAt;
   bool complete;
@@ -25,6 +34,8 @@ class Order {
     required this.sellerId,
     required this.quantity,
     required this.payment,
+    required this.salesTax,
+    required this.tariffTax,
 
     required this.orderTimeout,
     required this.createdAt,
@@ -34,6 +45,11 @@ class Order {
     this.seller,
     this.buyer,
   });
+
+  /// What the buyer pays: the payment plus both taxes.
+  double get totalPayment => payment + salesTax + tariffTax;
+
+  bool get hasTaxes => salesTax > 0 || tariffTax > 0;
 
   factory Order.fromMap(Map<String, dynamic> map) {
     return Order(
@@ -57,6 +73,14 @@ class Order {
           map['payment'] is num
               ? (map['payment'] as num).toDouble()
               : double.tryParse(map['payment'].toString()) ?? 0.0,
+      salesTax:
+          map['sales_tax'] is num
+              ? (map['sales_tax'] as num).toDouble()
+              : double.tryParse(map['sales_tax'].toString()) ?? 0.0,
+      tariffTax:
+          map['tariff_tax'] is num
+              ? (map['tariff_tax'] as num).toDouble()
+              : double.tryParse(map['tariff_tax'].toString()) ?? 0.0,
 
       orderTimeout: DateTime.parse(
         map['order_timeout']?.toString() ?? DateTime.now().toIso8601String(),

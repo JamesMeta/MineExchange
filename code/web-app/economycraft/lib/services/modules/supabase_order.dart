@@ -7,9 +7,9 @@ import 'dart:developer' as developer;
 class SupabaseOrder {
   static final _client = Supabase.instance.client;
 
-  /// Order row plus its product, seller and buyer, aliased to `product`,
-  /// `seller` and `buyer` so [Order.fromMap] can build the nested [Product]
-  /// and [Player]s.
+  /// Order row (including `sales_tax` and `tariff_tax`) plus its product,
+  /// seller and buyer, aliased to `product`, `seller` and `buyer` so
+  /// [Order.fromMap] can build the nested [Product] and [Player]s.
   static const orderDetailsSelect = '''
     *,
     seller:seller_id(${SupabasePlayer.playerSelect}),
@@ -28,39 +28,27 @@ class SupabaseOrder {
     )
   ''';
 
+  /// Buys from sell listings: the current player is the buyer.
   Future<bool> createProductBuyOrder(
     Map<int, int> products, // <productId, quantity>
   ) async {
-    final user = _client.auth.currentUser;
-    if (user == null) {
-      return false;
-    }
-
-    try {
-      for (var product in products.entries) {
-        final productId = product.key;
-        final quantity = product.value;
-
-        await _client.rpc(
-          'create_order_player',
-          params: {
-            'input_user_uuid': user.id,
-            'input_product_id': productId,
-            'input_quantity': quantity,
-            'input_delivery_address':
-                "NONE", // Deprecated, but still required by the RPC function
-          },
-        );
-        developer.log('Order created for product ID: $productId');
-      }
-      return true;
-    } catch (e) {
-      developer.log('Error creating order: $e');
-      return false;
-    }
+    return _processOrders(products);
   }
 
+  /// Sells to buy listings: the current player is the seller.
   Future<bool> createProductSellOrder(
+    Map<int, int> products, // <productId, quantity>
+  ) async {
+    return _processOrders(products);
+  }
+
+  /// Places one order per listing with the `process_order` RPC, which works
+  /// out from the listing who is buying and who is selling.
+  ///
+  /// Each order is its own transaction: it charges the buyer, pays the seller
+  /// and pays both colony owners their taxes, or changes nothing. Stops at the
+  /// first order that fails and returns false; earlier orders stay placed.
+  Future<bool> _processOrders(
     Map<int, int> products, // <productId, quantity>
   ) async {
     final user = _client.auth.currentUser;
@@ -69,21 +57,13 @@ class SupabaseOrder {
     }
 
     try {
-      final userRowId = await SupabaseHelper.player.getPlayerId();
-
-      for (var product in products.entries) {
-        final productId = product.key;
-        final quantity = product.value;
-
-        await _client.rpc(
-          'create_product_sell_order',
-          params: {
-            'input_user_id': userRowId,
-            'input_product_id': productId,
-            'input_quantity': quantity,
-          },
+      for (final MapEntry(key: productId, value: quantity)
+          in products.entries) {
+        final orderId = await _client.rpc(
+          'process_order',
+          params: {'p_product_id': productId, 'p_quantity': quantity},
         );
-        developer.log('Order created for product ID: $productId');
+        developer.log('Order $orderId created for product ID: $productId');
       }
       return true;
     } catch (e) {
@@ -96,13 +76,15 @@ class SupabaseOrder {
     return _cancelOrder(orderId);
   }
 
+  /// Cancels an undelivered order: refunds the buyer in full, taxes included,
+  /// and takes the money back from the seller and colony owners.
   Future<bool> _cancelOrder(int orderId) async {
     final user = _client.auth.currentUser;
     if (user == null) {
       return false;
     }
     try {
-      await _client.rpc('cancel_order', params: {'order_row_id': orderId});
+      await _client.rpc('refund_order', params: {'p_order_id': orderId});
       developer.log('Order canceled: $orderId');
       return true;
     } catch (e) {

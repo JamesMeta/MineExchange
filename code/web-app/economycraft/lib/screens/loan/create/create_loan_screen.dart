@@ -1,3 +1,4 @@
+import 'package:economycraft/classes/interest_rate_format.dart';
 import 'dart:math';
 
 import 'package:economycraft/classes/price_vs_time.dart';
@@ -284,7 +285,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
           child: _buildInfoTile(
             icon: Icons.percent,
             label: 'Current Interest Rate',
-            value: '${(_interestRate * 100).toStringAsFixed(2)}%',
+            value: InterestRateFormat.weekly(_interestRate),
             accent: _fixedRateText,
           ),
         ),
@@ -681,7 +682,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
                 const SizedBox(height: 2),
                 Text(
                   _fixedRate
-                      ? 'Rate locked at ${((_interestRate + 0.02) * 100).toStringAsFixed(2)}%'
+                      ? 'Rate locked at ${InterestRateFormat.weekly(_interestRate + 0.02)}'
                       : 'Variable rate applies',
                   style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                 ),
@@ -804,7 +805,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
         _buildInfoTile(
           icon: Icons.percent,
           label: 'Effective Interest Rate',
-          value: '${(effectiveRate * 100).toStringAsFixed(2)}%',
+          value: InterestRateFormat.weekly(effectiveRate),
           accent: _fixedRate ? _fixedRateText : _variableRateText,
         ),
         _buildInfoTile(

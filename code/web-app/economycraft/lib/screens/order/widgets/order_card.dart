@@ -166,12 +166,19 @@ class _OrderCardState extends State<OrderCard> {
       spacing: 16,
       runSpacing: 4,
       children: [
-        _buildDetail(
-          icon: Icons.payments_outlined,
-          text:
-              '${_currencyFormat.format(order.payment)} '
-              '${widget.role == OrderRole.buyer ? 'paid' : 'earned'}',
-        ),
+        if (widget.role == OrderRole.seller)
+          _buildDetail(
+            icon: Icons.payments_outlined,
+            text: '${_currencyFormat.format(order.payment)} earned',
+          ),
+        if (widget.role == OrderRole.buyer || order.hasTaxes)
+          _buildDetail(
+            icon:
+                widget.role == OrderRole.buyer
+                    ? Icons.payments_outlined
+                    : Icons.receipt_long_outlined,
+            text: _totalPaymentText(),
+          ),
         _buildDetail(
           icon: isOverdue ? Icons.warning_amber_rounded : Icons.event,
           text:
@@ -181,6 +188,24 @@ class _OrderCardState extends State<OrderCard> {
         ),
       ],
     );
+  }
+
+  /// The buyer's total and the taxes in it, for example
+  /// "$37.50 paid (incl. $1.50 sales tax + $6.00 tariff)".
+  String _totalPaymentText() {
+    final order = widget.order;
+    final total = _currencyFormat.format(order.totalPayment);
+    final paid =
+        widget.role == OrderRole.buyer ? '$total paid' : 'Buyer paid $total';
+    if (!order.hasTaxes) return paid;
+
+    final taxes = [
+      if (order.salesTax > 0)
+        '${_currencyFormat.format(order.salesTax)} sales tax',
+      if (order.tariffTax > 0)
+        '${_currencyFormat.format(order.tariffTax)} tariff',
+    ];
+    return '$paid (incl. ${taxes.join(' + ')})';
   }
 
   Widget _buildDetail({
@@ -194,7 +219,9 @@ class _OrderCardState extends State<OrderCard> {
       children: [
         Icon(icon, size: 15, color: foreground),
         const SizedBox(width: 4),
-        Text(text, style: TextStyle(fontSize: 12, color: foreground)),
+        Flexible(
+          child: Text(text, style: TextStyle(fontSize: 12, color: foreground)),
+        ),
       ],
     );
   }

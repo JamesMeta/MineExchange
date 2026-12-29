@@ -1,3 +1,4 @@
+import 'package:economycraft/classes/interest_rate_format.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
@@ -349,7 +350,7 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> {
         _buildInfoTile(
           icon: Icons.percent,
           label: 'Interest Rate',
-          value: '${(_loan.currentInterestRate * 100).toStringAsFixed(2)}%',
+          value: InterestRateFormat.weekly(_loan.currentInterestRate),
           accent: _loan.fixedRate ? _fixedRateText : _variableRateText,
         ),
         _buildInfoTile(

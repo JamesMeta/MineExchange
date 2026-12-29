@@ -16,6 +16,9 @@ class Player {
   /// The joined colony row for [linkedColonyId], when the query embedded it.
   final Company? linkedColony;
 
+  /// Row id in `ai_type` (the citizen's job) for AI players, otherwise null.
+  final int? aiTypeId;
+
   Player({
     required this.id,
     required this.name,
@@ -27,6 +30,7 @@ class Player {
     required this.automaticOrderFulfillment,
     this.linkedColonyId,
     this.linkedColony,
+    this.aiTypeId,
   });
 
   factory Player.fromMap(Map<String, dynamic> map) {
@@ -68,6 +72,10 @@ class Player {
                 map['linked_colony_details'] as Map<String, dynamic>,
               )
               : null,
+      aiTypeId:
+          map['ai_type'] is int
+              ? map['ai_type'] as int
+              : int.tryParse(map['ai_type']?.toString() ?? ''),
     );
   }
 }
