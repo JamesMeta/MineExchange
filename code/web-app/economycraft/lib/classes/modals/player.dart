@@ -33,6 +33,10 @@ class Player {
     this.aiTypeId,
   });
 
+  /// Cash minus [debt], what they still owe on loans. Loans are paid out in
+  /// cash, so without subtracting them, borrowing would raise net worth.
+  double netWorthWithDebt(double debt) => money - debt;
+
   factory Player.fromMap(Map<String, dynamic> map) {
     return Player(
       id:

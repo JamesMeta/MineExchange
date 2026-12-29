@@ -49,6 +49,8 @@ Until this is done, no tax is charged and orders don't record a colony, so the E
 - [x] James: run `schema/functions/bail_out_loan.sql` in Supabase. Bailouts fail until then
 - [x] Net worth and weekly income: stop counting shares and dividends
 - [x] James: run `schema/functions/networth_history.sql` in Supabase. Until then, saved net worth points still include shares
+- [x] James: rerun `schema/functions/networth_history.sql` in Supabase, so saved net worth points subtract loans
+- [x] Net worth graphs: subtract loans from the current point in `getNetworthvsTime` and `getNetworthvsTimeForUserRowId`
 - [ ] Building huts: set real prices and relevance in `assets/data/blockhuts.json`
 
 ## 5. After the web app is complete

@@ -252,7 +252,31 @@ class SupabasePlayer {
     }
   }
 
-  //TODO update to subtract Loans
+  /// The player's cash minus what they still owe on loans, or null if it could
+  /// not be loaded.
+  Future<double?> getCurrentNetworthForUserRowId(int userRowId) async {
+    try {
+      final response =
+          await _client
+              .from('users')
+              .select('money, loans!user_id(principal)')
+              .eq('id', userRowId)
+              .single();
+
+      final money = (response['money'] as num?)?.toDouble() ?? 0.0;
+      var debt = 0.0;
+      for (final loan in response['loans'] as List) {
+        final principal = (loan['principal'] as num?)?.toDouble() ?? 0.0;
+        // 0 or less means the loan is paid off.
+        if (principal > 0) debt += principal;
+      }
+      return money - debt;
+    } catch (e) {
+      developer.log('Error fetching current net worth: $e');
+      return null;
+    }
+  }
+
   Future<List<PriceVsTime>> getNetworthvsTimeForUserRowId(int userRowId) async {
     try {
       final response = await _client
@@ -274,12 +298,14 @@ class SupabasePlayer {
           }).toList();
 
       // add the current net worth to the history
-      // TODO: Run schema/functions/networth_history.sql in Supabase. Until then
-      // saved points still include share values, but this one is cash only.
-      final currentNetworth = await getUserBalanceForUserRowId(userRowId);
-      networthHistory.add(
-        PriceVsTime(time: DateTime.now(), price: currentNetworth),
-      );
+      // TODO: Rerun schema/functions/networth_history.sql in Supabase. Until
+      // then new saved points are cash only, but this one subtracts loans.
+      final currentNetworth = await getCurrentNetworthForUserRowId(userRowId);
+      if (currentNetworth != null) {
+        networthHistory.add(
+          PriceVsTime(time: DateTime.now(), price: currentNetworth),
+        );
+      }
 
       networthHistory.sort((a, b) => a.time.compareTo(b.time)); // Sort by time
       return networthHistory;
