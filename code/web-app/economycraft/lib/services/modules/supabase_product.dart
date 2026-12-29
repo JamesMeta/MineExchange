@@ -216,12 +216,10 @@ class SupabaseProduct {
     }
 
     try {
-      final isOwner = await _client.rpc(
-        'user_owns_product_company',
-        params: {'product_id': productId, 'user_uuid': user.id},
+      return await _userOwnsProductCompanyRpc(
+        productId: productId,
+        userUuid: user.id,
       );
-
-      return isOwner;
     } catch (e) {
       developer.log('Error checking product ownership: $e');
       return false;
@@ -282,5 +280,20 @@ class SupabaseProduct {
       developer.log('Error getting non market items: $e');
       return null;
     }
+  }
+
+  // ── Database functions (RPC) ───────────────────────────────────────────────
+
+  /// Calls `user_owns_product_company`, which returns null, not false, when
+  /// the user is not the owner.
+  Future<bool> _userOwnsProductCompanyRpc({
+    required int productId,
+    required String userUuid,
+  }) async {
+    final response = await _client.rpc(
+      'user_owns_product_company',
+      params: {'product_id': productId, 'user_uuid': userUuid},
+    );
+    return (response as bool?) ?? false;
   }
 }

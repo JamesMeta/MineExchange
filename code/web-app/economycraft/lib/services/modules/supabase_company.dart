@@ -854,20 +854,11 @@ class SupabaseCompany {
     DateTime? sinceDay,
   }) async {
     try {
-      final response = await _client.rpc<List<dynamic>>(
-        'get_colony_trade',
-        params: {
-          'p_company_id': colonyId,
-          'p_since':
-              sinceDay == null
-                  ? null
-                  : DateFormat('yyyy-MM-dd').format(sinceDay),
-        },
+      final response = await _getColonyTradeRpc(
+        colonyId: colonyId,
+        sinceDay: sinceDay,
       );
-      return response
-          .cast<Map<String, dynamic>>()
-          .map(ColonyTradeEntry.fromMap)
-          .toList();
+      return response.map(ColonyTradeEntry.fromMap).toList();
     } catch (e) {
       developer.log('Error fetching colony trade: $e');
       return null;
@@ -985,5 +976,23 @@ class SupabaseCompany {
       developer.log('Error deleting tariff: $e');
       return false;
     }
+  }
+
+  // ── Database functions (RPC) ───────────────────────────────────────────────
+
+  /// Calls `get_colony_trade`. Returns one row per day, item and partner.
+  Future<List<Map<String, dynamic>>> _getColonyTradeRpc({
+    required int colonyId,
+    DateTime? sinceDay,
+  }) async {
+    final response = await _client.rpc<List<dynamic>>(
+      'get_colony_trade',
+      params: {
+        'p_company_id': colonyId,
+        'p_since':
+            sinceDay == null ? null : DateFormat('yyyy-MM-dd').format(sinceDay),
+      },
+    );
+    return response.cast<Map<String, dynamic>>();
   }
 }

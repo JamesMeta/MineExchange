@@ -59,9 +59,9 @@ class SupabaseOrder {
     try {
       for (final MapEntry(key: productId, value: quantity)
           in products.entries) {
-        final orderId = await _client.rpc(
-          'process_order',
-          params: {'p_product_id': productId, 'p_quantity': quantity},
+        final orderId = await _processOrderRpc(
+          productId: productId,
+          quantity: quantity,
         );
         developer.log('Order $orderId created for product ID: $productId');
       }
@@ -84,7 +84,7 @@ class SupabaseOrder {
       return false;
     }
     try {
-      await _client.rpc('refund_order', params: {'p_order_id': orderId});
+      await _refundOrderRpc(orderId);
       developer.log('Order canceled: $orderId');
       return true;
     } catch (e) {
@@ -160,5 +160,24 @@ class SupabaseOrder {
       developer.log('Error marking order as complete: $e');
       return null;
     }
+  }
+
+  // ── Database functions (RPC) ───────────────────────────────────────────────
+
+  /// Calls `process_order`. Returns the new order's id.
+  Future<int?> _processOrderRpc({
+    required int productId,
+    required int quantity,
+  }) async {
+    final response = await _client.rpc(
+      'process_order',
+      params: {'p_product_id': productId, 'p_quantity': quantity},
+    );
+    return response as int?;
+  }
+
+  /// Calls `refund_order`, which returns nothing and throws if it failed.
+  Future<void> _refundOrderRpc(int orderId) async {
+    await _client.rpc('refund_order', params: {'p_order_id': orderId});
   }
 }
