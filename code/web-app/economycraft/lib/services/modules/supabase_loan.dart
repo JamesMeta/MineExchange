@@ -86,10 +86,7 @@ class SupabaseLoan {
       return null;
     }
     try {
-      // TODO: Rerun schema/functions/create_loan.sql in Supabase, which now
-      // adds get_max_weekly_payment. Until then the New Loan screen can't load.
-      final response = await _client.rpc('get_max_weekly_payment');
-      return (response as num?)?.toDouble();
+      return await _getMaxWeeklyPaymentRpc();
     } catch (e) {
       developer.log('Error calculating max weekly payment  $e');
       return null;
@@ -148,14 +145,11 @@ class SupabaseLoan {
       return null;
     }
     try {
-      final loanId = await _client.rpc(
-        'create_loan',
-        params: {
-          'p_principal': principal,
-          'p_duration_weeks': durationWeeks,
-          'p_fixed_rate': fixedRate,
-          'p_auto_pay': autoPay,
-        },
+      final loanId = await _createLoanRpc(
+        principal: principal,
+        durationWeeks: durationWeeks,
+        fixedRate: fixedRate,
+        autoPay: autoPay,
       );
       return loanId != null;
     } catch (e) {
@@ -191,11 +185,9 @@ class SupabaseLoan {
   /// the missed payments. Returns null if it failed, with nothing changed.
   Future<bool?> bailoutCitizenLoan(Loan loan, double amount) async {
     try {
-      // TODO: Run schema/functions/bail_out_loan.sql in Supabase. Until then
-      // bailouts fail.
-      final principalLeft = await _client.rpc(
-        'bail_out_loan',
-        params: {'p_loan_id': loan.id, 'p_amount': amount},
+      final principalLeft = await _bailOutLoanRpc(
+        loanId: loan.id,
+        amount: amount,
       );
       return principalLeft != null;
     } catch (e) {
@@ -250,5 +242,48 @@ class SupabaseLoan {
       developer.log('Error updating loan principal $e');
       return null;
     }
+  }
+
+  // ── Database functions (RPC) ───────────────────────────────────────────────
+
+  /// Calls `get_max_weekly_payment` for the signed-in player.
+  Future<double?> _getMaxWeeklyPaymentRpc() async {
+    // TODO: Rerun schema/functions/create_loan.sql in Supabase, which now
+    // adds get_max_weekly_payment. Until then the New Loan screen can't load.
+    final response = await _client.rpc('get_max_weekly_payment');
+    return (response as num?)?.toDouble();
+  }
+
+  /// Calls `create_loan`. Returns the new loan's id.
+  Future<int?> _createLoanRpc({
+    required double principal,
+    required int durationWeeks,
+    required bool fixedRate,
+    required bool autoPay,
+  }) async {
+    final response = await _client.rpc(
+      'create_loan',
+      params: {
+        'p_principal': principal,
+        'p_duration_weeks': durationWeeks,
+        'p_fixed_rate': fixedRate,
+        'p_auto_pay': autoPay,
+      },
+    );
+    return response as int?;
+  }
+
+  /// Calls `bail_out_loan`. Returns the principal left on the loan.
+  Future<double?> _bailOutLoanRpc({
+    required int loanId,
+    required double amount,
+  }) async {
+    // TODO: Run schema/functions/bail_out_loan.sql in Supabase. Until then
+    // bailouts fail.
+    final response = await _client.rpc(
+      'bail_out_loan',
+      params: {'p_loan_id': loanId, 'p_amount': amount},
+    );
+    return (response as num?)?.toDouble();
   }
 }
