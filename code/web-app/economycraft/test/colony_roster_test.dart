@@ -1,8 +1,11 @@
 import 'package:economycraft/classes/colony_roster.dart';
 import 'package:economycraft/classes/colony_roster_sort.dart';
+import 'package:economycraft/classes/combined_gdp.dart';
+import 'package:economycraft/classes/modals/colony_history_entry.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/player.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
+import 'package:economycraft/common_widgets/time_series_chart.dart';
 import 'package:economycraft/screens/player_overview/widgets/colony_roster_list.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +25,9 @@ Player _player(int id, String name, {int? colonyId, double money = 0}) =>
       'linked_colony': colonyId,
       'money': money,
     });
+
+ColonyHistoryEntry _history(DateTime recordedAt, double gdp) =>
+    ColonyHistoryEntry(recordedAt: recordedAt, gdp: gdp, taxRevenue: 0);
 
 List<ColonyRoster> _rosters() => ColonyRoster.group(
   colonies: [
@@ -78,6 +84,19 @@ void main() {
     expect(ashford.search('nobody'), isNull);
   });
 
+  test('combines GDP by day across colonies, oldest first', () {
+    final combined = combineGdpByDay([
+      [
+        _history(DateTime.utc(2026, 12, 1, 12), 100),
+        _history(DateTime.utc(2026, 12, 2, 12), 150),
+      ],
+      // Founded a day later.
+      [_history(DateTime.utc(2026, 12, 2, 12), 50)],
+    ]);
+
+    expect(combined.map((point) => point.price), [100, 200]);
+  });
+
   for (final width in [420.0, 1300.0]) {
     testWidgets('shows owner, GDP, debt and graph at $width wide', (
       tester,
@@ -91,6 +110,13 @@ void main() {
           home: Scaffold(
             body: ColonyRosterList(
               rosters: _rosters(),
+              combinedGdpFuture: Future.value([
+                for (var daysAgo = 5; daysAgo > 0; daysAgo--)
+                  PriceVsTime(
+                    time: DateTime.now().subtract(Duration(days: daysAgo)),
+                    price: 1000.0 * daysAgo,
+                  ),
+              ]),
               loadDebts:
                   (colony) async =>
                       colony == null ? null : {10: 0, 11: 1234, 12: 0},
@@ -104,14 +130,24 @@ void main() {
         ),
       );
 
+      await tester.pumpAndSettle();
+      expect(find.text('Combined GDP of all colonies'), findsOneWidget);
+      expect(find.byType(TimeSeriesChart), findsOneWidget);
+      await tester.tap(find.text('7D'));
+      await tester.pumpAndSettle();
+
       expect(find.text('Owner: Alex'), findsOneWidget);
       expect(find.text(r'$9,000'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Ashford'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Ashford'));
       await tester.pumpAndSettle();
       expect(find.text(r'$1,234'), findsOneWidget);
       expect(find.text(r'-$434'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Rich'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Rich'));
       await tester.pumpAndSettle();
       expect(find.text('Net worth over time'), findsOneWidget);

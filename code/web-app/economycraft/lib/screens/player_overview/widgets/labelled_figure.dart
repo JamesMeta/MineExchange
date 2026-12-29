@@ -27,12 +27,16 @@ class LabelledFigure extends StatelessWidget {
           style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 2),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: valueSize,
-            fontWeight: FontWeight.bold,
-            color: color,
+        // Shrinks long amounts instead of wrapping them.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: valueSize,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
           ),
         ),
       ],
