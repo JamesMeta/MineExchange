@@ -80,12 +80,16 @@ class MarketProductAvatar extends StatelessWidget {
   final Color backgroundColor;
   final double borderRadius;
 
+  /// When false the frame stays empty until the picture fades in.
+  final bool showLoadingSpinner;
+
   const MarketProductAvatar({
     super.key,
     required this.imageUrl,
     required this.backgroundColor,
     this.size = 64,
     this.borderRadius = 10,
+    this.showLoadingSpinner = true,
   });
 
   @override
@@ -112,13 +116,18 @@ class MarketProductAvatar extends StatelessWidget {
                   imageUrl: imageUrl,
                   fit: BoxFit.contain,
                   placeholder:
-                      (context, url) => const Center(
-                        child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
+                      (context, url) =>
+                          showLoadingSpinner
+                              ? const Center(
+                                child: SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              )
+                              : const SizedBox.shrink(),
                   errorWidget:
                       (context, url, error) => const Center(
                         child: Icon(

@@ -23,6 +23,7 @@ class TariffRow extends StatelessWidget {
       child: Row(
         children: [
           MarketProductAvatar(
+            showLoadingSpinner: false,
             imageUrl: tariff.otherColonyAvatarUrl,
             backgroundColor: AppColors.surfaceLight,
             size: 40,

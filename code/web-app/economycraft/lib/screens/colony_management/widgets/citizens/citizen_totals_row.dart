@@ -6,7 +6,8 @@ import 'package:intl/intl.dart';
 
 /// Colony-wide totals across every citizen, regardless of filters.
 class CitizenTotalsRow extends StatelessWidget {
-  final List<ColonyCitizen> citizens;
+  /// Null while they load.
+  final List<ColonyCitizen>? citizens;
 
   const CitizenTotalsRow({super.key, required this.citizens});
 
@@ -19,6 +20,8 @@ class CitizenTotalsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLoading = this.citizens == null;
+    final citizens = this.citizens ?? const <ColonyCitizen>[];
     final totalWealth = citizens.fold<double>(
       0,
       (total, citizen) => total + citizen.player.money,
@@ -32,24 +35,28 @@ class CitizenTotalsRow extends StatelessWidget {
     final tiles = [
       ColonyStatTile(
         label: 'Citizens',
+        isLoading: isLoading,
         value: citizens.length.toString(),
         icon: Icons.groups_outlined,
         colorTheme: AppColorThemes.lapis,
       ),
       ColonyStatTile(
         label: 'Total wealth',
+        isLoading: isLoading,
         value: _currencyFormat.format(totalWealth),
         icon: Icons.savings_outlined,
         colorTheme: AppColorThemes.emerald,
       ),
       ColonyStatTile(
         label: 'Total debt',
+        isLoading: isLoading,
         value: _currencyFormat.format(totalDebt),
         icon: Icons.request_quote_outlined,
         colorTheme: AppColorThemes.warning,
       ),
       ColonyStatTile(
         label: 'Behind on payments',
+        isLoading: isLoading,
         value: '$behindCount of ${citizens.length}',
         icon: Icons.warning_amber_rounded,
         colorTheme:

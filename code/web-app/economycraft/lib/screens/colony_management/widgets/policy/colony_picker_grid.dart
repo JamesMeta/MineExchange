@@ -116,6 +116,7 @@ class _ColonyPickerGridState extends State<ColonyPickerGrid> {
                 child: Column(
                   children: [
                     MarketProductAvatar(
+                      showLoadingSpinner: false,
                       imageUrl: colony.avatarUrl,
                       backgroundColor: AppColors.surfaceLight,
                       size: 56,

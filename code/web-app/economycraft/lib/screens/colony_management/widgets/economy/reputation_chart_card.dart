@@ -2,6 +2,7 @@ import 'package:economycraft/classes/economy_range.dart';
 import 'package:economycraft/classes/modals/reputation_event.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/economy_card_body.dart';
+import 'package:economycraft/screens/colony_management/widgets/economy/reputation_history_skeleton.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/reputation_history_view.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/themes/app_colors.dart';
@@ -24,7 +25,7 @@ class ReputationChartCard extends StatelessWidget {
       colorTheme: AppColorThemes.warning,
       child: EconomyCardBody<ReputationChartData>(
         future: dataFuture,
-        loadingHeight: 340,
+        skeleton: const ReputationHistorySkeleton(),
         builder: (context, data) {
           if (data.events.isEmpty) {
             return const DashboardEmptyState(

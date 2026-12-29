@@ -1,4 +1,6 @@
 import 'package:economycraft/classes/modals/loan.dart';
+import 'package:economycraft/common_widgets/form_skeleton.dart';
+import 'package:economycraft/common_widgets/loading_transition.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -177,18 +179,20 @@ class _BailoutDialogState extends State<BailoutDialog> {
           ),
           content: SizedBox(
             width: 440,
-            child:
-                isLoading
-                    ? const SizedBox(
-                      height: 160,
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                    : balance == null
-                    ? const Text(
-                      'Could not load your balance. Please try again later.',
-                      style: TextStyle(color: AppColors.errorRedDark),
-                    )
-                    : _buildForm(balance, amount, problem),
+            child: LoadingTransition(
+              stage: isLoading,
+              child:
+                  isLoading
+                      ? const FormSkeleton(
+                        blockHeights: [70, 60, 60, 60, 60, 60],
+                      )
+                      : balance == null
+                      ? const Text(
+                        'Could not load your balance. Please try again later.',
+                        style: TextStyle(color: AppColors.errorRedDark),
+                      )
+                      : _buildForm(balance, amount, problem),
+            ),
           ),
           actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           actions: [

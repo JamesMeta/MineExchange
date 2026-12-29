@@ -1,4 +1,7 @@
 import 'package:economycraft/classes/ad_campaign_tier.dart';
+import 'package:economycraft/common_widgets/loading_transition.dart';
+import 'package:economycraft/common_widgets/skeleton_box.dart';
+import 'package:economycraft/common_widgets/skeleton_shimmer.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -14,8 +17,9 @@ class CampaignTierCard extends StatelessWidget {
   final AdCampaignTier tier;
 
   /// What a day of this tier costs this colony today, population surcharge
-  /// included, or null while it is loading or if it couldn't be worked out.
+  /// included, or null if it isn't known.
   final double? dailyCost;
+  final bool isLoading;
   final bool isSelected;
   final VoidCallback onSelected;
 
@@ -23,6 +27,7 @@ class CampaignTierCard extends StatelessWidget {
     super.key,
     required this.tier,
     required this.dailyCost,
+    required this.isLoading,
     required this.isSelected,
     required this.onSelected,
   });
@@ -72,7 +77,18 @@ class CampaignTierCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              _buildPrice(),
+              LoadingTransition(
+                stage: isLoading,
+                child:
+                    isLoading
+                        ? const SkeletonShimmer(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: SkeletonBox(width: 110, height: 29),
+                          ),
+                        )
+                        : _buildPrice(),
+              ),
             ],
           ),
         ),

@@ -1,5 +1,5 @@
 import 'package:economycraft/classes/modals/colony_policy_event.dart';
-import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
+import 'package:economycraft/screens/colony_management/widgets/colony_activity_tile.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 
@@ -12,40 +12,11 @@ class PolicyEventTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = _colorTheme;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: theme.light,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(_icon, size: 20, color: theme.dark),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              event.description,
-              style: const TextStyle(
-                fontSize: 14,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            formatListingTimestamp(event.createdAt.toIso8601String()),
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
+    return ColonyActivityTile(
+      icon: _icon,
+      colorTheme: _colorTheme,
+      description: event.description,
+      happenedAt: event.createdAt,
     );
   }
 

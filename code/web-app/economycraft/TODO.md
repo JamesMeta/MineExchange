@@ -32,7 +32,7 @@ Until this is done, no tax is charged and orders don't record a colony, so the E
 
 ## 3. Finish the colony screen
 
-- [ ] Overview tab
+- [x] Overview tab
 - [ ] Test every colony tab in the browser
 - [ ] Decide how notifications work, then add tariff notifications (TODO in `colony_policy_section.dart`)
 

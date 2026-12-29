@@ -48,6 +48,7 @@ class TradeItemRow extends StatelessWidget {
           child: Row(
             children: [
               MarketProductAvatar(
+                showLoadingSpinner: false,
                 imageUrl: item.avatarUrl,
                 size: 36,
                 borderRadius: 8,

@@ -5,8 +5,12 @@ import 'package:economycraft/classes/modals/colony_history_entry.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
+import 'package:economycraft/common_widgets/list_skeleton.dart';
+import 'package:economycraft/common_widgets/skeleton_shimmer.dart';
+import 'package:economycraft/screens/colony_management/widgets/economy/chart_skeleton.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/debt_history_chart.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/debt_metric_panel.dart';
+import 'package:economycraft/screens/colony_management/widgets/economy/debt_panel_skeleton.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/economy_card_body.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -78,7 +82,7 @@ class ColonyDebtCard extends StatelessWidget {
   Widget _buildOwnerPanel() {
     return EconomyCardBody<List<Loan>>(
       future: ownerLoansFuture,
-      loadingHeight: 210,
+      skeleton: const DebtPanelSkeleton(detailCount: 3),
       builder:
           (context, loans) => DebtMetricPanel(
             title: 'Colony debt',
@@ -93,7 +97,7 @@ class ColonyDebtCard extends StatelessWidget {
   Widget _buildCitizenPanel() {
     return EconomyCardBody<List<ColonyCitizen>>(
       future: citizensFuture,
-      loadingHeight: 210,
+      skeleton: const DebtPanelSkeleton(detailCount: 5),
       builder: (context, allCitizens) {
         final citizens = _withoutOwner(allCitizens);
         final inDebt = citizens.where((c) => c.activeLoans.isNotEmpty).length;
@@ -124,7 +128,9 @@ class ColonyDebtCard extends StatelessWidget {
         const SizedBox(height: 10),
         EconomyCardBody<List<ColonyHistoryEntry>>(
           future: historyFuture,
-          loadingHeight: 230,
+          skeleton: const SkeletonShimmer(
+            child: ChartSkeleton(chartHeight: 200),
+          ),
           builder:
               (context, history) => DebtHistoryChart(
                 history: history,
@@ -154,7 +160,9 @@ class ColonyDebtCard extends StatelessWidget {
         ),
         EconomyCardBody<List<ColonyCitizen>>(
           future: citizensFuture,
-          loadingHeight: 200,
+          skeleton: const SkeletonShimmer(
+            child: ListSkeleton(rowCount: _topDebtorCount, rowHeight: 32),
+          ),
           builder: (context, allCitizens) {
             final debtors =
                 _withoutOwner(

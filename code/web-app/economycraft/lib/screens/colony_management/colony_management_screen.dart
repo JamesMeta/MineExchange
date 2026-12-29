@@ -1,8 +1,11 @@
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/common_widgets/base_screen_widget.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_dashboard.dart';
+import 'package:economycraft/screens/colony_management/widgets/colony_dashboard_skeleton.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:economycraft/themes/app_colors.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -28,7 +31,8 @@ class _ColonyManagementScreenState extends State<ColonyManagementScreen> {
     final initialColony = widget.initialColony;
     _colonyFuture =
         initialColony != null
-            ? Future.value(initialColony)
+            // Synchronous so the skeleton doesn't flash up for a frame.
+            ? SynchronousFuture(initialColony)
             : _fetchUserColony();
   }
 
@@ -39,18 +43,12 @@ class _ColonyManagementScreenState extends State<ColonyManagementScreen> {
         'Colony Management',
         style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
       ),
-      child: FutureBuilder<Company?>(
+      child: FutureContent<Company>(
         future: _colonyFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const CircularProgressIndicator();
-          }
-          final colony = snapshot.data;
-          if (snapshot.hasError || colony == null) {
-            return _buildNoColony();
-          }
-          return ColonyDashboard(colony: colony);
-        },
+        skeleton: const ColonyDashboardSkeleton(),
+        error: Center(child: _buildNoColony()),
+        fillsHeight: true,
+        builder: (context, colony) => ColonyDashboard(colony: colony),
       ),
     );
   }

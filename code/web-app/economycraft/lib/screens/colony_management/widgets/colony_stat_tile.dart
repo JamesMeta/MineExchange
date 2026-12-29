@@ -1,11 +1,18 @@
 import 'package:economycraft/common_widgets/change_indicator.dart';
+import 'package:economycraft/common_widgets/skeleton_box.dart';
+import 'package:economycraft/common_widgets/skeleton_shimmer.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 
-/// One labelled figure in the colony header's stat strip.
+/// One labelled figure in a row of the colony's stats.
 class ColonyStatTile extends StatelessWidget {
+  static const double _valueFontSize = 20;
+
   final String label;
   final String value;
+
+  /// Shows a placeholder instead of [value] until it is known.
+  final bool isLoading;
   final IconData icon;
   final AppColorTheme colorTheme;
 
@@ -21,6 +28,7 @@ class ColonyStatTile extends StatelessWidget {
     required this.value,
     required this.icon,
     required this.colorTheme,
+    this.isLoading = false,
     this.change,
     this.caption,
   });
@@ -58,16 +66,8 @@ class ColonyStatTile extends StatelessWidget {
             spacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
-                value,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: colorTheme.dark,
-                ),
-              ),
-              if (change != null) change!,
+              _buildFade(isLoading ? _buildPlaceholder() : _buildValue()),
+              _buildFade(change ?? const SizedBox.shrink()),
             ],
           ),
           if (caption != null) ...[
@@ -83,6 +83,55 @@ class ColonyStatTile extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildValue() {
+    return Text(
+      value,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: _valueFontSize,
+        fontWeight: FontWeight.bold,
+        color: colorTheme.dark,
+      ),
+    );
+  }
+
+  /// Sits on an invisible line of the value's text, so the tile is already
+  /// its final height.
+  Widget _buildPlaceholder() {
+    return SkeletonShimmer(
+      baseColor: colorTheme.dark.withValues(alpha: 0.15),
+      child: const Stack(
+        alignment: Alignment.centerLeft,
+        children: [
+          Text(
+            ' ',
+            style: TextStyle(
+              fontSize: _valueFontSize,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          SkeletonBox(width: 90, height: 18),
+        ],
+      ),
+    );
+  }
+
+  /// Fades between different kinds of widget; new text alone doesn't fade.
+  Widget _buildFade(Widget child) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      layoutBuilder:
+          (currentChild, previousChildren) => Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              ...previousChildren,
+              if (currentChild != null) currentChild,
+            ],
+          ),
+      child: child,
     );
   }
 }

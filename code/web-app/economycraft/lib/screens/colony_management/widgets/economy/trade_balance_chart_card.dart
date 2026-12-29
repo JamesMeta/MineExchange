@@ -8,6 +8,7 @@ import 'package:economycraft/common_widgets/chart_tooltip_card.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
 import 'package:economycraft/common_widgets/time_series_chart.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/economy_card_body.dart';
+import 'package:economycraft/screens/colony_management/widgets/economy/trade_balance_skeleton.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/trade_colors.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
@@ -41,7 +42,7 @@ class TradeBalanceChartCard extends StatelessWidget {
       onActionPressed: onViewByItem,
       child: EconomyCardBody<TradeChartData>(
         future: dataFuture,
-        loadingHeight: 380,
+        skeleton: const TradeBalanceSkeleton(),
         builder: (context, data) {
           if (data.entries.isEmpty) {
             return const DashboardEmptyState(
@@ -207,6 +208,7 @@ class TradeBalanceChartCard extends StatelessWidget {
             child: Row(
               children: [
                 MarketProductAvatar(
+                  showLoadingSpinner: false,
                   imageUrl: item.avatarUrl,
                   size: 32,
                   borderRadius: 8,

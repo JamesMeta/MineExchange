@@ -9,6 +9,7 @@ import 'package:economycraft/common_widgets/chart_tooltip_card.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
 import 'package:economycraft/common_widgets/time_series_chart.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/economy_card_body.dart';
+import 'package:economycraft/screens/colony_management/widgets/economy/revenue_chart_skeleton.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -42,7 +43,7 @@ class RevenueChartCard extends StatelessWidget {
       icon: Icons.account_balance_outlined,
       child: EconomyCardBody<RevenueChartData>(
         future: dataFuture,
-        loadingHeight: 380,
+        skeleton: const RevenueChartSkeleton(),
         builder: (context, data) {
           final revenue = data.revenue;
           final policyEvents = data.policyEvents;

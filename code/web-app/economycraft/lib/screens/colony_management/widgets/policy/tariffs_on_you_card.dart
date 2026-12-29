@@ -1,5 +1,8 @@
 import 'package:economycraft/classes/modals/tariff.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
+import 'package:economycraft/common_widgets/list_skeleton.dart';
+import 'package:economycraft/common_widgets/skeleton_shimmer.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/policy_help_content.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/policy_help_dialog.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/tariff_row.dart';
@@ -27,19 +30,18 @@ class TariffsOnYouCard extends StatelessWidget {
       actionLabel: 'How tariffs work',
       onActionPressed:
           () => PolicyHelpDialog.show(context, PolicyHelpTopic.tariffs),
-      child: FutureBuilder<List<Tariff>?>(
+      child: FutureContent<List<Tariff>>(
         future: tariffsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
-            );
-          }
-          final tariffs = snapshot.data;
-          if (snapshot.hasError || tariffs == null) {
-            return _buildMessage('Could not load tariffs on your colony.');
-          }
+        skeleton: const SkeletonShimmer(
+          child: ListSkeleton(
+            rowCount: 2,
+            rowHeight: 60,
+            avatarSize: 40,
+            hasSubtitle: true,
+          ),
+        ),
+        error: _buildMessage('Could not load tariffs on your colony.'),
+        builder: (context, tariffs) {
           if (tariffs.isEmpty) {
             return _buildMessage(
               'No colony has placed a tariff on you. Your citizens\' goods '

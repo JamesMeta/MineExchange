@@ -9,7 +9,9 @@ import 'package:economycraft/classes/modals/colony_policy_event.dart';
 import 'package:economycraft/common_widgets/chart_legend_item.dart';
 import 'package:economycraft/common_widgets/chart_tooltip_card.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
+import 'package:economycraft/common_widgets/skeleton_shimmer.dart';
 import 'package:economycraft/common_widgets/time_series_chart.dart';
+import 'package:economycraft/screens/colony_management/widgets/economy/chart_skeleton.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/economy_card_body.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/themes/app_colors.dart';
@@ -53,7 +55,9 @@ class _GdpChartCardState extends State<GdpChartCard> {
       colorTheme: AppColorThemes.emerald,
       child: EconomyCardBody<GdpChartData>(
         future: widget.dataFuture,
-        loadingHeight: 320,
+        skeleton: const SkeletonShimmer(
+          child: ChartSkeleton(chartHeight: 300, legendHeight: 34),
+        ),
         builder: (context, data) {
           if (data.history.length < 2) {
             return const DashboardEmptyState(

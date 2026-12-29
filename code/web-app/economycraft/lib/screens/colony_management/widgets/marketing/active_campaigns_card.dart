@@ -1,5 +1,8 @@
 import 'package:economycraft/classes/modals/ad_campaign.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
+import 'package:economycraft/common_widgets/list_skeleton.dart';
+import 'package:economycraft/common_widgets/skeleton_shimmer.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -29,19 +32,18 @@ class ActiveCampaignsCard extends StatelessWidget {
       colorTheme: AppColorThemes.diamond,
       actionLabel: 'Refresh',
       onActionPressed: onRefresh,
-      child: FutureBuilder<List<AdCampaign>?>(
+      child: FutureContent<List<AdCampaign>>(
         future: campaignsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
-            );
-          }
-          final campaigns = snapshot.data;
-          if (snapshot.hasError || campaigns == null) {
-            return _buildMessage('Could not load your campaigns.');
-          }
+        skeleton: const SkeletonShimmer(
+          child: ListSkeleton(
+            rowCount: 2,
+            rowHeight: 66,
+            avatarSize: 24,
+            hasSubtitle: true,
+          ),
+        ),
+        error: _buildMessage('Could not load your campaigns.'),
+        builder: (context, campaigns) {
           if (campaigns.isEmpty) {
             return _buildMessage(
               'No campaigns running. Start one above to boost your '

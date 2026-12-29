@@ -1,8 +1,10 @@
 import 'package:economycraft/classes/blockhut.dart';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/screens/colony_management/widgets/buildings/blockhut_grid_tile.dart';
 import 'package:economycraft/screens/colony_management/widgets/buildings/blockhut_purchase_dialog.dart';
 import 'package:economycraft/screens/colony_management/widgets/buildings/blockhut_sort.dart';
+import 'package:economycraft/screens/colony_management/widgets/buildings/blockhut_tile_skeleton.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -20,8 +22,13 @@ class ColonyBuildingsSection extends StatefulWidget {
 
 class _ColonyBuildingsSectionState extends State<ColonyBuildingsSection>
     with SnackbarService {
-  static const double _maxTileWidth = 200;
-  static const double _tileHeight = 220;
+  static const SliverGridDelegate _gridDelegate =
+      SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 200,
+        mainAxisExtent: 220,
+        crossAxisSpacing: 14,
+        mainAxisSpacing: 14,
+      );
 
   late Future<_BuildingsData?> _buildingsFuture;
   String _searchQuery = '';
@@ -41,18 +48,14 @@ class _ColonyBuildingsSectionState extends State<ColonyBuildingsSection>
         _buildToolbar(),
         const SizedBox(height: 16),
         Expanded(
-          child: FutureBuilder<_BuildingsData?>(
+          // The grid can't be used while it refreshes, so nothing is bought
+          // at a price that is about to change.
+          child: FutureContent<_BuildingsData>(
             future: _buildingsFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final data = snapshot.data;
-              if (snapshot.hasError || data == null) {
-                return _buildLoadError();
-              }
-              return _buildGrid(data);
-            },
+            skeleton: _buildSkeleton(),
+            error: _buildLoadError(),
+            fillsHeight: true,
+            builder: (context, data) => _buildGrid(data),
           ),
         ),
       ],
@@ -134,6 +137,15 @@ class _ColonyBuildingsSectionState extends State<ColonyBuildingsSection>
     );
   }
 
+  /// As many placeholder tiles as fit, laid out like the grid.
+  Widget _buildSkeleton() {
+    return GridView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: _gridDelegate,
+      itemBuilder: (context, index) => const BlockhutTileSkeleton(),
+    );
+  }
+
   Widget _buildGrid(_BuildingsData data) {
     final visibleHuts = _sort.apply(_applySearch(data.blockhuts));
     if (visibleHuts.isEmpty) {
@@ -146,12 +158,7 @@ class _ColonyBuildingsSectionState extends State<ColonyBuildingsSection>
     }
 
     return GridView.builder(
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: _maxTileWidth,
-        mainAxisExtent: _tileHeight,
-        crossAxisSpacing: 14,
-        mainAxisSpacing: 14,
-      ),
+      gridDelegate: _gridDelegate,
       itemCount: visibleHuts.length,
       itemBuilder: (context, index) {
         final hut = visibleHuts[index];

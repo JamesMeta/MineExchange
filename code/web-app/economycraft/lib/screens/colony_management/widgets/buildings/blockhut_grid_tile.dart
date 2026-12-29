@@ -45,6 +45,7 @@ class BlockhutGridTile extends StatelessWidget {
                     imageUrl: blockhut.avatarUrl,
                     backgroundColor: AppColors.surfaceLight,
                     size: 88,
+                    showLoadingSpinner: false,
                   ),
                   const SizedBox(height: 12),
                   Expanded(child: _buildName()),

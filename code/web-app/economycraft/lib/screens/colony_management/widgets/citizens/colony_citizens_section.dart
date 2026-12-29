@@ -8,12 +8,15 @@ import 'package:economycraft/classes/modals/colony_policy_event.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/modals/reputation_event.dart';
+import 'package:economycraft/common_widgets/loading_transition.dart';
+import 'package:economycraft/common_widgets/reloading_fade.dart';
 import 'package:economycraft/screens/colony_management/widgets/citizens/bailout_dialog.dart';
 import 'package:economycraft/screens/colony_management/widgets/citizens/citizen_detail_dialog.dart';
 import 'package:economycraft/screens/colony_management/widgets/citizens/citizen_detail_panel.dart';
 import 'package:economycraft/screens/colony_management/widgets/citizens/citizen_filter_bar.dart';
 import 'package:economycraft/screens/colony_management/widgets/citizens/citizen_totals_row.dart';
 import 'package:economycraft/screens/colony_management/widgets/citizens/citizens_table.dart';
+import 'package:economycraft/screens/colony_management/widgets/citizens/citizens_table_skeleton.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -64,44 +67,44 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection>
     return FutureBuilder<_CitizensData?>(
       future: _citizensFuture,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
+        final isLoading = snapshot.connectionState == ConnectionState.waiting;
         final data = snapshot.data;
-        if (snapshot.hasError || data == null) {
-          return _buildLoadError();
-        }
-        return _buildContent(data);
+        final hasFailed = data == null && !isLoading;
+        return LoadingTransition(
+          stage: hasFailed,
+          fillsHeight: true,
+          child:
+              hasFailed
+                  ? _buildLoadError()
+                  : _buildContent(data, isLoading: isLoading),
+        );
       },
     );
   }
 
   // ── Layout ─────────────────────────────────────────────────────────────────
 
-  Widget _buildContent(_CitizensData data) {
-    final visibleCitizens = _applyFilters(data.citizens);
-
+  /// The totals, filters and panel are up from the start; only the figures
+  /// and the table wait for [data], which is null during the first load.
+  Widget _buildContent(_CitizensData? data, {required bool isLoading}) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= _wideLayoutBreakpoint;
-        final selectedCitizen = _findSelected(data.citizens);
+        final selectedCitizen = _findSelected(data?.citizens ?? const []);
+        final jobNames = data?.jobNames ?? const <int, String>{};
 
-        final table = CitizensTable(
-          citizens: visibleCitizens,
-          ownerPlayerId: widget.colony.userId,
-          jobNames: data.jobNames,
-          selectedPlayerId: isWide ? _selectedPlayerId : null,
-          onCitizenSelected:
-              (citizen) =>
-                  isWide
-                      ? _selectCitizen(citizen)
-                      : _openCitizenDialog(citizen, data.jobNames),
+        final table = LoadingTransition(
+          stage: data == null,
+          child:
+              data == null
+                  ? const CitizensTableSkeleton()
+                  : _buildTable(data, isWide: isWide),
         );
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            CitizenTotalsRow(citizens: data.citizens),
+            CitizenTotalsRow(citizens: data?.citizens),
             const SizedBox(height: 16),
             CitizenFilterBar(
               selectedFilter: _filter,
@@ -111,35 +114,49 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection>
             ),
             const SizedBox(height: 16),
             Expanded(
-              child:
-                  isWide
-                      ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: table),
-                          const SizedBox(width: 20),
-                          SizedBox(
-                            width: _detailPanelWidth,
-                            child: CitizenDetailPanel(
-                              citizen: selectedCitizen,
-                              isOwner:
-                                  selectedCitizen?.player.id ==
-                                  widget.colony.userId,
-                              jobName: _jobNameFor(
-                                selectedCitizen,
-                                data.jobNames,
+              child: ReloadingFade(
+                isReloading: isLoading && data != null,
+                child:
+                    isWide
+                        ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: table),
+                            const SizedBox(width: 20),
+                            SizedBox(
+                              width: _detailPanelWidth,
+                              child: CitizenDetailPanel(
+                                citizen: selectedCitizen,
+                                isOwner:
+                                    selectedCitizen?.player.id ==
+                                    widget.colony.userId,
+                                jobName: _jobNameFor(selectedCitizen, jobNames),
+                                loadReputationEvents: _fetchReputationEvents,
+                                onBailOut: _openBailoutDialog,
                               ),
-                              loadReputationEvents: _fetchReputationEvents,
-                              onBailOut: _openBailoutDialog,
                             ),
-                          ),
-                        ],
-                      )
-                      : table,
+                          ],
+                        )
+                        : table,
+              ),
             ),
           ],
         );
       },
+    );
+  }
+
+  Widget _buildTable(_CitizensData data, {required bool isWide}) {
+    return CitizensTable(
+      citizens: _applyFilters(data.citizens),
+      ownerPlayerId: widget.colony.userId,
+      jobNames: data.jobNames,
+      selectedPlayerId: isWide ? _selectedPlayerId : null,
+      onCitizenSelected:
+          (citizen) =>
+              isWide
+                  ? _selectCitizen(citizen)
+                  : _openCitizenDialog(citizen, data.jobNames),
     );
   }
 

@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 class EconomySummaryRow extends StatelessWidget {
   static const double _narrowTileWidth = 220;
   static const double _wideLayoutBreakpoint = 900;
+  static const String _missingValue = '—';
 
   final Company colony;
   final EconomyRange range;
@@ -92,9 +93,10 @@ class EconomySummaryRow extends StatelessWidget {
         final revenue = snapshot.data;
         return ColonyStatTile(
           label: 'Government revenue',
+          isLoading: _isFirstLoad(snapshot),
           value:
               revenue == null
-                  ? _missingValue(snapshot)
+                  ? _missingValue
                   : formatWholeCurrency(revenue.total),
           icon: Icons.account_balance_outlined,
           colorTheme: AppColorThemes.diamond,
@@ -138,9 +140,10 @@ class EconomySummaryRow extends StatelessWidget {
         final isDeficit = totals != null && totals.balance < 0;
         return ColonyStatTile(
           label: isDeficit ? 'Trade deficit' : 'Trade balance',
+          isLoading: _isFirstLoad(snapshot),
           value:
               totals == null
-                  ? _missingValue(snapshot)
+                  ? _missingValue
                   : formatSignedCurrency(totals.balance),
           icon: Icons.swap_horiz,
           colorTheme: isDeficit ? AppColorThemes.error : AppColorThemes.lapis,
@@ -150,7 +153,9 @@ class EconomySummaryRow extends StatelessWidget {
     );
   }
 
-  String _missingValue(AsyncSnapshot<Object?> snapshot) {
-    return snapshot.connectionState == ConnectionState.waiting ? '…' : '—';
+  /// False while refreshing, when the last figures stay up.
+  bool _isFirstLoad(AsyncSnapshot<Object?> snapshot) {
+    return snapshot.data == null &&
+        snapshot.connectionState == ConnectionState.waiting;
   }
 }

@@ -1,5 +1,9 @@
 import 'package:economycraft/classes/modals/colony_policy_event.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
+import 'package:economycraft/common_widgets/list_skeleton.dart';
+import 'package:economycraft/common_widgets/loading_transition.dart';
+import 'package:economycraft/common_widgets/reloading_fade.dart';
+import 'package:economycraft/common_widgets/skeleton_shimmer.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/policy_event_tile.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/policy_history_filter.dart';
 import 'package:economycraft/themes/app_colors.dart';
@@ -40,6 +44,9 @@ class _PolicyHistoryCardState extends State<PolicyHistoryCard> {
   PolicyHistoryFilter _filter = PolicyHistoryFilter.all;
   final List<ColonyPolicyEvent> _events = [];
   bool _isLoading = false;
+
+  /// The next page replaces [_events] rather than adding to them.
+  bool _isReloading = false;
   bool _hasMore = true;
   bool _loadFailed = false;
 
@@ -64,19 +71,20 @@ class _PolicyHistoryCardState extends State<PolicyHistoryCard> {
   void _reload() {
     _loadGeneration++;
     setState(() {
-      _events.clear();
-      _hasMore = true;
-      _loadFailed = false;
+      _isReloading = true;
     });
     _loadNextPage();
   }
 
   Future<void> _loadNextPage() async {
     final generation = _loadGeneration;
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _loadFailed = false;
+    });
 
     final page = await widget.loadEvents(
-      offset: _events.length,
+      offset: _isReloading ? 0 : _events.length,
       limit: PolicyHistoryCard.pageSize,
       types: _filter.eventTypes,
     );
@@ -84,6 +92,8 @@ class _PolicyHistoryCardState extends State<PolicyHistoryCard> {
 
     setState(() {
       _isLoading = false;
+      if (_isReloading) _events.clear();
+      _isReloading = false;
       if (page == null) {
         _loadFailed = true;
         return;
@@ -130,10 +140,33 @@ class _PolicyHistoryCardState extends State<PolicyHistoryCard> {
             ],
           ),
           const SizedBox(height: 8),
-          ..._buildEntries(),
-          _buildFooter(),
+          _buildHistory(),
         ],
       ),
+    );
+  }
+
+  /// The old entries stay up faded while a reload runs.
+  Widget _buildHistory() {
+    final isFirstLoad = _isLoading && _events.isEmpty;
+    return LoadingTransition(
+      stage: isFirstLoad,
+      child:
+          isFirstLoad
+              ? _buildSkeleton(rowCount: 5)
+              : ReloadingFade(
+                isReloading: _isReloading,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [..._buildEntries(), _buildFooter()],
+                ),
+              ),
+    );
+  }
+
+  Widget _buildSkeleton({required int rowCount}) {
+    return SkeletonShimmer(
+      child: ListSkeleton(rowCount: rowCount, rowHeight: 57, avatarSize: 36),
     );
   }
 
@@ -147,12 +180,8 @@ class _PolicyHistoryCardState extends State<PolicyHistoryCard> {
   }
 
   Widget _buildFooter() {
-    if (_isLoading) {
-      return const Padding(
-        padding: EdgeInsets.all(16),
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
+    if (_isReloading) return const SizedBox.shrink();
+    if (_isLoading) return _buildSkeleton(rowCount: 2);
     if (_loadFailed) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),

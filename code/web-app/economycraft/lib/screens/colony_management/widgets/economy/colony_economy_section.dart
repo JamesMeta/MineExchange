@@ -29,7 +29,7 @@ import 'package:flutter/material.dart';
 class ColonyEconomySection extends StatefulWidget {
   final Company colony;
 
-  /// Loaded by the dashboard, which also shows it in the header.
+  /// Loaded by the dashboard, which also passes it to the Overview.
   final Future<ColonyGdpChange?> gdpChangeFuture;
 
   /// Opens another section of the colony screen.

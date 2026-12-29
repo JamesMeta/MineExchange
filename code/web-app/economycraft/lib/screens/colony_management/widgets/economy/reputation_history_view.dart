@@ -16,6 +16,10 @@ typedef _ReputationPoint = ({DateTime time, int value, ReputationEvent? event});
 /// The reputation line and its event feed. Picking an event in either one
 /// highlights it in both.
 class ReputationHistoryView extends StatefulWidget {
+  static const double wideLayoutBreakpoint = 760;
+  static const double chartHeight = 320;
+  static const double feedHeight = 270;
+
   final EconomyRange range;
 
   /// Must not be empty.
@@ -32,9 +36,6 @@ class ReputationHistoryView extends StatefulWidget {
 }
 
 class _ReputationHistoryViewState extends State<ReputationHistoryView> {
-  static const double _wideLayoutBreakpoint = 760;
-  static const double _chartHeight = 320;
-  static const double _feedHeight = 270;
   static const Color _lineColor = AppColors.warningAmberDark;
 
   final ScrollController _feedController = ScrollController();
@@ -54,7 +55,7 @@ class _ReputationHistoryViewState extends State<ReputationHistoryView> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < _wideLayoutBreakpoint) {
+        if (constraints.maxWidth < ReputationHistoryView.wideLayoutBreakpoint) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [_buildChart(), const SizedBox(height: 16), _buildFeed()],
@@ -112,7 +113,7 @@ class _ReputationHistoryViewState extends State<ReputationHistoryView> {
     ];
 
     return TimeSeriesChart(
-      height: _chartHeight,
+      height: ReputationHistoryView.chartHeight,
       // Reputation is a whole number, so in-between gridlines go unlabelled.
       formatValue: (value) => value % 1 == 0 ? value.toStringAsFixed(0) : '',
       start: points.first.time,
@@ -207,7 +208,7 @@ class _ReputationHistoryViewState extends State<ReputationHistoryView> {
         ),
         const SizedBox(height: 10),
         SizedBox(
-          height: _feedHeight,
+          height: ReputationHistoryView.feedHeight,
           child:
               events.isEmpty
                   ? const Center(

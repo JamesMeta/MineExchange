@@ -1,5 +1,7 @@
 import 'package:economycraft/classes/modals/ai_type.dart';
 import 'package:economycraft/classes/modals/player.dart';
+import 'package:economycraft/common_widgets/form_skeleton.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 
@@ -106,24 +108,13 @@ class _AddCitizenDialogState extends State<AddCitizenDialog> {
       ),
       content: SizedBox(
         width: 420,
-        child: FutureBuilder<List<AiType>>(
+        child: FutureContent<List<AiType>>(
           future: _jobsFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const SizedBox(
-                height: 120,
-                child: Center(child: CircularProgressIndicator()),
-              );
-            }
-            final jobs = snapshot.data ?? [];
-            if (jobs.isEmpty) {
-              return const Text(
-                'No jobs are available right now. Please try again later.',
-                style: TextStyle(color: AppColors.textSecondary),
-              );
-            }
-            return _buildForm(jobs);
-          },
+          skeleton: const FormSkeleton(blockHeights: [22, 56, 78]),
+          error: _buildNoJobs(),
+          builder:
+              (context, jobs) =>
+                  jobs.isEmpty ? _buildNoJobs() : _buildForm(jobs),
         ),
       ),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -152,6 +143,13 @@ class _AddCitizenDialogState extends State<AddCitizenDialog> {
                   : const Text('Add citizen'),
         ),
       ],
+    );
+  }
+
+  Widget _buildNoJobs() {
+    return const Text(
+      'No jobs are available right now. Please try again later.',
+      style: TextStyle(color: AppColors.textSecondary),
     );
   }
 

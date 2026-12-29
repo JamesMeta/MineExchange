@@ -1,19 +1,24 @@
+import 'package:economycraft/classes/modals/colony_citizen.dart';
 import 'package:economycraft/classes/modals/reputation_event.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
+import 'package:economycraft/common_widgets/list_skeleton.dart';
+import 'package:economycraft/common_widgets/skeleton_shimmer.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 /// The reputation changes one citizen has caused for the colony, with their
-/// net total. Loads them itself and reloads when [userId] changes.
+/// net total. Loads them itself, and again when given a different or reloaded
+/// [citizen].
 class CitizenReputationList extends StatefulWidget {
-  final int userId;
+  final ColonyCitizen citizen;
 
   /// Loads the citizen's events, newest first, or null if loading failed.
   final Future<List<ReputationEvent>?> Function(int userId) loadEvents;
 
   const CitizenReputationList({
     super.key,
-    required this.userId,
+    required this.citizen,
     required this.loadEvents,
   });
 
@@ -31,39 +36,30 @@ class _CitizenReputationListState extends State<CitizenReputationList> {
   @override
   void initState() {
     super.initState();
-    _eventsFuture = widget.loadEvents(widget.userId);
+    _eventsFuture = widget.loadEvents(widget.citizen.player.id);
   }
 
   @override
   void didUpdateWidget(covariant CitizenReputationList oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.userId != widget.userId) {
-      _eventsFuture = widget.loadEvents(widget.userId);
+    if (oldWidget.citizen == widget.citizen) return;
+    _eventsFuture = widget.loadEvents(widget.citizen.player.id);
+    if (oldWidget.citizen.player.id != widget.citizen.player.id) {
       _showAll = false;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<ReputationEvent>?>(
+    return FutureContent<List<ReputationEvent>>(
+      // So one citizen's events are never shown while another's load.
+      key: ValueKey(widget.citizen.player.id),
       future: _eventsFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Center(
-              child: SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          );
-        }
-        final events = snapshot.data;
-        if (snapshot.hasError || events == null) {
-          return _buildNote('Could not load reputation history.');
-        }
+      skeleton: const SkeletonShimmer(
+        child: ListSkeleton(rowCount: 3, rowHeight: 28, avatarSize: 16),
+      ),
+      error: _buildNote('Could not load reputation history.'),
+      builder: (context, events) {
         if (events.isEmpty) {
           return _buildNote('No reputation changes caused by this citizen.');
         }

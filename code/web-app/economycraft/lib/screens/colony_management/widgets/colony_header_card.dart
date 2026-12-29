@@ -1,12 +1,13 @@
 import 'package:economycraft/classes/colony_gdp_change.dart';
 import 'package:economycraft/classes/modals/company.dart';
+import 'package:economycraft/screens/colony_management/widgets/colony_avatar.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_stat_tile.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/gdp_change_indicator.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-/// Always-visible header: the colony's avatar, name and status badges, and a
+/// Top of the Overview: the colony's avatar, name and status badges, and a
 /// strip of its key figures.
 class ColonyHeaderCard extends StatelessWidget {
   final Company colony;
@@ -22,6 +23,9 @@ class ColonyHeaderCard extends StatelessWidget {
 
   static const double _avatarSize = 72;
   static const double _wideLayoutBreakpoint = 1100;
+
+  /// Narrowest the card can be with every stat tile in one row.
+  static const double _tileRowBreakpoint = 700;
   static const double _identityWidth = 340;
   static const double _narrowStatTileWidth = 160;
   static final _currencyFormat = NumberFormat.currency(
@@ -57,14 +61,17 @@ class ColonyHeaderCard extends StatelessWidget {
               children: [
                 _buildIdentity(),
                 const SizedBox(height: 16),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    for (final tile in statTiles)
-                      SizedBox(width: _narrowStatTileWidth, child: tile),
-                  ],
-                ),
+                if (constraints.maxWidth >= _tileRowBreakpoint)
+                  _buildTileRow(statTiles)
+                else
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (final tile in statTiles)
+                        SizedBox(width: _narrowStatTileWidth, child: tile),
+                    ],
+                  ),
               ],
             );
           }
@@ -72,10 +79,7 @@ class ColonyHeaderCard extends StatelessWidget {
             children: [
               SizedBox(width: _identityWidth, child: _buildIdentity()),
               const SizedBox(width: 20),
-              for (final (index, tile) in statTiles.indexed) ...[
-                if (index > 0) const SizedBox(width: 12),
-                Expanded(child: tile),
-              ],
+              Expanded(child: _buildTileRow(statTiles)),
             ],
           );
         },
@@ -88,7 +92,7 @@ class ColonyHeaderCard extends StatelessWidget {
   Widget _buildIdentity() {
     return Row(
       children: [
-        _buildAvatar(),
+        ColonyAvatar(avatarUrl: colony.avatarUrl, size: _avatarSize),
         const SizedBox(width: 16),
         Expanded(
           child: Column(
@@ -142,39 +146,6 @@ class ColonyHeaderCard extends StatelessWidget {
     );
   }
 
-  Widget _buildAvatar() {
-    final fallback = Container(
-      width: _avatarSize,
-      height: _avatarSize,
-      color: AppColors.diamondBlueLight,
-      child: const Icon(
-        Icons.location_city,
-        size: 36,
-        color: AppColors.diamondBlueDark,
-      ),
-    );
-
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.diamondBlue, width: 2),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child:
-            colony.avatarUrl.isEmpty
-                ? fallback
-                : Image.network(
-                  colony.avatarUrl,
-                  width: _avatarSize,
-                  height: _avatarSize,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => fallback,
-                ),
-      ),
-    );
-  }
-
   Widget _buildBadge(String label, IconData icon, AppColorTheme colorTheme) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -195,6 +166,17 @@ class ColonyHeaderCard extends StatelessWidget {
   }
 
   // ── Stats ──────────────────────────────────────────────────────────────────
+
+  /// Tiles of equal width, all as tall as the tallest one.
+  Widget _buildTileRow(List<Widget> tiles) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [for (final tile in tiles) Expanded(child: tile)],
+      ),
+    );
+  }
 
   /// `evaluation` holds the colony's GDP: goods sold over the last 7 days.
   List<Widget> _buildStatTiles() {

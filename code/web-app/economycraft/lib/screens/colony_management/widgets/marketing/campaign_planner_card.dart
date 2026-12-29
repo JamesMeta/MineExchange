@@ -259,6 +259,7 @@ class _CampaignPlannerCardState extends State<CampaignPlannerCard>
                     population: widget.population,
                     costMultiplier: _costMultiplier!,
                   ),
+          isLoading: _isLoadingMultiplier && _costMultiplier == null,
           isSelected: tier == _tier,
           onSelected: () => setState(() => _tier = tier),
         ),

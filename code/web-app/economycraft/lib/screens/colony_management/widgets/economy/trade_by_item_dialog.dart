@@ -6,6 +6,7 @@ import 'package:economycraft/screens/colony_management/widgets/economy/economy_r
 import 'package:economycraft/screens/colony_management/widgets/economy/trade_balance_chart_card.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/trade_item_detail.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/trade_item_filter.dart';
+import 'package:economycraft/screens/colony_management/widgets/economy/trade_items_skeleton.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/trade_items_table.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/themes/app_colors.dart';
@@ -87,7 +88,8 @@ class _TradeByItemDialogState extends State<TradeByItemDialog> {
             Expanded(
               child: EconomyCardBody<TradeChartData>(
                 future: _tradeFuture,
-                loadingHeight: double.infinity,
+                fillsHeight: true,
+                skeleton: const TradeItemsSkeleton(),
                 builder: (context, data) => _buildBody(data),
               ),
             ),

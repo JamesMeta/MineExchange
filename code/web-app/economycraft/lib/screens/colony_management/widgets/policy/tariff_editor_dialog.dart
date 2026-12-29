@@ -1,5 +1,7 @@
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/tariff.dart';
+import 'package:economycraft/common_widgets/form_skeleton.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/colony_picker_grid.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/policy_help_content.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/policy_help_link.dart';
@@ -228,23 +230,23 @@ class _TariffEditorDialogState extends State<TariffEditorDialog> {
   /// The colonies the owner can tariff, as a searchable avatar grid, with
   /// the current pick shown above it so it stays visible while searching.
   Widget _buildColonyPicker() {
-    return FutureBuilder<List<Company>>(
-      future: _coloniesFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const LinearProgressIndicator();
-        }
+    const noColonies = Text(
+      'There are no other colonies to place a tariff on.',
+      style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+    );
+
+    return FutureContent<List<Company>>(
+      future: _coloniesFuture!,
+      // The picker's search box and grid.
+      skeleton: const FormSkeleton(blockHeights: [40, 280]),
+      error: noColonies,
+      builder: (context, allColonies) {
         final colonies =
-            (snapshot.data ?? const <Company>[])
+            allColonies
                 .where((c) => !widget.excludedColonyIds.contains(c.id))
                 .toList()
               ..sort((a, b) => a.name.compareTo(b.name));
-        if (colonies.isEmpty) {
-          return const Text(
-            'There are no other colonies to place a tariff on.',
-            style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
-          );
-        }
+        if (colonies.isEmpty) return noColonies;
 
         final target = _target;
         return Column(

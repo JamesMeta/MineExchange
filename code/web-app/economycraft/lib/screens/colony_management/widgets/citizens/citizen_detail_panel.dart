@@ -85,7 +85,7 @@ class CitizenDetailPanel extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     CitizenReputationList(
-                      userId: citizen.player.id,
+                      citizen: citizen,
                       loadEvents: loadReputationEvents,
                     ),
                   ],

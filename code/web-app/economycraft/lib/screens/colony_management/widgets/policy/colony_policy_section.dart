@@ -111,7 +111,7 @@ class _ColonyPolicySectionState extends State<ColonyPolicySection>
 
   // ── Tax ────────────────────────────────────────────────────────────────────
 
-  /// Saves the new tax rate, updates the header and logs the change.
+  /// Saves the new tax rate, updates the colony and logs the change.
   Future<bool> _saveTaxRate(double newRate) async {
     final oldRate = widget.colony.taxRate;
     final saved = await _updateTaxRate(newRate);

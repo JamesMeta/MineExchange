@@ -1,31 +1,36 @@
-import 'package:economycraft/classes/colony_economy_loader.dart';
 import 'package:economycraft/classes/colony_gdp_change.dart';
+import 'package:economycraft/classes/colony_overview_loader.dart';
 import 'package:economycraft/classes/economy_range.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/screens/colony_management/colony_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/buildings/colony_buildings_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/citizens/colony_citizens_section.dart';
-import 'package:economycraft/screens/colony_management/widgets/colony_header_card.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_section_nav.dart';
-import 'package:economycraft/screens/colony_management/widgets/colony_section_placeholder.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/colony_economy_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/marketing/colony_marketing_section.dart';
+import 'package:economycraft/screens/colony_management/widgets/overview/colony_overview_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/colony_policy_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/settings/colony_settings_section.dart';
 import 'package:flutter/material.dart';
 
-/// Header, section nav and the selected section's content.
+/// Section nav and the selected section's content.
 ///
 /// A section is built the first time it is opened and then kept alive, so
-/// each section loads its data once, and only if the owner visits it.
+/// each section loads its data once, and only if the owner visits it. The
+/// Overview is the exception: it reloads on every visit, because it sums up
+/// what the other sections change.
 class ColonyDashboard extends StatefulWidget {
+  static const double maxContentWidth = 1500;
+  static const double wideLayoutBreakpoint = 900;
+  static const double sideNavWidth = 220;
+
   final Company colony;
-  final ColonyEconomyLoader economyLoader;
+  final ColonyOverviewLoader loader;
 
   const ColonyDashboard({
     super.key,
     required this.colony,
-    this.economyLoader = const ColonyEconomyLoader(),
+    this.loader = const ColonyOverviewLoader(),
   });
 
   @override
@@ -33,12 +38,10 @@ class ColonyDashboard extends StatefulWidget {
 }
 
 class _ColonyDashboardState extends State<ColonyDashboard> {
-  static const double _maxContentWidth = 1500;
-  static const double _wideLayoutBreakpoint = 900;
-  static const double _sideNavWidth = 220;
-
   ColonySection _selectedSection = ColonySection.overview;
   final Set<ColonySection> _openedSections = {ColonySection.overview};
+
+  int _overviewVisit = 0;
 
   late final Future<ColonyGdpChange?> _gdpChangeFuture;
 
@@ -49,7 +52,9 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
   }
 
   void _selectSection(ColonySection section) {
+    if (section == _selectedSection) return;
     setState(() {
+      if (section == ColonySection.overview) _overviewVisit++;
       _selectedSection = section;
       _openedSections.add(section);
     });
@@ -61,23 +66,14 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
       padding: const EdgeInsets.all(24),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+          constraints: const BoxConstraints(
+            maxWidth: ColonyDashboard.maxContentWidth,
+          ),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final isWide = constraints.maxWidth >= _wideLayoutBreakpoint;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ColonyHeaderCard(
-                    colony: widget.colony,
-                    gdpChangeFuture: _gdpChangeFuture,
-                  ),
-                  const SizedBox(height: 20),
-                  Expanded(
-                    child: isWide ? _buildWideBody() : _buildNarrowBody(),
-                  ),
-                ],
-              );
+              final isWide =
+                  constraints.maxWidth >= ColonyDashboard.wideLayoutBreakpoint;
+              return isWide ? _buildWideBody() : _buildNarrowBody();
             },
           ),
         ),
@@ -93,8 +89,9 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: _sideNavWidth,
+          width: ColonyDashboard.sideNavWidth,
           child: ColonySectionNav(
+            colony: widget.colony,
             selectedSection: _selectedSection,
             onSectionSelected: _selectSection,
           ),
@@ -111,6 +108,7 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ColonySectionNav(
+          colony: widget.colony,
           selectedSection: _selectedSection,
           onSectionSelected: _selectSection,
           axis: Axis.horizontal,
@@ -135,15 +133,21 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
     );
   }
 
-  /// Each section replaces its placeholder here as it is built.
   Widget _buildSection(ColonySection section) {
     return switch (section) {
+      ColonySection.overview => ColonyOverviewSection(
+        colony: widget.colony,
+        visit: _overviewVisit,
+        gdpChangeFuture: _gdpChangeFuture,
+        onOpenSection: _selectSection,
+        loader: widget.loader,
+      ),
       ColonySection.citizens => ColonyCitizensSection(colony: widget.colony),
       ColonySection.economy => ColonyEconomySection(
         colony: widget.colony,
         gdpChangeFuture: _gdpChangeFuture,
         onOpenSection: _selectSection,
-        loader: widget.economyLoader,
+        loader: widget.loader,
       ),
       ColonySection.buildings => const ColonyBuildingsSection(),
       ColonySection.marketing => ColonyMarketingSection(colony: widget.colony),
@@ -161,14 +165,13 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
             (population) =>
                 _updateColony((colony) => colony.population = population),
       ),
-      _ => ColonySectionPlaceholder(section: section),
     };
   }
 
   // ── Colony edits ───────────────────────────────────────────────────────────
 
-  /// Applies an edit saved by a section and rebuilds, so the header and
-  /// every section show the new value.
+  /// Applies an edit saved by a section and rebuilds, so every
+  /// section shows the new value.
   void _updateColony(void Function(Company colony) applyEdit) {
     setState(() => applyEdit(widget.colony));
   }
@@ -178,7 +181,7 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
   /// How GDP moved over the last week, or null if there isn't enough history.
   Future<ColonyGdpChange?> _fetchGdpChange() async {
     final today = economyToday();
-    final history = await widget.economyLoader.fetchHistory(
+    final history = await widget.loader.fetchHistory(
       widget.colony.id,
       sinceDay: DateTime(
         today.year,
