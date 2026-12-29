@@ -1,6 +1,7 @@
-import 'package:economycraft/classes/interest_rate_format.dart';
 import 'dart:math';
 
+import 'package:economycraft/classes/interest_rate_format.dart';
+import 'package:economycraft/classes/loan_calculator.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
 import 'package:economycraft/screens/loan/create/widgets/confirm_loan_creation_dialog_widget.dart';
@@ -21,27 +22,23 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
   // ── State ──────────────────────────────────────────────────────────────────
 
   bool _isLoading = true;
+  bool _hasLoadError = false;
   bool _isCreatingLoan = false;
 
   bool _stepMaxWeeklyPaymentLoaded = false;
-  bool _stepAssetsLoaded = false;
-  bool _stepLoansLoaded = false;
   bool _stepMetricsLoaded = false;
 
   int get _loadedStepsCount {
     int count = 0;
     if (_stepMaxWeeklyPaymentLoaded) count++;
-    if (_stepAssetsLoaded) count++;
-    if (_stepLoansLoaded) count++;
     if (_stepMetricsLoaded) count++;
     return count;
   }
 
-  double get _loadingProgress => _loadedStepsCount / 4.0;
+  double get _loadingProgress => _loadedStepsCount / 2.0;
 
+  /// What the player can still afford each week, after their current loans.
   double _maxWeeklyPayment = 0.0;
-  double _assets = 0.0;
-  double _loans = 0.0;
   double _interestRate = 0.0;
   double _inflation = 0.0;
 
@@ -165,14 +162,14 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
                       loadingProgress: _loadingProgress,
                       loadedStepsCount: _loadedStepsCount,
                       stepMaxWeeklyPaymentLoaded: _stepMaxWeeklyPaymentLoaded,
-                      stepAssetsLoaded: _stepAssetsLoaded,
-                      stepLoansLoaded: _stepLoansLoaded,
                       stepMetricsLoaded: _stepMetricsLoaded,
                       accentTealLight: Colors.grey[200]!,
                       accentGreen: _accentGreen,
                       fixedRateText: _fixedRateText,
                       textDark: _textDark,
                     )
+                    : _hasLoadError
+                    ? _buildLoadError()
                     : SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
                       child: Column(
@@ -192,12 +189,42 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
                           const SizedBox(height: 24),
                           _buildAmortisationChart(),
                           const SizedBox(height: 24),
+                          if (!_canBorrow) ...[
+                            _buildCannotBorrowNotice(),
+                            const SizedBox(height: 16),
+                          ],
                           _buildCreateLoanButton(),
                         ],
                       ),
                     ),
           ),
           _buildFooter(),
+        ],
+      ),
+    );
+  }
+
+  // ── Load Error ─────────────────────────────────────────────────────────────
+
+  /// Shown instead of the form: without the real rate and payment limit, the
+  /// loan terms on it would be wrong.
+  Widget _buildLoadError() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.error_outline, color: _errorRed, size: 60),
+          const SizedBox(height: 16),
+          const Text(
+            'Could not load your loan options.',
+            style: TextStyle(fontSize: 16, color: _textDark),
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _getData,
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('Try again'),
+          ),
         ],
       ),
     );
@@ -340,7 +367,8 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'The maximum amount you can afford to pay weekly on a loan.',
+                  'What you can afford to pay each week on a new loan, after '
+                  'the payments on your current loans.',
                   style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                 ),
               ],
@@ -362,15 +390,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
   // ── Loan Amount Slider ─────────────────────────────────────────────────────
 
   Widget _buildLoanAmountSlider() {
-    final double maxLoanAt12 = calculateMaxLoan(
-      _maxWeeklyPayment,
-      12,
-      _interestRate,
-      _assets,
-      _loans,
-    );
-    final double effectiveMax =
-        (maxLoanAt12.isFinite && maxLoanAt12 >= 1.0) ? maxLoanAt12 : 1.0;
+    final double effectiveMax = max(_minLoanAmount, _maxLoanFor(_maxWeeks));
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -498,16 +518,10 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
                       ),
                     ),
                   ),
-                  onSubmitted: (value) {
-                    final parsed = double.tryParse(value);
-                    if (parsed != null) {
-                      setState(() {
-                        _loanAmount = parsed.clamp(1.0, effectiveMax);
-                        _loanAmountController.text = _loanAmount
-                            .toStringAsFixed(2);
-                        _adjustDurationForLoanAmount();
-                      });
-                    }
+                  onSubmitted: (_) => _applyTypedAmount(),
+                  onTapOutside: (_) {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    _applyTypedAmount();
                   },
                 ),
               ),
@@ -682,7 +696,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
                 const SizedBox(height: 2),
                 Text(
                   _fixedRate
-                      ? 'Rate locked at ${InterestRateFormat.weekly(_interestRate + 0.02)}'
+                      ? 'Rate locked at ${InterestRateFormat.weekly(_interestRate + LoanCalculator.fixedRatePremium)}'
                       : 'Variable rate applies',
                   style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                 ),
@@ -692,7 +706,12 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
           Switch(
             value: _fixedRate,
             activeColor: _fixedRateText,
-            onChanged: (value) => setState(() => _fixedRate = value),
+            onChanged:
+                (value) => setState(() {
+                  _fixedRate = value;
+                  // The fixed rate is higher, so the amount may no longer fit
+                  _adjustDurationForLoanAmount();
+                }),
           ),
         ],
       ),
@@ -771,8 +790,6 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
     final double weeklyPayment = _calculateWeeklyPayment();
     final double totalRepayment = weeklyPayment * _loanWeekDuration;
     final double totalInterest = totalRepayment - _loanAmount;
-    final double effectiveRate =
-        _fixedRate ? _interestRate + 0.02 : _interestRate;
 
     return Wrap(
       spacing: 16,
@@ -805,7 +822,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
         _buildInfoTile(
           icon: Icons.percent,
           label: 'Effective Interest Rate',
-          value: InterestRateFormat.weekly(effectiveRate),
+          value: InterestRateFormat.weekly(_effectiveRate),
           accent: _fixedRate ? _fixedRateText : _variableRateText,
         ),
         _buildInfoTile(
@@ -847,40 +864,36 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
   }
 
   List<PriceVsTime> _buildProjectedAmortisationPoints() {
-    final points = <PriceVsTime>[];
-    final effectiveRate = _fixedRate ? _interestRate + 0.02 : _interestRate;
+    final now = DateTime.now();
+    final remaining = LoanCalculator.remainingPrincipals(
+      principal: _loanAmount,
+      weeklyRate: _effectiveRate,
+      weeks: _loanWeekDuration,
+    );
 
-    DateTime date = DateTime.now();
-
-    // Anchor: starting principal
-    points.add(PriceVsTime(time: date, price: _loanAmount));
-
-    double runningPrincipal = _loanAmount;
-    int installmentsLeft = _loanWeekDuration;
-
-    while (runningPrincipal > 0 && installmentsLeft > 0) {
-      date = date.add(const Duration(days: 7));
-
-      final payment =
-          (runningPrincipal * (1 + effectiveRate)) / installmentsLeft;
-      runningPrincipal = runningPrincipal - payment;
-      if (runningPrincipal < 0) runningPrincipal = 0;
-      installmentsLeft--;
-
-      points.add(PriceVsTime(time: date, price: runningPrincipal));
-    }
-
-    return points;
+    return [
+      for (final (week, principal) in remaining.indexed)
+        PriceVsTime(time: now.add(Duration(days: 7 * week)), price: principal),
+    ];
   }
 
   // ── Create Loan Button ─────────────────────────────────────────────────────
+
+  Widget _buildCannotBorrowNotice() {
+    return const Text(
+      'You can\'t take out a loan right now. Your recent income is too low, or '
+      'your current loans already use all you can afford each week.',
+      style: TextStyle(fontSize: 13, color: _errorRed),
+    );
+  }
 
   Widget _buildCreateLoanButton() {
     return SizedBox(
       width: double.infinity,
       height: 52,
       child: ElevatedButton.icon(
-        onPressed: _isCreatingLoan ? null : _confirmAndCreateLoan,
+        onPressed:
+            _isCreatingLoan || !_canBorrow ? null : _confirmAndCreateLoan,
         icon:
             _isCreatingLoan
                 ? const SizedBox(
@@ -989,6 +1002,8 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
   // ── Confirmation Dialog & Loan Creation ────────────────────────────────────
 
   Future<void> _confirmAndCreateLoan() async {
+    // The button can be pressed with the keyboard while an amount is typed
+    _applyTypedAmount();
     final weeklyPayment = _calculateWeeklyPayment();
 
     final confirmed = await showDialog<bool>(
@@ -1043,74 +1058,68 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
 
   // ── Dynamic Slider Adjustment Logic ────────────────────────────────────────
 
-  /// When the user adjusts the loan amount slider, check if the currently
-  /// selected duration allows the weekly payment to stay within
-  /// _maxWeeklyPayment. If not, increase the duration until it does.
+  static const double _minLoanAmount = 1.0;
+  static const int _maxWeeks = LoanCalculator.maxDurationWeeks;
+
+  /// The weekly rate this loan would have, including the fixed rate premium.
+  double get _effectiveRate =>
+      _fixedRate
+          ? _interestRate + LoanCalculator.fixedRatePremium
+          : _interestRate;
+
+  /// Whether the player can afford even the smallest loan.
+  bool get _canBorrow => _maxLoanFor(_maxWeeks) >= _minLoanAmount;
+
+  /// The most the player can borrow over [weeks]. The database enforces the
+  /// same limit when the loan is created.
+  double _maxLoanFor(int weeks) => LoanCalculator.maxPrincipal(
+    payment: _maxWeeklyPayment,
+    weeklyRate: _effectiveRate,
+    weeks: weeks,
+  );
+
+  void _setLoanAmount(double amount) {
+    _loanAmount = amount;
+    _loanAmountController.text = amount.toStringAsFixed(2);
+  }
+
+  /// Uses the amount typed in the text field, kept within the player's limit.
+  /// Puts the current amount back if the text isn't a number.
+  void _applyTypedAmount() {
+    final typedAmount = double.tryParse(_loanAmountController.text);
+    final maxAmount = max(_minLoanAmount, _maxLoanFor(_maxWeeks));
+
+    setState(() {
+      _setLoanAmount(
+        (typedAmount ?? _loanAmount).clamp(_minLoanAmount, maxAmount),
+      );
+      _adjustDurationForLoanAmount();
+    });
+  }
+
+  /// Lengthens the loan until the weekly payment for the selected amount is
+  /// affordable. If the longest loan isn't enough, lowers the amount too.
   void _adjustDurationForLoanAmount() {
-    for (int weeks = _loanWeekDuration; weeks <= 12; weeks++) {
-      final weeklyPayment = _calculateWeeklyPaymentFor(_loanAmount, weeks);
-      if (weeklyPayment <= _maxWeeklyPayment) {
-        _loanWeekDuration = weeks;
-        return;
-      }
+    while (_loanWeekDuration < _maxWeeks &&
+        _loanAmount > _maxLoanFor(_loanWeekDuration)) {
+      _loanWeekDuration++;
     }
-    // If even 12 weeks isn't enough, set to 12 and clamp the loan amount
-    _loanWeekDuration = 12;
-    final maxAtTwelve = calculateMaxLoan(
-      _maxWeeklyPayment,
-      12,
-      _interestRate,
-      _assets,
-      _loans,
-    );
-    if (_loanAmount > maxAtTwelve || !maxAtTwelve.isFinite) {
-      final safeMax =
-          (maxAtTwelve.isFinite && maxAtTwelve >= 1.0) ? maxAtTwelve : 1.0;
-      _loanAmount = safeMax;
-      _loanAmountController.text = _loanAmount.toStringAsFixed(2);
-    }
+    _adjustLoanAmountForDuration();
   }
 
-  /// When the user adjusts the duration slider, check if the selected loan
-  /// amount is within the max allowed for that duration. If not, reduce
-  /// the loan amount.
+  /// Lowers the loan amount if it is over the limit for the selected duration.
   void _adjustLoanAmountForDuration() {
-    final maxForDuration = calculateMaxLoan(
-      _maxWeeklyPayment,
-      _loanWeekDuration,
-      _interestRate,
-      _assets,
-      _loans,
-    );
-    final safeMax =
-        (maxForDuration.isFinite && maxForDuration >= 1.0)
-            ? maxForDuration
-            : 1.0;
-    if (_loanAmount > safeMax) {
-      _loanAmount = safeMax;
-      _loanAmountController.text = _loanAmount.toStringAsFixed(2);
-    }
+    final maxAmount = max(_minLoanAmount, _maxLoanFor(_loanWeekDuration));
+    if (_loanAmount > maxAmount) _setLoanAmount(maxAmount);
   }
 
-  /// Calculate the weekly payment for a given principal and week count using
-  /// the same amortisation logic the chart uses.
-  double _calculateWeeklyPaymentFor(double principal, int weeks) {
-    final effectiveRate = _fixedRate ? _interestRate + 0.02 : _interestRate;
-
-    if (effectiveRate == 0 || weeks == 0) {
-      return weeks == 0 ? double.infinity : principal / weeks;
-    }
-
-    // Standard amortisation weekly payment:
-    // P * r / (1 - (1 + r)^(-n))   where r = effectiveRate / 7
-    final r = effectiveRate / 7;
-    final result = principal * r / (1 - pow(1 + r, -weeks));
-    return result.isFinite ? result : double.infinity;
-  }
-
-  /// Calculate the weekly payment for the current slider selections.
+  /// The weekly payment for the current selections.
   double _calculateWeeklyPayment() {
-    return _calculateWeeklyPaymentFor(_loanAmount, _loanWeekDuration);
+    return LoanCalculator.weeklyPayment(
+      principal: _loanAmount,
+      weeklyRate: _effectiveRate,
+      weeks: _loanWeekDuration,
+    );
   }
 
   // ── Data Loading ───────────────────────────────────────────────────────────
@@ -1118,9 +1127,8 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
   Future<void> _getData() async {
     setState(() {
       _isLoading = true;
+      _hasLoadError = false;
       _stepMaxWeeklyPaymentLoaded = false;
-      _stepAssetsLoaded = false;
-      _stepLoansLoaded = false;
       _stepMetricsLoaded = false;
     });
 
@@ -1129,84 +1137,43 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
         if (mounted) setState(() => _stepMaxWeeklyPaymentLoaded = true);
         return res;
       });
-      final p2 = SupabaseHelper.player.getUsersAssetEvaluation().then((res) {
-        if (mounted) setState(() => _stepAssetsLoaded = true);
-        return res;
-      });
-      final p3 = SupabaseHelper.player.getUsersOwedAmount().then((res) {
-        if (mounted) setState(() => _stepLoansLoaded = true);
-        return res;
-      });
-      final p4 = SupabaseHelper.loan.getEconomyMetrics().then((res) {
+      final p2 = SupabaseHelper.loan.getEconomyMetrics().then((res) {
         if (mounted) setState(() => _stepMetricsLoaded = true);
         return res;
       });
 
-      final futures = await Future.wait([p1, p2, p3, p4]);
-
-      final maxWeeklyPayment = futures[0] as double? ?? 0.0;
-      final assets = futures[1] as double? ?? 0.0;
-      final loans = futures[2] as double? ?? 0.0;
-      final metrics = futures[3] as ({double interestRate, double inflation})?;
+      final (maxWeeklyPayment, metrics) = await (p1, p2).wait;
 
       if (!mounted) return;
 
+      if (maxWeeklyPayment == null || metrics == null) {
+        setState(() {
+          _isLoading = false;
+          _hasLoadError = true;
+        });
+        return;
+      }
+
       setState(() {
         _maxWeeklyPayment = maxWeeklyPayment;
-        _assets = assets;
-        _loans = loans;
-        _interestRate = metrics?.interestRate ?? 0.0;
-        _inflation = metrics?.inflation ?? 0.0;
+        _interestRate = metrics.interestRate;
+        _inflation = metrics.inflation;
         _isLoading = false;
 
-        // Initialize loan amount to a sensible default (half of max at 6 weeks)
-        final maxAt6 = calculateMaxLoan(
-          _maxWeeklyPayment,
-          _loanWeekDuration,
-          _interestRate,
-          _assets,
-          _loans,
-        );
-        _loanAmount = (maxAt6 / 2).clamp(
-          1.0,
-          maxAt6.clamp(1.0, double.infinity),
-        );
-        _loanAmountController.text = _loanAmount.toStringAsFixed(2);
+        // Start at half of what the player can borrow over this duration
+        _setLoanAmount(max(_minLoanAmount, _maxLoanFor(_loanWeekDuration) / 2));
       });
     } catch (e) {
       if (mounted) {
-        setState(() => _isLoading = false);
-        _showSnackBar('Failed to load data: $e', isError: true);
+        setState(() {
+          _isLoading = false;
+          _hasLoadError = true;
+        });
       }
     }
   }
 
-  // ── Core Functions (preserved from original) ───────────────────────────────
-
-  double calculateMaxLoan(
-    double maxWeeklyPayment,
-    int weekLoanDuration,
-    double interestRate,
-    double assets,
-    double loans,
-  ) {
-    try {
-      // final double balance = assets - loans;
-
-      // When interest rate is zero, the formula degenerates (0/0 → NaN).
-      // Fall back to simple multiplication.
-      if (interestRate == 0) {
-        return (maxWeeklyPayment * weekLoanDuration); //+ balance;
-      }
-
-      final lCash = maxWeeklyPayment * (weekLoanDuration / (1 + interestRate));
-
-      final result = lCash; // + balance;
-      return result.isFinite ? result : 0;
-    } catch (e) {
-      return 0;
-    }
-  }
+  // ── Backend calls ──────────────────────────────────────────────────────────
 
   Future<bool?> createLoan(
     double principal,

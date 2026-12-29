@@ -390,7 +390,9 @@ class SupabasePlayer {
     }
   }
 
-  // Take last 4 weeks and divide by 4
+  /// Average weekly income over the last 4 weeks. Players with less history are
+  /// averaged over the weeks they have, but never less than one: otherwise a
+  /// single recent sale would count as many times its value.
   Future<double?> calculateUsersAvgWeeklyIncome() async {
     final userRowId = await getPlayerId();
 
@@ -399,21 +401,14 @@ class SupabasePlayer {
         now.subtract(const Duration(days: 28)).toIso8601String();
 
     try {
-      //Revenue from orders
+      //Revenue from sales, before tax. Counts once the buyer has received it.
 
       final responseOrders = await _client
           .from('orders')
-          .select(
-            '*, companies:company_id!inner(*)',
-          ) // Select order fields and embed company details if needed
-          .eq(
-            'companies.user_id',
-            userRowId,
-          ) // Filter orders by the company's owner
-          .gte(
-            'created_at',
-            fourWeeksAgo,
-          ); // Filter for orders within the last 4 weeks
+          .select('payment, completed_at')
+          .eq('seller_id', userRowId)
+          .eq('received', true)
+          .gte('completed_at', fourWeeksAgo);
 
       double revenue = 0;
       DateTime? earliestEntry;
@@ -427,7 +422,7 @@ class SupabasePlayer {
       }
 
       for (var order in responseOrders) {
-        includeEntryDate(order['created_at']);
+        includeEntryDate(order['completed_at']);
         final payment = order['payment'];
         if (payment is num) revenue += payment.toDouble();
       }
@@ -466,8 +461,7 @@ class SupabasePlayer {
           now.difference(earliestEntry!).inMicroseconds /
           Duration.microsecondsPerDay /
           7;
-      final weeksOfData = elapsed.clamp(0, 4).toDouble();
-      if (weeksOfData == 0) return 0;
+      final weeksOfData = elapsed.clamp(1, 4).toDouble();
 
       return revenue / weeksOfData;
     } catch (e) {

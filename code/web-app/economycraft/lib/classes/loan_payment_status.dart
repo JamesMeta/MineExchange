@@ -14,7 +14,7 @@ enum LoanPaymentState {
   /// Nothing has been set aside for the next installment yet.
   notSet,
 
-  /// The due date has passed without the installment being covered.
+  /// The due day has ended without the installment being covered.
   overdue,
 }
 
@@ -39,10 +39,7 @@ class LoanPaymentStatus {
   factory LoanPaymentStatus.fromLoan(Loan loan, {DateTime? now}) {
     final currentTime = now ?? DateTime.now();
     final dueDate = DateTime.tryParse(loan.nextPaymentDue)?.toLocal();
-    final amountDue =
-        loan.remainingInstallments > 0
-            ? loan.currentPrincipal / loan.remainingInstallments
-            : loan.currentPrincipal;
+    final amountDue = loan.nextInstallmentDue;
 
     return LoanPaymentStatus(
       loan: loan,
@@ -62,7 +59,8 @@ class LoanPaymentStatus {
     if (loan.currentPaymentAmount >= amountDue) {
       return LoanPaymentState.paymentSet;
     }
-    if (dueDate != null && dueDate.isBefore(now)) {
+    final today = DateTime(now.year, now.month, now.day);
+    if (dueDate != null && dueDate.isBefore(today)) {
       return LoanPaymentState.overdue;
     }
     if (loan.currentPaymentAmount > 0) return LoanPaymentState.partiallySet;

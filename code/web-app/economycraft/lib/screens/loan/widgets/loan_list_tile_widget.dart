@@ -21,6 +21,7 @@ enum _LoanStatus {
   static _LoanStatus of(Loan loan) {
     if (loan.isPaidOff) return paidOff;
     if (loan.missedPayments > 0) return behind;
+    if (loan.autoPay) return onTrack;
     if (loan.currentPaymentAmount <= 0) return noPledge;
     if (loan.pledgeShortfall > _shortfallTolerance) return underPledged;
     return onTrack;
@@ -233,7 +234,7 @@ class LoanListTileWidget extends StatelessWidget {
         _buildCell(
           icon: Icons.receipt_long_outlined,
           label: 'Due this week',
-          value: '≈ ${_currencyFormat.format(loan.nextInstallmentDue)}',
+          value: _currencyFormat.format(loan.nextInstallmentDue),
         ),
         _buildCell(
           icon: Icons.savings_outlined,
@@ -321,7 +322,7 @@ class LoanListTileWidget extends StatelessWidget {
           '$missed missed payment${missed == 1 ? '' : 's'}, about '
           '${_currencyFormat.format(loan.estimatedMissedAmount)} behind. '
           'Missed payments hurt your colony\'s reputation. Open the loan to '
-          'make a payment.',
+          'check your weekly pledge.',
     );
   }
 

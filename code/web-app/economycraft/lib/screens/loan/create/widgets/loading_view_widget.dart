@@ -5,8 +5,6 @@ class LoadingViewWidget extends StatelessWidget {
   final double _loadingProgress;
   final int _loadedStepsCount;
   final bool _stepMaxWeeklyPaymentLoaded;
-  final bool _stepAssetsLoaded;
-  final bool _stepLoansLoaded;
   final bool _stepMetricsLoaded;
   final Color _accentTealLight;
   final Color _accentGreen;
@@ -17,8 +15,6 @@ class LoadingViewWidget extends StatelessWidget {
     required double loadingProgress,
     required int loadedStepsCount,
     required bool stepMaxWeeklyPaymentLoaded,
-    required bool stepAssetsLoaded,
-    required bool stepLoansLoaded,
     required bool stepMetricsLoaded,
     required Color accentTealLight,
     required Color accentGreen,
@@ -27,8 +23,6 @@ class LoadingViewWidget extends StatelessWidget {
   }) : _loadingProgress = loadingProgress,
        _loadedStepsCount = loadedStepsCount,
        _stepMaxWeeklyPaymentLoaded = stepMaxWeeklyPaymentLoaded,
-       _stepAssetsLoaded = stepAssetsLoaded,
-       _stepLoansLoaded = stepLoansLoaded,
        _stepMetricsLoaded = stepMetricsLoaded,
        _accentTealLight = accentTealLight,
        _accentGreen = accentGreen,
@@ -87,7 +81,7 @@ class LoadingViewWidget extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Illager Bank is auditing your assets, liabilities, and current market rates.',
+                'Illager Bank is auditing your income, current loans and market rates.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: Colors.grey[600]),
               ),
@@ -106,7 +100,7 @@ class LoadingViewWidget extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Step $_loadedStepsCount of 4 complete',
+                    'Step $_loadedStepsCount of 2 complete',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -131,23 +125,9 @@ class LoadingViewWidget extends StatelessWidget {
               const SizedBox(height: 16),
               _buildLoadingStepTile(
                 title: 'Borrowing Capacity',
-                subtitle: 'Calculating maximum affordable weekly payment',
+                subtitle: 'Checking your income against your current loans',
                 icon: Icons.account_balance_wallet_outlined,
                 isCompleted: _stepMaxWeeklyPaymentLoaded,
-              ),
-              const SizedBox(height: 12),
-              _buildLoadingStepTile(
-                title: 'Player Assets',
-                subtitle: 'Evaluating collateral and asset valuation',
-                icon: Icons.inventory_2_outlined,
-                isCompleted: _stepAssetsLoaded,
-              ),
-              const SizedBox(height: 12),
-              _buildLoadingStepTile(
-                title: 'Outstanding Liabilities',
-                subtitle: 'Auditing existing loans and owed debt',
-                icon: Icons.receipt_long_outlined,
-                isCompleted: _stepLoansLoaded,
               ),
               const SizedBox(height: 12),
               _buildLoadingStepTile(

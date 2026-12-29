@@ -101,7 +101,7 @@ class LoansSummaryCard extends StatelessWidget {
   List<LoanPaymentStatus> _toSortedStatuses(List<Loan> loans) {
     final statuses =
         loans
-            .where((loan) => loan.remainingInstallments > 0)
+            .where((loan) => !loan.isPaidOff)
             .map(LoanPaymentStatus.fromLoan)
             .toList();
 
