@@ -24,13 +24,11 @@ class _NavDestination {
 /// When [isCollapsible] is true it can shrink to an icon rail; when used inside
 /// a [Drawer] on narrow screens it is always shown expanded.
 class HomeNavigationBar extends StatefulWidget {
-  final Future<bool> isAdminFuture;
   final Future<Company?> colonyFuture;
   final bool isCollapsible;
 
   const HomeNavigationBar({
     super.key,
-    required this.isAdminFuture,
     required this.colonyFuture,
     this.isCollapsible = true,
   });
@@ -93,12 +91,6 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
       route: '/home/server_info',
     ),
   ];
-
-  static const _NavDestination _adminDestination = _NavDestination(
-    title: 'Admin',
-    icon: Icons.admin_panel_settings,
-    route: '/home/admin',
-  );
 
   bool _isExpanded = true;
 
@@ -174,30 +166,20 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
   // ── Destinations ──────────────────────────────────────────────────────────
 
   Widget _buildDestinationList() {
-    return FutureBuilder<bool>(
-      future: widget.isAdminFuture,
-      builder: (context, snapshot) {
-        final destinations = [
-          ..._destinations,
-          if (snapshot.data == true) _adminDestination,
-        ];
-
-        return ListView(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          children:
-              destinations
-                  .map(
-                    (destination) => _NavItem(
-                      title: destination.title,
-                      icon: destination.icon,
-                      showLabel: _showLabels,
-                      isActive: destination.route == _dashboardRoute,
-                      onTap: () => _onDestinationTapped(destination),
-                    ),
-                  )
-                  .toList(),
-        );
-      },
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      children:
+          _destinations
+              .map(
+                (destination) => _NavItem(
+                  title: destination.title,
+                  icon: destination.icon,
+                  showLabel: _showLabels,
+                  isActive: destination.route == _dashboardRoute,
+                  onTap: () => _onDestinationTapped(destination),
+                ),
+              )
+              .toList(),
     );
   }
 

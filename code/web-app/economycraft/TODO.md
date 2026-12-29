@@ -44,9 +44,11 @@ Until this is done, no tax is charged and orders don't record a colony, so the E
 - [x] Loan screen: fix `calculateUsersAvgWeeklyIncome`, which uses the removed `orders.company_id`, so the maximum loan payment can't be calculated
 - [x] James: run `schema/functions/create_loan.sql` in Supabase
 - [x] Loan screens: one weekly payment formula, and a borrowing limit that counts current loans
-- [ ] James: rerun `schema/functions/create_loan.sql` in Supabase, for the borrowing limit. The New Loan screen can't load until then
+- [x] James: rerun `schema/functions/create_loan.sql` in Supabase, for the borrowing limit. The New Loan screen can't load until then
 - [x] Loan screens and bailouts: fix the remaining bugs from the 2026-12-29 review
-- [ ] James: run `schema/functions/bail_out_loan.sql` in Supabase. Bailouts fail until then
+- [x] James: run `schema/functions/bail_out_loan.sql` in Supabase. Bailouts fail until then
+- [x] Net worth and weekly income: stop counting shares and dividends
+- [x] James: run `schema/functions/networth_history.sql` in Supabase. Until then, saved net worth points still include shares
 - [ ] Building huts: set real prices and relevance in `assets/data/blockhuts.json`
 
 ## 5. After the web app is complete

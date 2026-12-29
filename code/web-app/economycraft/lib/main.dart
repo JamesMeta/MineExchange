@@ -20,7 +20,6 @@ import 'package:economycraft/screens/market/market_screen.dart';
 import 'package:economycraft/screens/player_profile/player_profile_screen.dart';
 import 'package:economycraft/screens/colony_management/colony_management_screen.dart';
 import 'package:economycraft/screens/server_info_screen.dart';
-import 'package:economycraft/screens/admin_screen.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:economycraft/screens/out_of_date_screen.dart';
 
@@ -56,23 +55,6 @@ final GoRouter _router = GoRouter(
             return ColonyManagementScreen(
               initialColony: colony is Company ? colony : null,
             );
-          },
-        ),
-        GoRoute(
-          path: 'admin',
-          builder: (BuildContext context, GoRouterState state) {
-            return const AdminScreen();
-          },
-          redirect: (context, state) async {
-            // Check if the user has admin privileges
-            final isAdmin = await SupabaseHelper.admin.isAdmin();
-
-            // If the user is not an admin, redirect to home
-            if (!isAdmin) {
-              return '/home';
-            }
-            // If the user is an admin, allow access to the admin screen
-            return null;
           },
         ),
         GoRoute(
