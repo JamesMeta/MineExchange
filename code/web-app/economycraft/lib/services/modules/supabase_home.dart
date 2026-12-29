@@ -30,10 +30,13 @@ class SupabaseHome {
           }).toList();
 
       // add the current net worth to the history
-      final currentNetworth = await SupabaseHelper.player.getUserBalance();
-      networthHistory.add(
-        PriceVsTime(time: DateTime.now(), price: currentNetworth),
-      );
+      final currentNetworth = await SupabaseHelper.player
+          .getCurrentNetworthForUserRowId(userRowId);
+      if (currentNetworth != null) {
+        networthHistory.add(
+          PriceVsTime(time: DateTime.now(), price: currentNetworth),
+        );
+      }
 
       networthHistory.sort((a, b) => a.time.compareTo(b.time)); // Sort by time
       return networthHistory;

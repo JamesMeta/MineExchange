@@ -1,9 +1,17 @@
+import 'package:economycraft/classes/colony_roster.dart';
+import 'package:economycraft/classes/modals/company.dart';
+import 'package:economycraft/classes/price_vs_time.dart';
+import 'package:economycraft/common_widgets/base_screen_widget.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
+import 'package:economycraft/common_widgets/list_skeleton.dart';
+import 'package:economycraft/common_widgets/screen_central_body.dart';
+import 'package:economycraft/common_widgets/skeleton_shimmer.dart';
+import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
+import 'package:economycraft/screens/player_overview/widgets/colony_roster_list.dart';
 import 'package:economycraft/services/supabase_helper.dart';
-import 'package:economycraft/screens/player_overview/widgets/player_card_widget.dart';
 import 'package:flutter/material.dart';
-import 'package:economycraft/classes/modals/player.dart';
-import 'package:intl/intl.dart';
 
+/// Every colony with its owner, GDP and players.
 class PlayerOverviewScreen extends StatefulWidget {
   const PlayerOverviewScreen({super.key});
 
@@ -12,358 +20,106 @@ class PlayerOverviewScreen extends StatefulWidget {
 }
 
 class _PlayerOverviewScreenState extends State<PlayerOverviewScreen> {
-  final TextEditingController _searchController = TextEditingController();
-  String _searchQuery = '';
-  SortOption _currentSortOption = SortOption.highestNetworth;
-  List<Player> _allPlayers = [];
-  bool _isLoading = true;
+  static const double _wideLayoutBreakpoint = 1000;
+
+  late Future<List<ColonyRoster>?> _rostersFuture;
 
   @override
   void initState() {
     super.initState();
-    _loadPlayers();
+    _rostersFuture = _fetchRosters();
   }
 
-  Future<void> _loadPlayers() async {
+  void _refresh() {
     setState(() {
-      _isLoading = true;
+      _rostersFuture = _fetchRosters();
     });
-
-    try {
-      _allPlayers = await getAllPlayersNetworth();
-      _sortPlayers();
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
-  void _sortPlayers() {
-    switch (_currentSortOption) {
-      case SortOption.highestNetworth:
-        _allPlayers.sort((a, b) => b.money.compareTo(a.money));
-        break;
-      case SortOption.lowestNetworth:
-        _allPlayers.sort((a, b) => a.money.compareTo(b.money));
-        break;
-      case SortOption.alphabetical:
-        _allPlayers.sort(
-          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-        );
-        break;
-      case SortOption.reverseAlphabetical:
-        _allPlayers.sort(
-          (a, b) => b.name.toLowerCase().compareTo(a.name.toLowerCase()),
-        );
-        break;
-    }
-  }
-
-  List<Player> get _filteredPlayers {
-    if (_searchQuery.isEmpty) return _allPlayers;
-    return _allPlayers
-        .where(
-          (player) =>
-              player.name.toLowerCase().contains(_searchQuery.toLowerCase()),
-        )
-        .toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
-    final currencyFormat = NumberFormat.currency(
-      symbol: '\$',
-      decimalDigits: 2,
-    );
+    final screenSize = MediaQuery.sizeOf(context);
+    final isWide = screenSize.width >= _wideLayoutBreakpoint;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Player Overview',
-          style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
+    return BaseScreenWidget(
+      appBarTitle: const Text(
+        'Player Overview',
+        style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
+      ),
+      appBarActions: [
+        IconButton(
+          tooltip: 'Refresh',
+          icon: const Icon(Icons.refresh),
+          onPressed: _refresh,
         ),
-        centerTitle: true,
-        backgroundColor: const Color.fromARGB(255, 229, 255, 252),
-      ),
-      body: Stack(
-        children: [
-          // Background
-          Container(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage(
-                  'assets/images/background_images/quartz_background.png',
-                ),
-                fit: BoxFit.cover,
-              ),
+        const SizedBox(width: 12),
+      ],
+      child: ScreenCentralBody(
+        screenWidth: screenSize.width * (isWide ? 0.7 : 0.95),
+        screenHeight: screenSize.height * 0.8,
+        child: FutureContent<List<ColonyRoster>>(
+          future: _rostersFuture,
+          fillsHeight: true,
+          skeleton: _buildSkeleton(),
+          error: const Center(
+            child: DashboardEmptyState.error(
+              message: 'Could not load the colonies and their players.',
             ),
           ),
-          // Main Content
-          Center(
-            child: Container(
-              width: screenWidth * 0.7,
-              height: screenHeight * 0.85,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color.fromARGB(255, 189, 189, 189),
-                    blurRadius: 10,
-                    offset: Offset(0, 5),
-                  ),
-                ],
+          builder:
+              (context, rosters) => ColonyRosterList(
+                rosters: rosters,
+                loadDebts: _fetchDebts,
+                loadNetworthHistory: _fetchNetworthHistory,
               ),
-              child: Column(
-                children: [
-                  // Header
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: const BoxDecoration(
-                      color: Color.fromARGB(255, 229, 255, 252),
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(20),
-                        topRight: Radius.circular(20),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.account_balance_wallet,
-                          size: 28,
-                          color: Color.fromARGB(255, 74, 237, 217),
-                        ),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Player Networth Rankings',
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              'Total wealth of all registered players',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: Colors.grey[600],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const Spacer(),
-                        TextButton.icon(
-                          onPressed: _loadPlayers,
-                          icon: const Icon(Icons.refresh, size: 18),
-                          label: const Text('Refresh'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color.fromARGB(
-                              255,
-                              74,
-                              237,
-                              217,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Search and Sort Controls
-                  Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: TextField(
-                            controller: _searchController,
-                            decoration: InputDecoration(
-                              hintText: 'Search players...',
-                              prefixIcon: const Icon(Icons.search),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10),
-                                borderSide: const BorderSide(
-                                  color: Color.fromARGB(255, 201, 201, 201),
-                                ),
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 12,
-                                horizontal: 16,
-                              ),
-                            ),
-                            onChanged: (value) {
-                              setState(() {
-                                _searchQuery = value;
-                              });
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          flex: 2,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                color: const Color.fromARGB(255, 201, 201, 201),
-                              ),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<SortOption>(
-                                isExpanded: true,
-                                value: _currentSortOption,
-                                icon: const Icon(Icons.sort),
-                                items:
-                                    SortOption.values.map((option) {
-                                      return DropdownMenuItem<SortOption>(
-                                        value: option,
-                                        child: Text(option.displayName),
-                                      );
-                                    }).toList(),
-                                onChanged: (SortOption? newValue) {
-                                  if (newValue != null) {
-                                    setState(() {
-                                      _currentSortOption = newValue;
-                                      _sortPlayers();
-                                    });
-                                  }
-                                },
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Player List
-                  Expanded(
-                    child:
-                        _isLoading
-                            ? const Center(
-                              child: CircularProgressIndicator(
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  Color.fromARGB(255, 74, 237, 217),
-                                ),
-                              ),
-                            )
-                            : _filteredPlayers.isEmpty
-                            ? Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.sentiment_dissatisfied,
-                                    size: 60,
-                                    color: Colors.grey[400],
-                                  ),
-                                  const SizedBox(height: 16),
-                                  Text(
-                                    _searchQuery.isEmpty
-                                        ? 'No players found'
-                                        : 'No players match your search',
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                            : ListView.builder(
-                              padding: const EdgeInsets.all(16),
-                              itemCount: _filteredPlayers.length,
-                              itemBuilder: (context, index) {
-                                final player = _filteredPlayers[index];
-                                final rank = _allPlayers.indexOf(player) + 1;
-
-                                return PlayerCardWidget(
-                                  player: player,
-                                  rank: rank,
-                                  currencyFormat: currencyFormat,
-                                  index: index,
-                                  totalPlayers: _allPlayers.length,
-                                  maxWealth: _calculateTotalEconomy(),
-                                );
-                              },
-                            ),
-                  ),
-                  // Summary Footer
-                  if (!_isLoading && _allPlayers.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: const BoxDecoration(
-                        color: Color.fromARGB(255, 245, 245, 245),
-                        borderRadius: BorderRadius.only(
-                          bottomLeft: Radius.circular(20),
-                          bottomRight: Radius.circular(20),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Total Players: ${_allPlayers.length}',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(width: 24),
-                          Text(
-                            'Total Economy Value: ${currencyFormat.format(_calculateTotalEconomy())}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Color.fromARGB(255, 23, 221, 97),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  double _calculateTotalEconomy() {
-    return _allPlayers.fold(0, (sum, player) => sum + player.money);
+  Widget _buildSkeleton() {
+    return const SingleChildScrollView(
+      physics: NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.all(24),
+      child: SkeletonShimmer(
+        child: ListSkeleton(
+          rowCount: 7,
+          rowHeight: 96,
+          avatarSize: 52,
+          hasSubtitle: true,
+        ),
+      ),
+    );
   }
 
-  Future<List<Player>> getAllPlayersNetworth() async {
-    final List<Player> players = await SupabaseHelper.player.getAllPlayers();
-    players.sort((a, b) => b.money.compareTo(a.money));
-    return players;
+  // ── Data ───────────────────────────────────────────────────────────────────
+
+  /// Null if the colonies or players could not be loaded. No players counts
+  /// as a failure, because the signed-in player is always one of them.
+  Future<List<ColonyRoster>?> _fetchRosters() async {
+    final (colonies, players) =
+        await (
+          SupabaseHelper.company.getAllColonies(),
+          SupabaseHelper.player.getAllPlayers(),
+        ).wait;
+    if (colonies == null || players.isEmpty) return null;
+    return ColonyRoster.group(colonies: colonies, players: players);
   }
-}
 
-enum SortOption {
-  highestNetworth,
-  lowestNetworth,
-  alphabetical,
-  reverseAlphabetical;
+  /// What each player linked to [colony] owes on loans, by player id. Null if
+  /// it could not be loaded.
+  Future<Map<int, double>?> _fetchDebts(Company? colony) async {
+    // Debts are only loaded for players in a colony.
+    if (colony == null) return null;
 
-  String get displayName {
-    switch (this) {
-      case SortOption.highestNetworth:
-        return 'Highest Networth';
-      case SortOption.lowestNetworth:
-        return 'Lowest Networth';
-      case SortOption.alphabetical:
-        return 'A to Z';
-      case SortOption.reverseAlphabetical:
-        return 'Z to A';
-    }
+    final citizens = await SupabaseHelper.company.getColonyCitizens(colony.id);
+    if (citizens == null) return null;
+    return {
+      for (final citizen in citizens) citizen.player.id: citizen.totalDebt,
+    };
+  }
+
+  Future<List<PriceVsTime>> _fetchNetworthHistory(int playerId) {
+    return SupabaseHelper.player.getNetworthvsTimeForUserRowId(playerId);
   }
 }
