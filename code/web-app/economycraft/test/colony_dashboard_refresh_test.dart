@@ -16,14 +16,19 @@ import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/modals/reputation_event.dart';
 import 'package:economycraft/classes/modals/tariff.dart';
 import 'package:economycraft/screens/colony_management/colony_section.dart';
+import 'package:economycraft/screens/colony_management/widgets/citizens/colony_citizens_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_dashboard.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_header_card.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_section_nav.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/colony_economy_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/economy_range_bar.dart';
+import 'package:economycraft/screens/colony_management/widgets/policy/colony_policy_section.dart';
+import 'package:economycraft/screens/colony_management/widgets/policy/policy_history_card.dart';
 import 'package:economycraft/screens/colony_management/widgets/settings/colony_settings_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 Company _colony({required int reputation, String name = 'Oakvale'}) =>
     Company.fromMap({
@@ -37,6 +42,8 @@ Company _colony({required int reputation, String name = 'Oakvale'}) =>
 class _FakeLoader extends ColonyOverviewLoader {
   final List<Completer<Company?>> pending = [];
   int historyFetches = 0;
+  int citizenFetches = 0;
+  int policyFetches = 0;
 
   @override
   Future<Company?> fetchColony() {
@@ -69,7 +76,10 @@ class _FakeLoader extends ColonyOverviewLoader {
   Future<List<ColonyPolicyEvent>?> fetchPolicyEvents(
     int colonyId, {
     DateTime? sinceDay,
-  }) async => [];
+  }) async {
+    policyFetches++;
+    return [];
+  }
 
   @override
   Future<List<ReputationEvent>?> fetchReputation(
@@ -78,7 +88,10 @@ class _FakeLoader extends ColonyOverviewLoader {
   }) async => [];
 
   @override
-  Future<List<ColonyCitizen>?> fetchCitizens(int colonyId) async => [];
+  Future<List<ColonyCitizen>?> fetchCitizens(int colonyId) async {
+    citizenFetches++;
+    return [];
+  }
 
   @override
   Future<List<Loan>?> fetchOwnerLoans() async => [];
@@ -98,6 +111,21 @@ class _FakeLoader extends ColonyOverviewLoader {
 
 void main() {
   late _FakeLoader loader;
+
+  // Citizens and Policy call Supabase themselves. Nothing listens at this
+  // address, so their requests fail and they show their error states.
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
+      url: 'http://127.0.0.1:1',
+      anonKey: 'test',
+      authOptions: const FlutterAuthClientOptions(
+        localStorage: EmptyLocalStorage(),
+        autoRefreshToken: false,
+        detectSessionInUri: false,
+      ),
+    );
+  });
 
   Future<void> pumpDashboard(
     WidgetTester tester, {
@@ -219,5 +247,98 @@ void main() {
     loader.pending.single.complete(_colony(reputation: 140));
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
+  });
+
+  /// Changes each time the Citizens tab loads its citizens.
+  Future<Object?>? citizensLoad(WidgetTester tester) =>
+      tester
+          .widget<FutureBuilder<Object?>>(
+            find
+                .descendant(
+                  of: find.byType(ColonyCitizensSection, skipOffstage: false),
+                  matching: find.byWidgetPredicate(
+                    (widget) => widget is FutureBuilder,
+                    skipOffstage: false,
+                  ),
+                  skipOffstage: false,
+                )
+                .first,
+          )
+          .future;
+
+  int historyRevision(WidgetTester tester) =>
+      tester
+          .widget<PolicyHistoryCard>(
+            find.byType(PolicyHistoryCard, skipOffstage: false),
+          )
+          .revision;
+
+  for (final (change, section) in [
+    ('a bailout', ColonySection.citizens),
+    ('a new citizen', ColonySection.settings),
+  ]) {
+    testWidgets('$change reloads the sections already open', (tester) async {
+      await pumpDashboard(tester, refreshOnOpen: false);
+      await open(tester, ColonySection.citizens);
+      await open(tester, ColonySection.economy);
+      await open(tester, ColonySection.policy);
+      await open(tester, section);
+      final citizensBefore = citizensLoad(tester);
+      final economyBefore = loader.citizenFetches;
+      final historyBefore = historyRevision(tester);
+      expect(loader.pending, isEmpty);
+
+      if (section == ColonySection.citizens) {
+        tester
+            .widget<ColonyCitizensSection>(find.byType(ColonyCitizensSection))
+            .onCitizensChanged();
+      } else {
+        // Without a new population, as when the recount fails.
+        tester
+            .widget<ColonySettingsSection>(find.byType(ColonySettingsSection))
+            .onCitizenAdded();
+      }
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(citizensLoad(tester), isNot(same(citizensBefore)));
+      expect(loader.citizenFetches, economyBefore + 1);
+      expect(historyRevision(tester), historyBefore + 1);
+      expect(loader.pending, hasLength(1));
+    });
+  }
+
+  testWidgets('a citizen change does not load sections never opened', (
+    tester,
+  ) async {
+    await pumpDashboard(tester, refreshOnOpen: false);
+    await open(tester, ColonySection.settings);
+    // The Overview loads them too, for its alerts.
+    final fetchesBefore = loader.citizenFetches;
+    tester
+        .widget<ColonySettingsSection>(find.byType(ColonySettingsSection))
+        .onCitizenAdded();
+    await tester.pump(const Duration(seconds: 1));
+    expect(loader.citizenFetches, fetchesBefore);
+    expect(
+      find.byType(ColonyCitizensSection, skipOffstage: false),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a policy change reloads the Economy charts, not its debt', (
+    tester,
+  ) async {
+    await pumpDashboard(tester, refreshOnOpen: false);
+    await open(tester, ColonySection.economy);
+    await open(tester, ColonySection.policy);
+    final policyBefore = loader.policyFetches;
+    final citizensBefore = loader.citizenFetches;
+
+    tester
+        .widget<ColonyPolicySection>(find.byType(ColonyPolicySection))
+        .onPolicyLogged();
+    await tester.pump(const Duration(seconds: 1));
+    expect(loader.policyFetches, policyBefore + 1);
+    expect(loader.citizenFetches, citizensBefore);
   });
 }

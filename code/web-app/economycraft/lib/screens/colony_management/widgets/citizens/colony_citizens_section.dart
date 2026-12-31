@@ -30,7 +30,19 @@ import 'package:go_router/go_router.dart';
 class ColonyCitizensSection extends StatefulWidget {
   final Company colony;
 
-  const ColonyCitizensSection({super.key, required this.colony});
+  /// Goes up when a citizen is added or bailed out, in any section, which
+  /// reloads this one.
+  final int citizenRevision;
+
+  /// Called after a bailout. Expected to raise [citizenRevision].
+  final VoidCallback onCitizensChanged;
+
+  const ColonyCitizensSection({
+    super.key,
+    required this.colony,
+    required this.citizenRevision,
+    required this.onCitizensChanged,
+  });
 
   @override
   State<ColonyCitizensSection> createState() => _ColonyCitizensSectionState();
@@ -53,13 +65,10 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection>
     _citizensFuture = _fetchCitizens();
   }
 
-  /// Adding a citizen in Settings changes the population, so reload then.
   @override
   void didUpdateWidget(covariant ColonyCitizensSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.colony.population != widget.colony.population) {
-      _refresh();
-    }
+    if (oldWidget.citizenRevision != widget.citizenRevision) _refresh();
   }
 
   @override
@@ -216,7 +225,7 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection>
   // ── Bailouts ───────────────────────────────────────────────────────────────
 
   /// Opens the bailout dialog for one of a citizen's loans. On success,
-  /// confirms it and reloads the citizens so the table and panel update.
+  /// confirms it and reports it, so every section showing citizens reloads.
   Future<bool> _openBailoutDialog(ColonyCitizen citizen, Loan loan) async {
     final result = await showDialog<BailoutResult>(
       context: context,
@@ -238,7 +247,7 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection>
       case BailoutResult.assumed:
         _showLoanAssumedSnackbar(name);
     }
-    _refresh();
+    widget.onCitizensChanged();
     return true;
   }
 

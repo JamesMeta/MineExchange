@@ -55,6 +55,14 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
   /// used: it could put the old value back.
   int _colonyEdits = 0;
 
+  /// Goes up when a citizen is added or bailed out, so that the opened
+  /// sections showing citizens, their debt or bailouts reload.
+  int _citizenRevision = 0;
+
+  /// Goes up when a tax or tariff change is logged, so that an opened Economy
+  /// section marks it on its charts.
+  int _policyRevision = 0;
+
   late Future<ColonyGdpChange?> _gdpChangeFuture;
 
   @override
@@ -157,9 +165,15 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
         onOpenSection: _selectSection,
         loader: widget.loader,
       ),
-      ColonySection.citizens => ColonyCitizensSection(colony: _colony),
+      ColonySection.citizens => ColonyCitizensSection(
+        colony: _colony,
+        citizenRevision: _citizenRevision,
+        onCitizensChanged: _onCitizensChanged,
+      ),
       ColonySection.economy => ColonyEconomySection(
         colony: _colony,
+        citizenRevision: _citizenRevision,
+        policyRevision: _policyRevision,
         gdpChangeFuture: _gdpChangeFuture,
         onOpenSection: _selectSection,
         onRefresh: _refreshFigures,
@@ -169,8 +183,10 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
       ColonySection.marketing => ColonyMarketingSection(colony: _colony),
       ColonySection.policy => ColonyPolicySection(
         colony: _colony,
+        citizenRevision: _citizenRevision,
         onTaxRateChanged:
             (rate) => _updateColony((colony) => colony.taxRate = rate),
+        onPolicyLogged: _onPolicyLogged,
       ),
       ColonySection.settings => ColonySettingsSection(
         colony: _colony,
@@ -180,6 +196,7 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
         onPopulationChanged:
             (population) =>
                 _updateColony((colony) => colony.population = population),
+        onCitizenAdded: _onCitizensChanged,
       ),
     };
   }
@@ -195,6 +212,17 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
       _colonyEdits++;
       applyEdit(_colony);
     });
+  }
+
+  void _onPolicyLogged() {
+    if (!mounted) return;
+    setState(() => _policyRevision++);
+  }
+
+  void _onCitizensChanged() {
+    if (!mounted) return;
+    setState(() => _citizenRevision++);
+    _refreshFigures();
   }
 
   // ── Data ───────────────────────────────────────────────────────────────────

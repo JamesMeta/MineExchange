@@ -29,6 +29,14 @@ import 'package:flutter/material.dart';
 class ColonyEconomySection extends StatefulWidget {
   final Company colony;
 
+  /// Goes up when a citizen is added or bailed out, in any section, which
+  /// reloads this one.
+  final int citizenRevision;
+
+  /// Goes up when a tax or tariff change is logged, which reloads the charts
+  /// so they mark it.
+  final int policyRevision;
+
   /// Loaded by the dashboard, which also passes it to the Overview.
   final Future<ColonyGdpChange?> gdpChangeFuture;
 
@@ -42,6 +50,8 @@ class ColonyEconomySection extends StatefulWidget {
   const ColonyEconomySection({
     super.key,
     required this.colony,
+    required this.citizenRevision,
+    required this.policyRevision,
     required this.gdpChangeFuture,
     required this.onOpenSection,
     required this.onRefresh,
@@ -76,6 +86,15 @@ class _ColonyEconomySectionState extends State<ColonyEconomySection> {
     super.initState();
     _loadRange();
     _loadDebt();
+  }
+
+  @override
+  void didUpdateWidget(covariant ColonyEconomySection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final citizensChanged = oldWidget.citizenRevision != widget.citizenRevision;
+    final policyChanged = oldWidget.policyRevision != widget.policyRevision;
+    if (citizensChanged || policyChanged) _loadRange();
+    if (citizensChanged) _loadDebt();
   }
 
   @override
