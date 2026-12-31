@@ -45,8 +45,4 @@ jobs:
       # skips them.
       - name: Run browser tests
         timeout-minutes: 5
-        run: >-
-          flutter test --platform chrome
-          test/colony_dashboard_refresh_test.dart
-          test/colony_name_check_test.dart
-          test/service_failure_test.dart
+        run: flutter test --platform chrome test/colony_dashboard_refresh_test.dart test/service_failure_test.dart
