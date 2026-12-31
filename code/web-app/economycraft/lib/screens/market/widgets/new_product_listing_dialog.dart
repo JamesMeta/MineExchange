@@ -11,14 +11,19 @@ class _MarketItemInsights {
   final double? lastSoldPrice;
   final double? lowestListedPrice;
 
+  /// Whether the listings to find [lowestListedPrice] in failed to load.
+  final bool listingsFailed;
+
   const _MarketItemInsights({
     required this.lastSoldPrice,
     required this.lowestListedPrice,
+    required this.listingsFailed,
   });
 }
 
 class NewProductListingDialog extends StatefulWidget {
-  final Future<List<MarketItem>> validMarketItems;
+  /// Resolves to null if the items could not be loaded.
+  final Future<List<MarketItem>?> validMarketItems;
   final bool initialIsSell;
 
   const NewProductListingDialog({
@@ -95,13 +100,13 @@ class _NewProductListingDialogState extends State<NewProductListingDialog> {
     ]);
 
     final history = results[0] as List<PriceVsTime>;
-    final allProducts = results[1] as List<Product>;
+    final allProducts = results[1] as List<Product>?;
 
     final double? lastSoldPrice =
         history.isNotEmpty ? history.last.price : null;
 
     double? lowestListedPrice;
-    for (final product in allProducts) {
+    for (final product in allProducts ?? const <Product>[]) {
       if (product.marketItem.id == item.id &&
           product.canBeOrdered &&
           product.isSell &&
@@ -115,6 +120,7 @@ class _NewProductListingDialogState extends State<NewProductListingDialog> {
     return _MarketItemInsights(
       lastSoldPrice: lastSoldPrice,
       lowestListedPrice: lowestListedPrice,
+      listingsFailed: allProducts == null,
     );
   }
 
@@ -679,22 +685,23 @@ class _NewProductListingDialogState extends State<NewProductListingDialog> {
           const SizedBox(height: 10),
           SizedBox(
             height: 180,
-            child: FutureBuilder<List<MarketItem>>(
+            child: FutureBuilder<List<MarketItem>?>(
               future: widget.validMarketItems,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return _buildMarketItemsShimmer();
                 }
-                if (snapshot.hasError) {
+                final allItems = snapshot.data;
+                if (allItems == null) {
                   return Center(
                     child: Text(
-                      'Error loading market items',
+                      'Could not load the items. Close this window and try '
+                      'again.',
                       style: TextStyle(fontSize: 13, color: Colors.red[700]),
                     ),
                   );
                 }
 
-                final allItems = snapshot.data ?? [];
                 final filtered =
                     allItems.where((item) {
                       if (_itemSearchQuery.isEmpty) return true;
@@ -858,7 +865,10 @@ class _NewProductListingDialogState extends State<NewProductListingDialog> {
                     icon: Icons.trending_down,
                     isLoading: isLoading,
                     price: insights?.lowestListedPrice,
-                    emptyText: 'No active listings',
+                    emptyText:
+                        insights?.listingsFailed == true
+                            ? 'Could not load'
+                            : 'No active listings',
                   ),
                 ),
               ],

@@ -3,6 +3,8 @@ import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/common_widgets/base_screen_widget.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
+import 'package:economycraft/common_widgets/load_error_message.dart';
 import 'package:economycraft/common_widgets/screen_central_body.dart';
 import 'package:economycraft/screens/market/widgets/buy_product_dialog_widget.dart';
 import 'package:economycraft/screens/market/widgets/buy_product_list_tile_widget.dart';
@@ -32,8 +34,8 @@ class MarketScreen extends StatefulWidget {
 }
 
 class _MarketScreenState extends State<MarketScreen> with SnackbarService {
-  late Future<_MarketData> _marketDataFuture;
-  late Future<double> _balanceFuture;
+  late Future<_MarketData?> _marketDataFuture;
+  late Future<double?> _balanceFuture;
   late Future<List<MarketItem>?> _validMarketItemsFuture;
 
   final TextEditingController _searchController = TextEditingController();
@@ -67,14 +69,15 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
 
   // ── Data Loading ───────────────────────────────────────────────────────────
 
-  Future<_MarketData> _fetchMarketData() async {
-    final results = await Future.wait([
-      SupabaseHelper.product.getAllProducts(),
-      SupabaseHelper.inventory.getUserInventory(),
-    ]);
-
-    final products = results[0] as List<Product>;
-    final inventory = (results[1] as List<InventoryItem>?) ?? [];
+  /// Null if the listings or the player's inventory could not be loaded.
+  /// Without the inventory, sellers would be told they own nothing.
+  Future<_MarketData?> _fetchMarketData() async {
+    final (products, inventory) =
+        await (
+          SupabaseHelper.product.getAllProducts(),
+          SupabaseHelper.inventory.getUserInventory(),
+        ).wait;
+    if (products == null || inventory == null) return null;
 
     return _MarketData(
       products: products,
@@ -82,7 +85,7 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
     );
   }
 
-  Future<double> _fetchUserBalance() async {
+  Future<double?> _fetchUserBalance() async {
     final balance = await SupabaseHelper.player.getUserBalance();
     if (mounted) {
       setState(() {
@@ -146,14 +149,17 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
     if (_isOpeningNewListing) return;
     _isOpeningNewListing = true;
 
+    // Load the items again if they failed to load earlier.
+    _validMarketItemsFuture = _validMarketItemsFuture.then(
+      (items) async => items ?? await _fetchValidMarketItems(),
+    );
+
     try {
       final created = await showDialog<bool?>(
         context: context,
         builder:
             (context) => NewProductListingDialog(
-              validMarketItems: _validMarketItemsFuture.then(
-                (items) => items ?? <MarketItem>[],
-              ),
+              validMarketItems: _validMarketItemsFuture,
               initialIsSell: _showSellListings,
             ),
       );
@@ -305,7 +311,7 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
         if (product.isSell) {
           return SellProductDialogWidget(
             product: product,
-            userBalance: _userBalance ?? 0.0,
+            userBalance: _userBalance,
             userBalanceFuture: _balanceFuture,
           );
         }
@@ -514,7 +520,7 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
                 'Your Balance',
                 style: TextStyle(fontSize: 10, color: Colors.grey[600]),
               ),
-              FutureBuilder<double>(
+              FutureBuilder<double?>(
                 future: _balanceFuture,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
@@ -532,7 +538,8 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
                       ),
                     );
                   }
-                  if (snapshot.hasError) {
+                  final balance = snapshot.data;
+                  if (balance == null) {
                     return const Text(
                       'Unavailable',
                       style: TextStyle(
@@ -543,7 +550,7 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
                     );
                   }
                   return Text(
-                    formatMarketCurrency(snapshot.data ?? 0.0),
+                    formatMarketCurrency(balance),
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -671,18 +678,18 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
   // ── Listing Content ────────────────────────────────────────────────────────
 
   Widget _buildListingContent() {
-    return FutureBuilder<_MarketData>(
+    return FutureContent<_MarketData>(
       future: _marketDataFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return _buildLoadingShimmer();
-        }
-        if (snapshot.hasError) {
-          return _buildErrorState(snapshot.error.toString());
-        }
-
-        final marketData = snapshot.data;
-        if (marketData == null || marketData.products.isEmpty) {
+      fillsHeight: true,
+      skeleton: _buildLoadingShimmer(),
+      error: Center(
+        child: LoadErrorMessage(
+          message: 'Could not load the market.',
+          onRetry: _refreshData,
+        ),
+      ),
+      builder: (context, marketData) {
+        if (marketData.products.isEmpty) {
           return _buildEmptyState(hasSearch: false);
         }
 
@@ -753,38 +760,6 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
                       ),
                     ),
                   ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildErrorState(String error) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.error_outline, color: Colors.red, size: 56),
-          const SizedBox(height: 12),
-          const Text(
-            'Error loading market listings',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            error,
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: _isRefreshing ? null : _refreshData,
-            icon: const Icon(Icons.refresh, size: 18),
-            label: const Text('Retry'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _activeDark,
-              foregroundColor: Colors.white,
             ),
           ),
         ],

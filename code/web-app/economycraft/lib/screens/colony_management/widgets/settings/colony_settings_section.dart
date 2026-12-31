@@ -1,3 +1,4 @@
+import 'package:economycraft/classes/colony_rename_result.dart';
 import 'package:economycraft/classes/modals/ai_type.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/player.dart';
@@ -83,17 +84,22 @@ class ColonySettingsSection extends StatelessWidget {
 
   // ── Data ───────────────────────────────────────────────────────────────────
 
-  /// Returns false if the name is taken. updateCompanyName doesn't report
-  /// failures, so a successful availability check counts as success.
-  Future<bool> _renameColony(String newName) async {
+  /// Saves the new name if no other colony has it.
+  Future<ColonyRenameResult> _renameColony(String newName) async {
     final isAvailable = await SupabaseHelper.company.checkForCompanyName(
       newName,
     );
-    if (!isAvailable) return false;
+    if (isAvailable == null) return ColonyRenameResult.failed;
+    if (!isAvailable) return ColonyRenameResult.nameTaken;
 
-    await SupabaseHelper.company.updateCompanyName(colony.id, newName);
+    final saved = await SupabaseHelper.company.updateCompanyName(
+      colony.id,
+      newName,
+    );
+    if (!saved) return ColonyRenameResult.failed;
+
     onNameChanged(newName);
-    return true;
+    return ColonyRenameResult.renamed;
   }
 
   Future<String?> _changeAvatar() async {
@@ -108,7 +114,7 @@ class ColonySettingsSection extends StatelessWidget {
     return SupabaseHelper.company.getAiTypes();
   }
 
-  Future<bool> _isCitizenNameAvailable(String name) {
+  Future<bool?> _isCitizenNameAvailable(String name) {
     return SupabaseHelper.company.isCitizenNameAvailable(name);
   }
 

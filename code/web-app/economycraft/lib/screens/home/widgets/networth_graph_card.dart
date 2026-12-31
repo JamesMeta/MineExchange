@@ -2,6 +2,7 @@ import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
 import 'package:economycraft/common_widgets/future_content.dart';
+import 'package:economycraft/common_widgets/load_error_message.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_loading_placeholder.dart';
 import 'package:economycraft/themes/app_colors.dart';
@@ -32,9 +33,14 @@ enum _NetworthTimeRange {
 /// Large block plotting the player's networth over time, with a selectable
 /// time range and the change across that range.
 class NetworthGraphCard extends StatefulWidget {
-  final Future<List<PriceVsTime>> networthFuture;
+  final Future<List<PriceVsTime>?> networthFuture;
+  final VoidCallback onRetry;
 
-  const NetworthGraphCard({super.key, required this.networthFuture});
+  const NetworthGraphCard({
+    super.key,
+    required this.networthFuture,
+    required this.onRetry,
+  });
 
   @override
   State<NetworthGraphCard> createState() => _NetworthGraphCardState();
@@ -64,8 +70,9 @@ class _NetworthGraphCardState extends State<NetworthGraphCard> {
       child: FutureContent<List<PriceVsTime>>(
         future: widget.networthFuture,
         skeleton: const DashboardLoadingPlaceholder(height: _chartHeight),
-        error: const DashboardEmptyState.error(
+        error: LoadErrorMessage(
           message: 'Could not load your net worth history.',
+          onRetry: widget.onRetry,
         ),
         builder: (context, history) {
           final data = _applyTimeRange(history);

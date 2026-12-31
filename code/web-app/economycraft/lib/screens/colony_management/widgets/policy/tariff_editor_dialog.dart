@@ -2,6 +2,7 @@ import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/tariff.dart';
 import 'package:economycraft/common_widgets/form_skeleton.dart';
 import 'package:economycraft/common_widgets/future_content.dart';
+import 'package:economycraft/common_widgets/load_error_message.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/colony_picker_grid.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/policy_help_content.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/policy_help_link.dart';
@@ -27,7 +28,8 @@ class TariffEditorDialog extends StatefulWidget {
   /// The tariff being edited, or null when placing a new one.
   final Tariff? existingTariff;
 
-  final Future<List<Company>> Function() loadColonies;
+  /// Resolves to null if the colonies could not be loaded.
+  final Future<List<Company>?> Function() loadColonies;
   final Set<int> excludedColonyIds;
 
   /// Saves [rate] on [target]. Resolves to false if it failed.
@@ -52,7 +54,7 @@ class _TariffEditorDialogState extends State<TariffEditorDialog> {
     decimalDigits: 1,
   );
 
-  late final Future<List<Company>>? _coloniesFuture;
+  late Future<List<Company>?>? _coloniesFuture;
   TariffTarget? _target;
   late double _rate;
   bool _isSaving = false;
@@ -94,6 +96,12 @@ class _TariffEditorDialogState extends State<TariffEditorDialog> {
     setState(() {
       _isSaving = false;
       _saveError = 'The tariff could not be saved. Please try again.';
+    });
+  }
+
+  void _retryColonies() {
+    setState(() {
+      _coloniesFuture = widget.loadColonies();
     });
   }
 
@@ -239,7 +247,10 @@ class _TariffEditorDialogState extends State<TariffEditorDialog> {
       future: _coloniesFuture!,
       // The picker's search box and grid.
       skeleton: const FormSkeleton(blockHeights: [40, 280]),
-      error: noColonies,
+      error: LoadErrorMessage(
+        message: 'Could not load the other colonies.',
+        onRetry: _retryColonies,
+      ),
       builder: (context, allColonies) {
         final colonies =
             allColonies

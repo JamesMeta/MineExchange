@@ -969,7 +969,7 @@ class _ShoppingCartScreenState extends State<ShoppingCartScreen> {
 
     // Check if the user can afford the order
     double total = _calculateSubtotal();
-    double balance = await SupabaseHelper.player.getUserBalance();
+    double balance = await SupabaseHelper.player.getUserBalance() ?? 0.0;
     bool canAfford = total <= balance;
     if (!canAfford) {
       if (!mounted) return;

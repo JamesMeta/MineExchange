@@ -1,5 +1,5 @@
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
-import 'package:economycraft/classes/modals/company.dart';
+import 'package:economycraft/classes/owned_colony.dart';
 import 'package:economycraft/common_widgets/confirmation_dialog_widget.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:economycraft/themes/app_colors.dart';
@@ -24,7 +24,7 @@ class _NavDestination {
 /// When [isCollapsible] is true it can shrink to an icon rail; when used inside
 /// a [Drawer] on narrow screens it is always shown expanded.
 class HomeNavigationBar extends StatefulWidget {
-  final Future<Company?> colonyFuture;
+  final Future<OwnedColony?> colonyFuture;
   final bool isCollapsible;
 
   const HomeNavigationBar({
@@ -209,9 +209,17 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
     }
 
     // The colony route needs the player's colony passed as `extra`.
-    final colony = await widget.colonyFuture;
+    final owned = await widget.colonyFuture;
     if (!mounted) return;
 
+    if (owned == null) {
+      showErrorSnackbar(
+        context,
+        'Could not load your colony. Refresh the dashboard and try again.',
+      );
+      return;
+    }
+    final colony = owned.colony;
     if (colony == null) {
       showInfoSnackbar(context, 'You do not own a colony yet.');
       return;

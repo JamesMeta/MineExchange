@@ -10,7 +10,9 @@ import 'package:flutter/material.dart';
 /// Pops the created [Player], or nothing if cancelled.
 class AddCitizenDialog extends StatefulWidget {
   final Future<List<AiType>> Function() loadJobs;
-  final Future<bool> Function(String name) isNameAvailable;
+
+  /// Resolves to null if the name could not be checked.
+  final Future<bool?> Function(String name) isNameAvailable;
   final Future<Player?> Function(AiType job, String? name) onAddCitizen;
 
   const AddCitizenDialog({
@@ -68,13 +70,19 @@ class _AddCitizenDialogState extends State<AddCitizenDialog> {
 
     setState(() => _isSubmitting = true);
 
-    if (name.isNotEmpty && !await widget.isNameAvailable(name)) {
+    if (name.isNotEmpty) {
+      final isAvailable = await widget.isNameAvailable(name);
       if (!mounted) return;
-      setState(() {
-        _isSubmitting = false;
-        _nameError = 'That name is already taken.';
-      });
-      return;
+      if (isAvailable != true) {
+        setState(() {
+          _isSubmitting = false;
+          _nameError =
+              isAvailable == null
+                  ? 'Could not check that name. Please try again.'
+                  : 'That name is already taken.';
+        });
+        return;
+      }
     }
 
     final citizen = await widget.onAddCitizen(job, name.isEmpty ? null : name);

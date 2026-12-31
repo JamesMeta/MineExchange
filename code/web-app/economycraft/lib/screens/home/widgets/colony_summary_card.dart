@@ -1,6 +1,8 @@
 import 'package:economycraft/classes/modals/company.dart';
+import 'package:economycraft/classes/owned_colony.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
-import 'package:economycraft/common_widgets/reloading_fade.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
+import 'package:economycraft/common_widgets/load_error_message.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_loading_placeholder.dart';
 import 'package:economycraft/themes/app_colors.dart';
@@ -10,12 +12,14 @@ import 'package:intl/intl.dart';
 /// Medium block summarising the player's colony: avatar, name, population,
 /// reputation and evaluation.
 class ColonySummaryCard extends StatelessWidget {
-  final Future<Company?> colonyFuture;
+  final Future<OwnedColony?> colonyFuture;
+  final VoidCallback onRetry;
   final ValueChanged<Company> onViewColony;
 
   const ColonySummaryCard({
     super.key,
     required this.colonyFuture,
+    required this.onRetry,
     required this.onViewColony,
   });
 
@@ -27,40 +31,31 @@ class ColonySummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Company?>(
+    return FutureBuilder<OwnedColony?>(
       future: colonyFuture,
       builder: (context, snapshot) {
-        final colony = snapshot.data;
+        final colony = snapshot.data?.colony;
         return DashboardCard(
           title: 'My Colony',
           icon: Icons.castle,
           colorTheme: AppColorThemes.warning,
           actionLabel: colony == null ? null : 'Manage',
           onActionPressed: colony == null ? null : () => onViewColony(colony),
-          child: ReloadingFade(
-            isReloading:
-                colony != null &&
-                snapshot.connectionState == ConnectionState.waiting,
-            child: _buildBody(snapshot),
+          child: FutureContent<OwnedColony>(
+            future: colonyFuture,
+            skeleton: const DashboardLoadingPlaceholder(height: 200),
+            error: LoadErrorMessage(
+              message: 'Could not load your colony.',
+              onRetry: onRetry,
+            ),
+            builder: (context, owned) => _buildBody(owned.colony),
           ),
         );
       },
     );
   }
 
-  Widget _buildBody(AsyncSnapshot<Company?> snapshot) {
-    // While reloading, the old colony stays up until the new one arrives.
-    if (snapshot.connectionState == ConnectionState.waiting &&
-        !snapshot.hasData) {
-      return const DashboardLoadingPlaceholder(height: 200);
-    }
-    if (snapshot.hasError) {
-      return const DashboardEmptyState.error(
-        message: 'Could not load your colony.',
-      );
-    }
-
-    final colony = snapshot.data;
+  Widget _buildBody(Company? colony) {
     if (colony == null) {
       return const DashboardEmptyState(
         icon: Icons.castle_outlined,

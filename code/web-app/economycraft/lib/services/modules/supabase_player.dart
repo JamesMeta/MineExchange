@@ -78,10 +78,11 @@ class SupabasePlayer {
         });
   }
 
-  Future<double> getUserBalance() async {
+  /// The player's cash, or null if it could not be loaded.
+  Future<double?> getUserBalance() async {
     final user = _client.auth.currentUser;
     if (user == null) {
-      return 0.0;
+      return null;
     }
 
     try {
@@ -92,13 +93,10 @@ class SupabasePlayer {
               .eq('user_id', user.id)
               .limit(1)
               .single();
-      if (response.isEmpty) {
-        return 0.0;
-      }
-      return response['money']?.toDouble() ?? 0.0;
+      return (response['money'] as num?)?.toDouble() ?? 0.0;
     } catch (e) {
       developer.log('Error fetching user balance: $e');
-      return 0.0;
+      return null;
     }
   }
 

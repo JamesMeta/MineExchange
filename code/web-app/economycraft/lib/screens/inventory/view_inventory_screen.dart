@@ -1,6 +1,7 @@
 import 'package:economycraft/classes/modals/inventory_item.dart';
-import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/common_widgets/base_screen_widget.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
+import 'package:economycraft/common_widgets/load_error_message.dart';
 import 'package:economycraft/common_widgets/screen_central_body.dart';
 import 'package:economycraft/screens/inventory/widgets/inventory_item_grid_tile.dart';
 import 'package:economycraft/screens/inventory/widgets/widgets/inventory_item_dialog_widget.dart';
@@ -143,22 +144,21 @@ class _ViewInventoryScreenState extends State<ViewInventoryScreen> {
   // ── Inventory Grid ────────────────────────────────────────────────────────
 
   Widget _buildInventoryGrid() {
-    return FutureBuilder<List<InventoryItem>?>(
+    return FutureContent<List<InventoryItem>>(
       future: _inventoryItems,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return _buildLoadingState();
-        } else if (snapshot.hasError) {
-          return _buildErrorState(snapshot.error.toString());
-        } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-          return _buildEmptyState();
-        }
+      fillsHeight: true,
+      skeleton: _buildLoadingState(),
+      error: Center(
+        child: LoadErrorMessage(
+          message: 'Could not load your inventory.',
+          onRetry: _refreshInventoryItems,
+        ),
+      ),
+      builder: (context, items) {
+        if (items.isEmpty) return _buildEmptyState();
 
-        final filteredItems = _filterItems(snapshot.data!);
-
-        if (filteredItems.isEmpty) {
-          return _buildNoResultsState();
-        }
+        final filteredItems = _filterItems(items);
+        if (filteredItems.isEmpty) return _buildNoResultsState();
 
         return _buildGridView(filteredItems);
       },
@@ -190,21 +190,6 @@ class _ViewInventoryScreenState extends State<ViewInventoryScreen> {
     return const Center(
       child: CircularProgressIndicator(
         valueColor: AlwaysStoppedAnimation<Color>(_accentTeal),
-      ),
-    );
-  }
-
-  Widget _buildErrorState(String error) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.error_outline, color: Colors.red, size: 60),
-          const SizedBox(height: 16),
-          const Text('Error loading inventory', style: TextStyle(fontSize: 16)),
-          const SizedBox(height: 8),
-          Text(error, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-        ],
       ),
     );
   }

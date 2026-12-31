@@ -2,6 +2,7 @@ import 'package:economycraft/classes/loan_payment_status.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
 import 'package:economycraft/common_widgets/future_content.dart';
+import 'package:economycraft/common_widgets/load_error_message.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_loading_placeholder.dart';
 import 'package:economycraft/screens/home/widgets/loan_status_tile.dart';
@@ -12,6 +13,7 @@ import 'package:flutter/material.dart';
 /// are already covered for their next installment.
 class LoansSummaryCard extends StatelessWidget {
   final Future<List<Loan>?> loansFuture;
+  final VoidCallback onRetry;
   final VoidCallback onViewAllLoans;
   final VoidCallback onCreateLoan;
   final ValueChanged<Loan> onViewLoan;
@@ -19,6 +21,7 @@ class LoansSummaryCard extends StatelessWidget {
   const LoansSummaryCard({
     super.key,
     required this.loansFuture,
+    required this.onRetry,
     required this.onViewAllLoans,
     required this.onCreateLoan,
     required this.onViewLoan,
@@ -35,8 +38,9 @@ class LoansSummaryCard extends StatelessWidget {
       child: FutureContent<List<Loan>>(
         future: loansFuture,
         skeleton: const DashboardLoadingPlaceholder(height: 160),
-        error: const DashboardEmptyState.error(
+        error: LoadErrorMessage(
           message: 'Could not load your loans.',
+          onRetry: onRetry,
         ),
         builder: (context, loans) => _buildContent(_toSortedStatuses(loans)),
       ),

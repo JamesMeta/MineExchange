@@ -93,25 +93,29 @@ class SupabaseOrder {
     }
   }
 
-  /// Orders the current player placed (player is the buyer).
-  Future<List<Order>> getOrdersUserIsBuyer() async {
+  /// Orders the current player placed (player is the buyer), or null
+  /// if they could not be loaded.
+  Future<List<Order>?> getOrdersUserIsBuyer() async {
     try {
       final userRowId = await SupabaseHelper.player.getPlayerId();
+      if (userRowId == 0) return null;
       return await _getOrders(column: 'user_id', playerRowId: userRowId);
     } catch (e) {
       developer.log('Error fetching orders made by user: $e');
-      return [];
+      return null;
     }
   }
 
-  /// Orders the current player has to fulfil (player is the seller).
-  Future<List<Order>> getOrdersUserIsSeller() async {
+  /// Orders the current player has to fulfil (player is the seller),
+  /// or null if they could not be loaded.
+  Future<List<Order>?> getOrdersUserIsSeller() async {
     try {
       final userRowId = await SupabaseHelper.player.getPlayerId();
+      if (userRowId == 0) return null;
       return await _getOrders(column: 'seller_id', playerRowId: userRowId);
     } catch (e) {
       developer.log('Error fetching orders made for seller: $e');
-      return [];
+      return null;
     }
   }
 

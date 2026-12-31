@@ -2,6 +2,8 @@ import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/order.dart';
 import 'package:economycraft/classes/order_role.dart';
 import 'package:economycraft/classes/order_status.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
+import 'package:economycraft/common_widgets/load_error_message.dart';
 import 'package:economycraft/screens/order/widgets/order_card.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -10,8 +12,9 @@ import 'package:flutter/material.dart';
 /// orders are hidden behind a toggle.
 class OrderList extends StatefulWidget {
   final OrderRole role;
-  final Future<List<Order>> ordersFuture;
+  final Future<List<Order>?> ordersFuture;
   final Future<List<InventoryItem>?> inventoryFuture;
+  final VoidCallback onRetry;
   final Future<void> Function(Order order) onDeliver;
   final Future<void> Function(Order order) onReceive;
   final Future<void> Function(Order order) onCancel;
@@ -22,6 +25,7 @@ class OrderList extends StatefulWidget {
     required this.role,
     required this.ordersFuture,
     required this.inventoryFuture,
+    required this.onRetry,
     required this.onDeliver,
     required this.onReceive,
     required this.onCancel,
@@ -37,22 +41,17 @@ class _OrderListState extends State<OrderList> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<Order>>(
+    return FutureContent<List<Order>>(
       future: widget.ordersFuture,
-      builder: (context, snapshot) {
-        // Keep showing the previous orders while a refresh is loading.
-        if (!snapshot.hasData) {
-          if (snapshot.hasError) {
-            return const _OrdersMessage(
-              icon: Icons.error_outline,
-              message: 'Could not load your orders.',
-              isError: true,
-            );
-          }
-          return const Center(child: CircularProgressIndicator());
-        }
-        return _buildOrders(snapshot.data!);
-      },
+      fillsHeight: true,
+      skeleton: const Center(child: CircularProgressIndicator()),
+      error: Center(
+        child: LoadErrorMessage(
+          message: 'Could not load your orders.',
+          onRetry: widget.onRetry,
+        ),
+      ),
+      builder: (context, orders) => _buildOrders(orders),
     );
   }
 
@@ -171,17 +170,12 @@ class _SectionHeader extends StatelessWidget {
 class _OrdersMessage extends StatelessWidget {
   final IconData icon;
   final String message;
-  final bool isError;
 
-  const _OrdersMessage({
-    required this.icon,
-    required this.message,
-    this.isError = false,
-  });
+  const _OrdersMessage({required this.icon, required this.message});
 
   @override
   Widget build(BuildContext context) {
-    final color = isError ? AppColors.errorRedDark : AppColors.textSecondary;
+    const color = AppColors.textSecondary;
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
@@ -199,7 +193,7 @@ class _OrdersMessage extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: color),
+            style: const TextStyle(fontSize: 13, color: color),
           ),
         ],
       ),

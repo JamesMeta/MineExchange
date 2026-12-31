@@ -1,3 +1,4 @@
+import 'package:economycraft/classes/colony_rename_result.dart';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/common_widgets/build_edit_dialog_widget.dart';
@@ -9,8 +10,7 @@ import 'package:flutter/material.dart';
 class ColonyIdentityCard extends StatefulWidget {
   final Company colony;
 
-  /// Renames the colony. Resolves to false if the name is already taken.
-  final Future<bool> Function(String newName) onRename;
+  final Future<ColonyRenameResult> Function(String newName) onRename;
 
   /// Uploads a new avatar and returns its URL, or null if the upload failed.
   final Future<String?> Function() onChangeAvatar;
@@ -54,14 +54,20 @@ class _ColonyIdentityCardState extends State<ColonyIdentityCard>
     if (newName == widget.colony.name) return;
 
     setState(() => _isRenaming = true);
-    final wasRenamed = await widget.onRename(newName);
+    final result = await widget.onRename(newName);
     if (!mounted) return;
 
     setState(() => _isRenaming = false);
-    if (wasRenamed) {
-      showSuccessSnackbar(context, 'Colony renamed to $newName.');
-    } else {
-      showErrorSnackbar(context, 'The name $newName is already taken.');
+    switch (result) {
+      case ColonyRenameResult.renamed:
+        showSuccessSnackbar(context, 'Colony renamed to $newName.');
+      case ColonyRenameResult.nameTaken:
+        showErrorSnackbar(context, 'The name $newName is already taken.');
+      case ColonyRenameResult.failed:
+        showErrorSnackbar(
+          context,
+          'Could not rename the colony. Please try again.',
+        );
     }
   }
 

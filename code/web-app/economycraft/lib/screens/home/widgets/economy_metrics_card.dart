@@ -1,6 +1,6 @@
 import 'package:economycraft/common_widgets/dashboard_card.dart';
 import 'package:economycraft/common_widgets/future_content.dart';
-import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
+import 'package:economycraft/common_widgets/load_error_message.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_loading_placeholder.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -11,8 +11,13 @@ class EconomyMetricsCard extends StatelessWidget {
     ({double interestRate, double inflation, double costMultiplier})?
   >
   metricsFuture;
+  final VoidCallback onRetry;
 
-  const EconomyMetricsCard({super.key, required this.metricsFuture});
+  const EconomyMetricsCard({
+    super.key,
+    required this.metricsFuture,
+    required this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -25,8 +30,9 @@ class EconomyMetricsCard extends StatelessWidget {
       >(
         future: metricsFuture,
         skeleton: const DashboardLoadingPlaceholder(height: 72),
-        error: const DashboardEmptyState.error(
+        error: LoadErrorMessage(
           message: 'Economy metrics unavailable.',
+          onRetry: onRetry,
         ),
         builder: (context, metrics) {
           return Row(

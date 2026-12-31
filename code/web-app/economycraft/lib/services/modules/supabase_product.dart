@@ -87,7 +87,8 @@ class SupabaseProduct {
     }
   }
 
-  Future<List<Product>> getAllProducts() async {
+  /// Every listing, newest first, or null if they could not be loaded.
+  Future<List<Product>?> getAllProducts() async {
     try {
       final response = await _client
           .from('products')
@@ -101,7 +102,7 @@ class SupabaseProduct {
       return response.map(Product.fromMap).toList();
     } catch (e) {
       developer.log('Error fetching all products: $e');
-      return [];
+      return null;
     }
   }
 
