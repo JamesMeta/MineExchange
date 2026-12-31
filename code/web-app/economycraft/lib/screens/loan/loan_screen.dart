@@ -1,4 +1,6 @@
+import 'package:economycraft/classes/mixins/reload_on_return.dart';
 import 'package:economycraft/classes/modals/loan.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:economycraft/screens/loan/widgets/loan_list_tile_widget.dart';
 import 'package:flutter/material.dart';
@@ -11,7 +13,8 @@ class LoanScreen extends StatefulWidget {
   State<LoanScreen> createState() => _LoanScreenState();
 }
 
-class _LoanScreenState extends State<LoanScreen> {
+class _LoanScreenState extends State<LoanScreen>
+    with ReloadOnReturn<LoanScreen> {
   late Future<List<Loan>?> _currentLoans;
 
   @override
@@ -19,6 +22,9 @@ class _LoanScreenState extends State<LoanScreen> {
     _currentLoans = getCurrentLoans();
     super.initState();
   }
+
+  @override
+  void onReturn() => _refreshLoans();
 
   @override
   Widget build(BuildContext context) {
@@ -146,18 +152,14 @@ class _LoanScreenState extends State<LoanScreen> {
 
   Widget _buildLoanList() {
     return Expanded(
-      child: FutureBuilder<List<Loan>?>(
+      child: FutureContent<List<Loan>>(
         future: _currentLoans,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return _buildLoadingState();
-          }
-          // The loans are null when they could not be loaded
-          final loans = snapshot.data;
-          if (snapshot.hasError || loans == null) return _buildErrorState();
-          if (loans.isEmpty) return _buildEmptyState();
-          return _buildLoanListView(loans);
-        },
+        skeleton: _buildLoadingState(),
+        error: _buildErrorState(),
+        fillsHeight: true,
+        builder:
+            (context, loans) =>
+                loans.isEmpty ? _buildEmptyState() : _buildLoanListView(loans),
       ),
     );
   }
@@ -268,22 +270,16 @@ class _LoanScreenState extends State<LoanScreen> {
     );
   }
 
-  // ── Navigation (placeholders) ────────────────────────────────────────────────
+  // ── Navigation ──────────────────────────────────────────────────────────────
 
-  void _navigateToLoanDetail(Loan loan) async {
-    final response = await context.push("/home/loans/view", extra: loan);
+  // Both screens may change the loans, which [onReturn] reloads.
 
-    if (response == true) {
-      _refreshLoans();
-    }
+  void _navigateToLoanDetail(Loan loan) {
+    context.push("/home/loans/view", extra: loan);
   }
 
-  void _navigateToNewLoan() async {
-    final response = await context.push("/home/loans/create");
-
-    if (response == true) {
-      _refreshLoans();
-    }
+  void _navigateToNewLoan() {
+    context.push("/home/loans/create");
   }
 
   // ── Data ────────────────────────────────────────────────────────────────────

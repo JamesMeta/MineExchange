@@ -1,4 +1,5 @@
 import 'package:economycraft/common_widgets/dashboard_card.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_loading_placeholder.dart';
 import 'package:economycraft/themes/app_colors.dart';
@@ -23,25 +24,22 @@ class PlayerSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const loadError = DashboardEmptyState.error(
+      message: 'Could not load your player data.',
+    );
+
     return DashboardCard(
       title: 'Welcome back',
       icon: Icons.person,
       actionLabel: 'Profile',
       onActionPressed: onViewProfile,
-      child: FutureBuilder<Map<String, dynamic>?>(
+      child: FutureContent<Map<String, dynamic>>(
         future: userDataFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const DashboardLoadingPlaceholder(height: 72);
-          }
-          final userData = snapshot.data;
-          if (snapshot.hasError || userData == null || userData.isEmpty) {
-            return const DashboardEmptyState.error(
-              message: 'Could not load your player data.',
-            );
-          }
-          return _buildContent(userData);
-        },
+        skeleton: const DashboardLoadingPlaceholder(height: 72),
+        error: loadError,
+        builder:
+            (context, userData) =>
+                userData.isEmpty ? loadError : _buildContent(userData),
       ),
     );
   }

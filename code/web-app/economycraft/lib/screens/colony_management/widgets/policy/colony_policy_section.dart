@@ -21,12 +21,21 @@ import 'package:intl/intl.dart';
 /// saved first and then logged with [SupabaseHelper.company.logPolicyEvent].
 class ColonyPolicySection extends StatefulWidget {
   final Company colony;
+
+  /// Goes up when a citizen is added or bailed out, in any section. Bailouts
+  /// are in the policy history, so it reloads.
+  final int citizenRevision;
   final ValueChanged<double> onTaxRateChanged;
+
+  /// Called once a tax or tariff change is in the policy history.
+  final VoidCallback onPolicyLogged;
 
   const ColonyPolicySection({
     super.key,
     required this.colony,
+    required this.citizenRevision,
     required this.onTaxRateChanged,
+    required this.onPolicyLogged,
   });
 
   @override
@@ -43,7 +52,7 @@ class _ColonyPolicySectionState extends State<ColonyPolicySection>
   late Future<List<Tariff>?> _yourTariffsFuture;
   late Future<List<Tariff>?> _tariffsOnYouFuture;
 
-  /// Bumped after every saved change so the history reloads.
+  /// Bumped after every change saved here so the history reloads.
   int _historyRevision = 0;
 
   @override
@@ -102,7 +111,8 @@ class _ColonyPolicySectionState extends State<ColonyPolicySection>
           const SizedBox(height: 20),
           PolicyHistoryCard(
             loadEvents: _fetchPolicyEvents,
-            revision: _historyRevision,
+            // Both only go up, so a change to either changes the sum.
+            revision: _historyRevision + widget.citizenRevision,
           ),
         ],
       ),
@@ -277,7 +287,9 @@ class _ColonyPolicySectionState extends State<ColonyPolicySection>
       newValue: newValue,
       targetColonyId: targetColonyId,
     );
-    if (!logged) {
+    if (logged) {
+      widget.onPolicyLogged();
+    } else {
       developer.log(
         'Policy change saved but not added to the history: '
         '${eventType.dbValue}',

@@ -1,4 +1,5 @@
 import 'package:economycraft/common_widgets/dashboard_card.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_loading_placeholder.dart';
 import 'package:economycraft/themes/app_colors.dart';
@@ -19,20 +20,15 @@ class EconomyMetricsCard extends StatelessWidget {
       title: 'Central Bank',
       icon: Icons.account_balance,
       colorTheme: AppColorThemes.lapis,
-      child: FutureBuilder<
-        ({double interestRate, double inflation, double costMultiplier})?
+      child: FutureContent<
+        ({double interestRate, double inflation, double costMultiplier})
       >(
         future: metricsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const DashboardLoadingPlaceholder(height: 72);
-          }
-          final metrics = snapshot.data;
-          if (snapshot.hasError || metrics == null) {
-            return const DashboardEmptyState.error(
-              message: 'Economy metrics unavailable.',
-            );
-          }
+        skeleton: const DashboardLoadingPlaceholder(height: 72),
+        error: const DashboardEmptyState.error(
+          message: 'Economy metrics unavailable.',
+        ),
+        builder: (context, metrics) {
           return Row(
             children: [
               Expanded(

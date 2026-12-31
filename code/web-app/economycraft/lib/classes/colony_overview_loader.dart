@@ -1,12 +1,18 @@
 import 'package:economycraft/classes/colony_economy_loader.dart';
 import 'package:economycraft/classes/modals/ad_campaign.dart';
 import 'package:economycraft/classes/modals/colony_policy_event.dart';
+import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/tariff.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 
 /// Everything the Economy tab loads, plus what only the Overview tab shows.
 class ColonyOverviewLoader extends ColonyEconomyLoader {
   const ColonyOverviewLoader();
+
+  /// The signed-in owner's colony with its current figures.
+  Future<Company?> fetchColony() {
+    return SupabaseHelper.company.getUsersColony();
+  }
 
   /// Tariffs this colony places on others.
   Future<List<Tariff>?> fetchTariffsSet(int colonyId) {

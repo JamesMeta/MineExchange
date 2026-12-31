@@ -1,6 +1,7 @@
 import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_loading_placeholder.dart';
 import 'package:economycraft/themes/app_colors.dart';
@@ -60,19 +61,14 @@ class _NetworthGraphCardState extends State<NetworthGraphCard> {
       title: 'Net Worth',
       icon: Icons.show_chart,
       colorTheme: AppColorThemes.emerald,
-      child: FutureBuilder<List<PriceVsTime>>(
+      child: FutureContent<List<PriceVsTime>>(
         future: widget.networthFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const DashboardLoadingPlaceholder(height: _chartHeight);
-          }
-          if (snapshot.hasError) {
-            return const DashboardEmptyState.error(
-              message: 'Could not load your net worth history.',
-            );
-          }
-
-          final data = _applyTimeRange(snapshot.data ?? []);
+        skeleton: const DashboardLoadingPlaceholder(height: _chartHeight),
+        error: const DashboardEmptyState.error(
+          message: 'Could not load your net worth history.',
+        ),
+        builder: (context, history) {
+          final data = _applyTimeRange(history);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

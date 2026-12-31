@@ -15,12 +15,16 @@ class ColonySettingsSection extends StatelessWidget {
   final ValueChanged<String> onAvatarChanged;
   final ValueChanged<int> onPopulationChanged;
 
+  /// Called once a new citizen exists, even if the recount failed.
+  final VoidCallback onCitizenAdded;
+
   const ColonySettingsSection({
     super.key,
     required this.colony,
     required this.onNameChanged,
     required this.onAvatarChanged,
     required this.onPopulationChanged,
+    required this.onCitizenAdded,
   });
 
   static const double _wideLayoutBreakpoint = 800;
@@ -122,6 +126,7 @@ class ColonySettingsSection extends StatelessWidget {
       colony.id,
     );
     if (population != null) onPopulationChanged(population);
+    onCitizenAdded();
     return citizen;
   }
 }

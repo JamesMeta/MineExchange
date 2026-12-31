@@ -1,3 +1,4 @@
+import 'package:economycraft/classes/mixins/reload_on_return.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/screens/inventory/view_inventory_screen.dart';
@@ -40,6 +41,7 @@ Future<void> main() async {
 }
 
 final GoRouter _router = GoRouter(
+  observers: [appRouteObserver],
   routes: <RouteBase>[
     GoRoute(path: '/', redirect: (_, __) => '/home'),
     GoRoute(
