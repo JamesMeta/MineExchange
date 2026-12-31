@@ -254,12 +254,14 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection>
   /// A taken-over loan starts with a pledged payment of \$0, so point the
   /// owner to the Loans screen to set one before payments are missed.
   void _showLoanAssumedSnackbar(String citizenName) {
+    // The message can outlast this screen, and its context with it.
+    final router = GoRouter.of(context);
     showActionSnackbar(
       context,
       'You took over $citizenName\'s loan. Its pledged payment is \$0, so set '
       'one on the Loans screen to keep up with payments.',
       actionLabel: 'Manage loans',
-      onAction: () => context.go('/home/loans'),
+      onAction: () => router.go('/home/loans'),
       duration: const Duration(seconds: 8),
       backgroundColor: AppColors.emeraldGreenDark,
     );
