@@ -1,6 +1,7 @@
 import 'package:economycraft/classes/loan_payment_status.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_loading_placeholder.dart';
 import 'package:economycraft/screens/home/widgets/loan_status_tile.dart';
@@ -31,20 +32,13 @@ class LoansSummaryCard extends StatelessWidget {
       colorTheme: AppColorThemes.error,
       actionLabel: 'All loans',
       onActionPressed: onViewAllLoans,
-      child: FutureBuilder<List<Loan>?>(
+      child: FutureContent<List<Loan>>(
         future: loansFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const DashboardLoadingPlaceholder(height: 160);
-          }
-          final loans = snapshot.data;
-          if (snapshot.hasError || loans == null) {
-            return const DashboardEmptyState.error(
-              message: 'Could not load your loans.',
-            );
-          }
-          return _buildContent(_toSortedStatuses(loans));
-        },
+        skeleton: const DashboardLoadingPlaceholder(height: 160),
+        error: const DashboardEmptyState.error(
+          message: 'Could not load your loans.',
+        ),
+        builder: (context, loans) => _buildContent(_toSortedStatuses(loans)),
       ),
     );
   }

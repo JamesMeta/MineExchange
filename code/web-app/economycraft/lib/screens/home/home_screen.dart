@@ -1,4 +1,5 @@
 import 'package:economycraft/classes/order_role.dart';
+import 'package:economycraft/classes/mixins/reload_on_return.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/modals/order.dart';
@@ -24,7 +25,8 @@ class MyHomePage extends StatefulWidget {
   State<MyHomePage> createState() => _MyHomePageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
+class _MyHomePageState extends State<MyHomePage>
+    with ReloadOnReturn<MyHomePage> {
   /// Below this width the navigation bar moves into a drawer.
   static const double _sideNavBreakpoint = 900;
 
@@ -49,6 +51,9 @@ class _MyHomePageState extends State<MyHomePage> {
     super.initState();
     _loadDashboard();
   }
+
+  @override
+  void onReturn() => _reloadDashboard();
 
   @override
   Widget build(BuildContext context) {
@@ -159,7 +164,7 @@ class _MyHomePageState extends State<MyHomePage> {
     return IconButton(
       tooltip: 'Refresh dashboard',
       icon: const Icon(Icons.refresh, color: AppColors.diamondBlueDark),
-      onPressed: _onRefreshPressed,
+      onPressed: _reloadDashboard,
     );
   }
 
@@ -257,7 +262,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
-  void _onRefreshPressed() {
+  void _reloadDashboard() {
     setState(_loadDashboard);
   }
 

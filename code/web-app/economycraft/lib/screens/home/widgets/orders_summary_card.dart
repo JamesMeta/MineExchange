@@ -2,6 +2,7 @@ import 'package:economycraft/classes/modals/order.dart';
 import 'package:economycraft/classes/order_role.dart';
 import 'package:economycraft/classes/order_status.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
+import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_loading_placeholder.dart';
 import 'package:economycraft/themes/app_colors.dart';
@@ -47,19 +48,13 @@ class OrdersSummaryCard extends StatelessWidget {
       colorTheme: colorTheme,
       actionLabel: 'View all',
       onActionPressed: onViewAll,
-      child: FutureBuilder<List<Order>>(
+      child: FutureContent<List<Order>>(
         future: ordersFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const DashboardLoadingPlaceholder(height: 160);
-          }
-          if (snapshot.hasError) {
-            return const DashboardEmptyState.error(
-              message: 'Could not load these orders.',
-            );
-          }
-          return _buildContent(snapshot.data ?? []);
-        },
+        skeleton: const DashboardLoadingPlaceholder(height: 160),
+        error: const DashboardEmptyState.error(
+          message: 'Could not load these orders.',
+        ),
+        builder: (context, orders) => _buildContent(orders),
       ),
     );
   }
