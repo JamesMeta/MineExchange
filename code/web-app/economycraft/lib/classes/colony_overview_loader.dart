@@ -9,9 +9,11 @@ import 'package:economycraft/services/supabase_helper.dart';
 class ColonyOverviewLoader extends ColonyEconomyLoader {
   const ColonyOverviewLoader();
 
-  /// The signed-in owner's colony with its current figures.
-  Future<Company?> fetchColony() {
-    return SupabaseHelper.company.getUsersColony();
+  /// The signed-in owner's colony with its current figures, or null if it
+  /// could not be loaded.
+  Future<Company?> fetchColony() async {
+    final owned = await SupabaseHelper.company.getUsersColony();
+    return owned?.colony;
   }
 
   /// Tariffs this colony places on others.

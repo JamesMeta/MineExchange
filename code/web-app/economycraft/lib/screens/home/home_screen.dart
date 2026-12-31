@@ -1,8 +1,8 @@
 import 'package:economycraft/classes/order_role.dart';
 import 'package:economycraft/classes/mixins/reload_on_return.dart';
-import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/modals/order.dart';
+import 'package:economycraft/classes/owned_colony.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/screens/home/widgets/colony_summary_card.dart';
 import 'package:economycraft/screens/home/widgets/economy_metrics_card.dart';
@@ -38,11 +38,11 @@ class _MyHomePageState extends State<MyHomePage>
   static const double _gap = 16;
 
   late Future<Map<String, dynamic>?> _userDataFuture;
-  late Future<List<Order>> _buyerOrdersFuture;
-  late Future<List<Order>> _sellerOrdersFuture;
+  late Future<List<Order>?> _buyerOrdersFuture;
+  late Future<List<Order>?> _sellerOrdersFuture;
   late Future<List<Loan>?> _loansFuture;
-  late Future<List<PriceVsTime>> _networthFuture;
-  late Future<Company?> _colonyFuture;
+  late Future<List<PriceVsTime>?> _networthFuture;
+  late Future<OwnedColony?> _colonyFuture;
   late Future<({double interestRate, double inflation, double costMultiplier})?>
   _economyFuture;
 
@@ -174,16 +174,25 @@ class _MyHomePageState extends State<MyHomePage>
   List<Widget> _buildBlockRows(int columns) {
     final playerSummary = PlayerSummaryCard(
       userDataFuture: _userDataFuture,
+      onRetry: _retryUserData,
       onViewProfile: () => context.go('/home/profile'),
     );
-    final economyMetrics = EconomyMetricsCard(metricsFuture: _economyFuture);
-    final networthGraph = NetworthGraphCard(networthFuture: _networthFuture);
+    final economyMetrics = EconomyMetricsCard(
+      metricsFuture: _economyFuture,
+      onRetry: _retryEconomyMetrics,
+    );
+    final networthGraph = NetworthGraphCard(
+      networthFuture: _networthFuture,
+      onRetry: _retryNetWorthHistory,
+    );
     final colonySummary = ColonySummaryCard(
       colonyFuture: _colonyFuture,
+      onRetry: _retryColony,
       onViewColony: (colony) => context.go('/home/colony', extra: colony),
     );
     final loansSummary = LoansSummaryCard(
       loansFuture: _loansFuture,
+      onRetry: _retryLoans,
       onViewAllLoans: () => context.go('/home/loans'),
       onCreateLoan: () => context.go('/home/loans/create'),
       onViewLoan: (loan) => context.go('/home/loans/view', extra: loan),
@@ -194,6 +203,7 @@ class _MyHomePageState extends State<MyHomePage>
       colorTheme: AppColorThemes.diamond,
       overdueColorTheme: AppColorThemes.errorSoft,
       ordersFuture: _buyerOrdersFuture,
+      onRetry: _retryBuyerOrders,
       role: OrderRole.buyer,
       emptyMessage: 'You have not placed any orders yet.',
       onViewAll:
@@ -204,6 +214,7 @@ class _MyHomePageState extends State<MyHomePage>
       icon: Icons.local_shipping,
       colorTheme: AppColorThemes.emerald,
       ordersFuture: _sellerOrdersFuture,
+      onRetry: _retrySellerOrders,
       role: OrderRole.seller,
       emptyMessage: 'No one has ordered your products yet.',
       onViewAll:
@@ -266,6 +277,49 @@ class _MyHomePageState extends State<MyHomePage>
     setState(_loadDashboard);
   }
 
+  // Each block that failed to load can be retried on its own.
+  void _retryUserData() {
+    setState(() {
+      _userDataFuture = _fetchUserData();
+    });
+  }
+
+  void _retryEconomyMetrics() {
+    setState(() {
+      _economyFuture = _getEconomyMetrics();
+    });
+  }
+
+  void _retryNetWorthHistory() {
+    setState(() {
+      _networthFuture = _fetchNetWorthHistory();
+    });
+  }
+
+  void _retryColony() {
+    setState(() {
+      _colonyFuture = _fetchUserColony();
+    });
+  }
+
+  void _retryLoans() {
+    setState(() {
+      _loansFuture = _fetchUserLoans();
+    });
+  }
+
+  void _retryBuyerOrders() {
+    setState(() {
+      _buyerOrdersFuture = _fetchUserIsBuyerOrders();
+    });
+  }
+
+  void _retrySellerOrders() {
+    setState(() {
+      _sellerOrdersFuture = _fetchUserIsSellerOrders();
+    });
+  }
+
   // ── Data ──────────────────────────────────────────────────────────────────
 
   /// Starts every dashboard query. Each block awaits only its own future.
@@ -285,12 +339,12 @@ class _MyHomePageState extends State<MyHomePage>
     return response;
   }
 
-  Future<List<Order>> _fetchUserIsBuyerOrders() async {
+  Future<List<Order>?> _fetchUserIsBuyerOrders() async {
     final response = await SupabaseHelper.order.getOrdersUserIsBuyer();
     return response;
   }
 
-  Future<List<Order>> _fetchUserIsSellerOrders() async {
+  Future<List<Order>?> _fetchUserIsSellerOrders() async {
     final response = await SupabaseHelper.order.getOrdersUserIsSeller();
     return response;
   }
@@ -300,11 +354,11 @@ class _MyHomePageState extends State<MyHomePage>
     return response;
   }
 
-  Future<List<PriceVsTime>> _fetchNetWorthHistory() async {
+  Future<List<PriceVsTime>?> _fetchNetWorthHistory() async {
     return await SupabaseHelper.home.getNetworthvsTime();
   }
 
-  Future<Company?> _fetchUserColony() async {
+  Future<OwnedColony?> _fetchUserColony() async {
     final response = await SupabaseHelper.company.getUsersColony();
     return response;
   }

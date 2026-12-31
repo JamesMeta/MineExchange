@@ -3,6 +3,7 @@ import 'package:economycraft/classes/order_role.dart';
 import 'package:economycraft/classes/order_status.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
 import 'package:economycraft/common_widgets/future_content.dart';
+import 'package:economycraft/common_widgets/load_error_message.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_loading_placeholder.dart';
 import 'package:economycraft/themes/app_colors.dart';
@@ -15,11 +16,12 @@ class OrdersSummaryCard extends StatelessWidget {
   final String title;
   final IconData icon;
   final AppColorTheme colorTheme;
-  final Future<List<Order>> ordersFuture;
+  final Future<List<Order>?> ordersFuture;
 
   /// Whether these are the player's purchases or sales.
   final OrderRole role;
   final String emptyMessage;
+  final VoidCallback onRetry;
   final VoidCallback onViewAll;
 
   /// Theme for the overdue tag. Sellers see the strong error theme because an
@@ -33,6 +35,7 @@ class OrdersSummaryCard extends StatelessWidget {
     required this.ordersFuture,
     required this.role,
     required this.emptyMessage,
+    required this.onRetry,
     required this.onViewAll,
     this.colorTheme = AppColorThemes.diamond,
     this.overdueColorTheme = AppColorThemes.error,
@@ -51,8 +54,9 @@ class OrdersSummaryCard extends StatelessWidget {
       child: FutureContent<List<Order>>(
         future: ordersFuture,
         skeleton: const DashboardLoadingPlaceholder(height: 160),
-        error: const DashboardEmptyState.error(
+        error: LoadErrorMessage(
           message: 'Could not load these orders.',
+          onRetry: onRetry,
         ),
         builder: (context, orders) => _buildContent(orders),
       ),

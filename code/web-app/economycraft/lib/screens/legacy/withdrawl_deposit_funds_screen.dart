@@ -746,7 +746,7 @@ class _WithdrawlDepositFundsScreenState
 
   Future<double> getUserBalance() async {
     final balance = await SupabaseHelper.player.getUserBalance();
-    return balance;
+    return balance ?? 0.0;
   }
 
   Future<void> transferFunds(int recipientId, double amount) async {

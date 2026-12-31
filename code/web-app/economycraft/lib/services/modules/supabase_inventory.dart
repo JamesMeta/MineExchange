@@ -15,6 +15,7 @@ class SupabaseInventory {
     }
     try {
       final userRowId = await SupabaseHelper.player.getPlayerId();
+      if (userRowId == 0) return null;
 
       final response = await _client
           .from("inventory")

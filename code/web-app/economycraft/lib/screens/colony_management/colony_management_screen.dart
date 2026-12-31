@@ -1,4 +1,5 @@
 import 'package:economycraft/classes/modals/company.dart';
+import 'package:economycraft/classes/owned_colony.dart';
 import 'package:economycraft/common_widgets/base_screen_widget.dart';
 import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/screens/colony_management/widgets/colony_dashboard.dart';
@@ -23,7 +24,7 @@ class ColonyManagementScreen extends StatefulWidget {
 }
 
 class _ColonyManagementScreenState extends State<ColonyManagementScreen> {
-  late Future<Company?> _colonyFuture;
+  late Future<OwnedColony?> _colonyFuture;
 
   @override
   void initState() {
@@ -32,7 +33,7 @@ class _ColonyManagementScreenState extends State<ColonyManagementScreen> {
     _colonyFuture =
         initialColony != null
             // Synchronous so the skeleton doesn't flash up for a frame.
-            ? SynchronousFuture(initialColony)
+            ? SynchronousFuture((colony: initialColony))
             : _fetchUserColony();
   }
 
@@ -43,43 +44,57 @@ class _ColonyManagementScreenState extends State<ColonyManagementScreen> {
         'Colony Management',
         style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
       ),
-      child: FutureContent<Company>(
+      child: FutureContent<OwnedColony>(
         future: _colonyFuture,
         skeleton: const ColonyDashboardSkeleton(),
-        error: Center(child: _buildNoColony()),
+        error: Center(
+          child: _buildMessage(
+            icon: Icons.error_outline,
+            iconColor: AppColors.errorRedDark,
+            message: 'Could not load your colony.',
+            canRetry: true,
+          ),
+        ),
         fillsHeight: true,
-        builder:
-            (context, colony) => ColonyDashboard(
-              initialColony: colony,
-              // One passed in is as old as the dashboard it came from.
-              refreshOnOpen: widget.initialColony != null,
-            ),
+        builder: (context, owned) {
+          final colony = owned.colony;
+          if (colony == null) {
+            return Center(
+              child: _buildMessage(
+                icon: Icons.castle_outlined,
+                iconColor: AppColors.textSecondary,
+                message: 'You do not own a colony yet.',
+              ),
+            );
+          }
+          return ColonyDashboard(
+            initialColony: colony,
+            // One passed in is as old as the dashboard it came from.
+            refreshOnOpen: widget.initialColony != null,
+          );
+        },
       ),
     );
   }
 
   // ── Layout ─────────────────────────────────────────────────────────────────
 
-  /// getUsersColony returns null both when the player owns no colony and
-  /// when the request fails, so this offers a retry as well as a way home.
-  Widget _buildNoColony() {
+  /// A message in place of the dashboard, with a way home and, if [canRetry],
+  /// a button to load the colony again.
+  Widget _buildMessage({
+    required IconData icon,
+    required Color iconColor,
+    required String message,
+    bool canRetry = false,
+  }) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(
-          Icons.error_outline,
-          size: 50,
-          color: AppColors.errorRedDark,
-        ),
+        Icon(icon, size: 50, color: iconColor),
         const SizedBox(height: 15),
-        const Text(
-          'Could not load your colony.',
-          style: TextStyle(fontSize: 20, color: AppColors.textPrimary),
-        ),
-        const SizedBox(height: 5),
-        const Text(
-          'You may not own a colony yet.',
-          style: TextStyle(fontSize: 15, color: AppColors.textSecondary),
+        Text(
+          message,
+          style: const TextStyle(fontSize: 20, color: AppColors.textPrimary),
         ),
         const SizedBox(height: 15),
         Row(
@@ -93,16 +108,18 @@ class _ColonyManagementScreenState extends State<ColonyManagementScreen> {
                 foregroundColor: AppColors.diamondBlueDark,
               ),
             ),
-            const SizedBox(width: 12),
-            FilledButton.icon(
-              onPressed: _retry,
-              icon: const Icon(Icons.refresh, size: 22),
-              label: const Text('Try again'),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.diamondBlueDark,
-                foregroundColor: Colors.white,
+            if (canRetry) ...[
+              const SizedBox(width: 12),
+              FilledButton.icon(
+                onPressed: _retry,
+                icon: const Icon(Icons.refresh, size: 22),
+                label: const Text('Try again'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.diamondBlueDark,
+                  foregroundColor: Colors.white,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ],
@@ -111,7 +128,7 @@ class _ColonyManagementScreenState extends State<ColonyManagementScreen> {
 
   // ── Data ───────────────────────────────────────────────────────────────────
 
-  Future<Company?> _fetchUserColony() {
+  Future<OwnedColony?> _fetchUserColony() {
     return SupabaseHelper.company.getUsersColony();
   }
 

@@ -8,7 +8,7 @@ class SupabaseWallet {
   Future<bool> transferMoney(int payeeId, double amount) async {
     try {
       final payerId = await SupabaseHelper.player.getPlayerId();
-      double payerBalance = await SupabaseHelper.player.getUserBalance();
+      double payerBalance = await SupabaseHelper.player.getUserBalance() ?? 0.0;
       if (payerBalance < amount) {
         developer.log('Error: Insufficient balance');
         return false;

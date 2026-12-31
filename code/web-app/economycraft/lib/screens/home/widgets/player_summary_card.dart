@@ -1,6 +1,6 @@
 import 'package:economycraft/common_widgets/dashboard_card.dart';
 import 'package:economycraft/common_widgets/future_content.dart';
-import 'package:economycraft/screens/home/widgets/dashboard_empty_state.dart';
+import 'package:economycraft/common_widgets/load_error_message.dart';
 import 'package:economycraft/screens/home/widgets/dashboard_loading_placeholder.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -9,11 +9,13 @@ import 'package:intl/intl.dart';
 /// Welcome block showing the player's avatar, Minecraft username and balance.
 class PlayerSummaryCard extends StatelessWidget {
   final Future<Map<String, dynamic>?> userDataFuture;
+  final VoidCallback onRetry;
   final VoidCallback onViewProfile;
 
   const PlayerSummaryCard({
     super.key,
     required this.userDataFuture,
+    required this.onRetry,
     required this.onViewProfile,
   });
 
@@ -24,8 +26,9 @@ class PlayerSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const loadError = DashboardEmptyState.error(
+    final loadError = LoadErrorMessage(
       message: 'Could not load your player data.',
+      onRetry: onRetry,
     );
 
     return DashboardCard(

@@ -7,9 +7,12 @@ import 'package:economycraft/classes/modals/order.dart';
 class SupabaseHome {
   static final _client = Supabase.instance.client;
 
-  Future<List<PriceVsTime>> getNetworthvsTime() async {
+  /// The player's net worth history, oldest first, or null if it could not be
+  /// loaded.
+  Future<List<PriceVsTime>?> getNetworthvsTime() async {
     try {
       final userRowId = await SupabaseHelper.player.getPlayerId();
+      if (userRowId == 0) return null;
       final response = await _client
           .from('networth_history')
           .select()
@@ -43,7 +46,7 @@ class SupabaseHome {
       return networthHistory;
     } catch (e) {
       developer.log('Error fetching net worth history: $e');
-      return [];
+      return null;
     }
   }
 
@@ -60,15 +63,16 @@ class SupabaseHome {
         return [];
       }
 
-      final List<Future<List<Order>>> futures =
+      final List<Future<List<Order>?>> futures =
           companies.map((company) {
             return SupabaseHelper.order.getOrdersUserIsSeller();
           }).toList();
 
-      final List<List<Order>> nestedOrders = await Future.wait(futures);
+      final List<List<Order>?> nestedOrders = await Future.wait(futures);
 
       // Flatten the list of lists
-      final List<Order> orders = nestedOrders.expand((list) => list).toList();
+      final List<Order> orders =
+          nestedOrders.expand((list) => list ?? <Order>[]).toList();
 
       return orders;
     } catch (e) {

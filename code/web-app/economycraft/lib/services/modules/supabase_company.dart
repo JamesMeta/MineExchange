@@ -12,6 +12,7 @@ import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/modals/player.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/classes/modals/tariff.dart';
+import 'package:economycraft/classes/owned_colony.dart';
 import 'package:economycraft/services/modules/supabase_player.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -188,21 +189,20 @@ class SupabaseCompany {
     }
   }
 
-  Future<Company?> getUsersColony() async {
-    final userRowId = await SupabaseHelper.player.getPlayerId();
-
+  /// The colony the player owns, if any, or null if it could not be loaded.
+  Future<OwnedColony?> getUsersColony() async {
     try {
+      final userRowId = await SupabaseHelper.player.getPlayerId();
+      if (userRowId == 0) return null;
+
       final response =
           await _client
               .from('companies')
               .select()
               .eq('user_id', userRowId)
               .limit(1)
-              .single();
-      if (response.isEmpty) {
-        return null;
-      }
-      return Company.fromMap(response);
+              .maybeSingle();
+      return (colony: response == null ? null : Company.fromMap(response));
     } catch (e) {
       developer.log('Error fetching user\'s colony: $e');
       return null;

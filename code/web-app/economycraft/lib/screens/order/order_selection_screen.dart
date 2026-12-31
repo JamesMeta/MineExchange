@@ -29,8 +29,8 @@ class OrderSelectionScreen extends StatefulWidget {
 class _OrderSelectionScreenState extends State<OrderSelectionScreen>
     with SnackbarService {
   late OrderRole _selectedRole;
-  late Future<List<Order>> _buyerOrdersFuture;
-  late Future<List<Order>> _sellerOrdersFuture;
+  late Future<List<Order>?> _buyerOrdersFuture;
+  late Future<List<Order>?> _sellerOrdersFuture;
   late Future<List<InventoryItem>?> _inventoryFuture;
 
   @override
@@ -98,6 +98,7 @@ class _OrderSelectionScreenState extends State<OrderSelectionScreen>
                           ? _buyerOrdersFuture
                           : _sellerOrdersFuture,
                   inventoryFuture: _inventoryFuture,
+                  onRetry: _refresh,
                   onDeliver: _handleDeliver,
                   onReceive: _handleReceive,
                   onCancel: _handleCancel,
@@ -281,11 +282,11 @@ class _OrderSelectionScreenState extends State<OrderSelectionScreen>
 
   // ── Data ──────────────────────────────────────────────────────────────────
 
-  Future<List<Order>> _getUserIsBuyerOrders() async {
+  Future<List<Order>?> _getUserIsBuyerOrders() async {
     return SupabaseHelper.order.getOrdersUserIsBuyer();
   }
 
-  Future<List<Order>> _getUserIsSellerOrders() async {
+  Future<List<Order>?> _getUserIsSellerOrders() async {
     return SupabaseHelper.order.getOrdersUserIsSeller();
   }
 

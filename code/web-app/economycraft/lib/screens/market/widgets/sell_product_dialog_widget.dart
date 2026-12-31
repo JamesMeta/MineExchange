@@ -14,14 +14,18 @@ import 'package:go_router/go_router.dart';
 /// capped by the listing quantity or what the user can afford.
 class SellProductDialogWidget extends StatefulWidget {
   final Product product;
-  final double userBalance;
-  final Future<double>? userBalanceFuture;
+
+  /// The balance if it has already loaded.
+  final double? userBalance;
+
+  /// The latest balance. Resolves to null if it could not be loaded.
+  final Future<double?> userBalanceFuture;
 
   const SellProductDialogWidget({
     super.key,
     required this.product,
     required this.userBalance,
-    this.userBalanceFuture,
+    required this.userBalanceFuture,
   });
 
   @override
@@ -30,7 +34,9 @@ class SellProductDialogWidget extends StatefulWidget {
 }
 
 class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
-  late double _userBalance;
+  /// Null while loading, or if it failed to.
+  double? _userBalance;
+  bool _balanceFailed = false;
   late int _selectedQuantity;
   OrderTaxRates? _taxRates;
   bool _taxRatesFailed = false;
@@ -49,14 +55,14 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
     if (widget.product.price <= 0) {
       return widget.product.quantity > 0 ? widget.product.quantity : 0;
     }
-    if (_userBalance <= 0) return 0;
+    final balance = _userBalance;
+    if (balance == null || balance <= 0) return 0;
     final rates = _taxRates;
     final taxFactor =
         rates == null ? 1 : 1 + rates.salesTaxRate + rates.tariffRate;
     // Start one above the estimate, since rounding to cents can go either way
-    var quantity =
-        (_userBalance / (widget.product.price * taxFactor)).floor() + 1;
-    while (quantity > 0 && _totalCostOf(quantity) > _userBalance) {
+    var quantity = (balance / (widget.product.price * taxFactor)).floor() + 1;
+    while (quantity > 0 && _totalCostOf(quantity) > balance) {
       quantity--;
     }
     return quantity;
@@ -73,7 +79,7 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
     super.initState();
     _userBalance = widget.userBalance;
     _selectedQuantity = _maxBuyQuantity > 0 ? 1 : 0;
-    _syncBalanceIfNeeded();
+    _syncBalance();
     _loadTaxRates();
   }
 
@@ -98,19 +104,26 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
         maxQty <= 0 ? 0 : _selectedQuantity.clamp(1, maxQty).toInt();
   }
 
-  Future<void> _syncBalanceIfNeeded() async {
-    final future = widget.userBalanceFuture;
-    if (future == null) return;
-    try {
-      final latestBalance = await future;
-      if (!mounted) return;
-      setState(() {
-        _userBalance = latestBalance;
-        _limitSelectedQuantity();
-      });
-    } catch (_) {
-      // Keep initial balance if future fails.
+  Future<void> _syncBalance() async {
+    final latestBalance = await widget.userBalanceFuture;
+    if (!mounted) return;
+    setState(() {
+      _userBalance = latestBalance;
+      _balanceFailed = latestBalance == null;
+      _limitSelectedQuantity();
+    });
+  }
+
+  /// Why nothing can be bought right now.
+  String get _cannotBuyReason {
+    if (widget.product.quantity <= 0) {
+      return 'This listing is currently out of stock.';
     }
+    if (_balanceFailed) {
+      return 'Could not load your balance. Refresh the market and try again.';
+    }
+    if (_userBalance == null) return 'Loading your balance...';
+    return 'Your balance is too low to purchase 1 of this item.';
   }
 
   /// Blank action handler for purchasing a sell listing.
@@ -151,7 +164,7 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
       darkAccentColor: MarketTheme.diamondBlueDark,
       actionLabel: 'Buy Item',
       actionIcon: Icons.shopping_cart_checkout,
-      isActionEnabled: maxQty > 0 && _taxRates != null,
+      isActionEnabled: maxQty > 0 && _userBalance != null && _taxRates != null,
       onCompleteAction: _completeSellOrder,
       bodyChildren: [
         MarketDialogProductSummary(
@@ -178,10 +191,7 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
           accentColor: MarketTheme.diamondBlue,
           lightTintColor: MarketTheme.diamondBlueLight,
           darkAccentColor: MarketTheme.diamondBlueDark,
-          disabledMessage:
-              widget.product.quantity <= 0
-                  ? 'This listing is currently out of stock.'
-                  : 'Your balance is too low to purchase 1 of this item.',
+          disabledMessage: _cannotBuyReason,
           onQuantityChanged: (value) {
             setState(() => _selectedQuantity = value);
           },
@@ -201,6 +211,7 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
   }
 
   Widget _buildBalanceCard() {
+    final balance = _userBalance;
     final bool canAffordOne = _maxBuyQuantity > 0;
     final Color bgColor =
         canAffordOne ? MarketTheme.diamondBlueLight : Colors.grey.shade100;
@@ -247,6 +258,8 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
                 Text(
                   canAffordOne
                       ? 'You can buy up to $_maxBuyQuantity of ${widget.product.quantity} listed'
+                      : balance == null
+                      ? _cannotBuyReason
                       : 'Insufficient funds for 1 item (${formatMarketCurrency(_totalCostOf(1))})',
                   style: TextStyle(fontSize: 12, color: Colors.grey[700]),
                 ),
@@ -261,7 +274,11 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              formatMarketCurrency(_userBalance),
+              balance != null
+                  ? formatMarketCurrency(balance)
+                  : _balanceFailed
+                  ? 'Unavailable'
+                  : '...',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
