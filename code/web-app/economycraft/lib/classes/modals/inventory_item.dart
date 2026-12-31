@@ -20,8 +20,8 @@ class InventoryItem {
       id: map['id'],
       createdAt: map['created_at'],
       marketItem: MarketItem.fromMap(map['valid_market_items']),
-      quantity: map['quantity'],
-      userId: map['user_id'],
+      quantity: map['quantity'] ?? 0,
+      userId: map['user_id'] ?? 0,
     );
   }
 }

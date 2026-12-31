@@ -103,6 +103,7 @@ class _NewProductListingDialogState extends State<NewProductListingDialog> {
     double? lowestListedPrice;
     for (final product in allProducts) {
       if (product.marketItem.id == item.id &&
+          product.canBeOrdered &&
           product.isSell &&
           product.quantity > 0) {
         if (lowestListedPrice == null || product.price < lowestListedPrice) {

@@ -1,5 +1,5 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:economycraft/classes/modals/inventory_item.dart';
+import 'package:economycraft/screens/inventory/widgets/inventory_item_image.dart';
 import 'package:flutter/material.dart';
 
 class InventoryItemGridTile extends StatelessWidget {
@@ -62,26 +62,7 @@ class InventoryItemGridTile extends StatelessWidget {
 
   Widget _buildAvatar() {
     return Expanded(
-      child: CachedNetworkImage(
-        imageUrl: inventoryItem.marketItem.avatarUrl,
-        fit: BoxFit.contain,
-        placeholder:
-            (context, url) => const Center(
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-        errorWidget:
-            (context, url, error) => const Center(
-              child: Icon(
-                Icons.broken_image_outlined,
-                size: 40,
-                color: Colors.grey,
-              ),
-            ),
-      ),
+      child: InventoryItemImage(imageUrl: inventoryItem.marketItem.avatarUrl),
     );
   }
 

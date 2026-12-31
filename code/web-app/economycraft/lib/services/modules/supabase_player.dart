@@ -283,6 +283,7 @@ class SupabasePlayer {
           .from('networth_history')
           .select()
           .eq('user_id', userRowId)
+          .not('networth', 'is', null)
           .order('created_at', ascending: false)
           .limit(60);
       if (response.isEmpty) {
@@ -293,7 +294,7 @@ class SupabasePlayer {
           response.map<PriceVsTime>((entry) {
             return PriceVsTime(
               time: DateTime.parse(entry['created_at']),
-              price: entry['networth']?.toDouble().roundToDouble() ?? 0.0,
+              price: (entry['networth'] as num).roundToDouble(),
             );
           }).toList();
 

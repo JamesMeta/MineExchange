@@ -26,16 +26,26 @@ class Product {
     required this.isSell,
   });
 
+  /// False when the listing's owner could not be recovered.
+  bool get hasOwner => player.id != 0;
+
+  /// An order needs someone to trade with and an item to deliver.
+  bool get canBeOrdered => hasOwner && !marketItem.isUnknown;
+
+  /// A listing without a name is shown under its item's name. One without an
+  /// owner or item gets a placeholder; see [canBeOrdered].
   factory Product.fromMap(Map<String, dynamic> map) {
+    final marketItem = MarketItem.fromMap(map['valid_market_items']);
+    final name = map['name']?.toString().trim() ?? '';
     return Product(
       id: map['id'],
-      name: map['name'],
-      description: map['description'],
-      price: map['price'],
+      name: name.isEmpty ? marketItem.name : name,
+      description: map['description'] ?? '',
+      price: (map['price'] as num).toDouble(),
       quantity: map['quantity'],
       createdAt: map['created_at'],
-      marketItem: MarketItem.fromMap(map['valid_market_items']),
-      player: Player.fromMap(map['users']),
+      marketItem: marketItem,
+      player: Player.fromMap(map['users'] ?? const {}),
       isSell: map['is_sell'] ?? false,
     );
   }
