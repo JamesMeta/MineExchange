@@ -53,7 +53,8 @@ class SupabaseCompany {
     }
   }
 
-  Future<bool> checkForCompanyName(String name) async {
+  /// Whether no colony already has [name], or null if the check failed.
+  Future<bool?> checkForCompanyName(String name) async {
     try {
       final response =
           await _client
@@ -69,7 +70,7 @@ class SupabaseCompany {
       return false;
     } catch (e) {
       developer.log('Error checking for company name: $e');
-      return false;
+      return null;
     }
   }
 
@@ -178,14 +179,20 @@ class SupabaseCompany {
     }
   }
 
-  Future<void> updateCompanyName(int companyId, String newName) async {
+  /// Returns true when the new name was saved.
+  Future<bool> updateCompanyName(int companyId, String newName) async {
     try {
-      await _client
-          .from('companies')
-          .update({'name': newName})
-          .eq('id', companyId);
+      final response =
+          await _client
+              .from('companies')
+              .update({'name': newName})
+              .eq('id', companyId)
+              .select('id')
+              .maybeSingle();
+      return response != null;
     } catch (e) {
       developer.log('Error updating company name: $e');
+      return false;
     }
   }
 
@@ -310,8 +317,8 @@ class SupabaseCompany {
   }
 
   /// Whether no user, real or AI, already has [name] as their username.
-  /// Returns false if the check fails.
-  Future<bool> isCitizenNameAvailable(String name) async {
+  /// Null if the check failed.
+  Future<bool?> isCitizenNameAvailable(String name) async {
     try {
       final response =
           await _client
@@ -323,7 +330,7 @@ class SupabaseCompany {
       return response == null;
     } catch (e) {
       developer.log('Error checking citizen name: $e');
-      return false;
+      return null;
     }
   }
 
