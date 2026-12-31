@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 class ColonyPopulationCard extends StatefulWidget {
   final int population;
   final Future<List<AiType>> Function() loadJobs;
-  final Future<bool> Function(String name) isNameAvailable;
+  final Future<bool?> Function(String name) isNameAvailable;
   final Future<Player?> Function(AiType job, String? name) onAddCitizen;
 
   const ColonyPopulationCard({

@@ -141,9 +141,30 @@ class _ColonyPolicySectionState extends State<ColonyPolicySection>
 
   // ── Tariff dialogs ─────────────────────────────────────────────────────────
 
+  /// This colony's tariffs, loaded again if they failed to load. If that fails
+  /// too, says so and returns null: without them, a colony that already has a
+  /// tariff would look like it has none, and its rate would be replaced.
+  Future<List<Tariff>?> _requireYourTariffs() async {
+    final loaded = await _yourTariffsFuture;
+    if (loaded != null || !mounted) return loaded;
+
+    final reload = _fetchYourTariffs();
+    setState(() {
+      _yourTariffsFuture = reload;
+    });
+    final reloaded = await reload;
+    if (reloaded == null && mounted) {
+      showErrorSnackbar(
+        context,
+        'Could not load your tariffs. Please try again.',
+      );
+    }
+    return reloaded;
+  }
+
   Future<void> _openNewTariffDialog() async {
-    final yourTariffs = await _yourTariffsFuture ?? const <Tariff>[];
-    if (!mounted) return;
+    final yourTariffs = await _requireYourTariffs();
+    if (!mounted || yourTariffs == null) return;
     await _openTariffDialog(
       excludedColonyIds: {
         widget.colony.id,
@@ -162,8 +183,8 @@ class _ColonyPolicySectionState extends State<ColonyPolicySection>
   /// Opens the editor on the colony that tariffed this one: changing your
   /// tariff on them if you already have one, otherwise placing a new one.
   Future<void> _retaliate(Tariff tariffOnYou) async {
-    final yourTariffs = await _yourTariffsFuture ?? const <Tariff>[];
-    if (!mounted) return;
+    final yourTariffs = await _requireYourTariffs();
+    if (!mounted || yourTariffs == null) return;
 
     Tariff? existing;
     for (final tariff in yourTariffs) {
@@ -312,8 +333,8 @@ class _ColonyPolicySectionState extends State<ColonyPolicySection>
 
   /// Every colony that can be tariffed, AI colonies included. The dialog
   /// leaves out this colony and those it already tariffs.
-  Future<List<Company>> _fetchTariffableColonies() async {
-    return await SupabaseHelper.company.getAllColonies() ?? const [];
+  Future<List<Company>?> _fetchTariffableColonies() {
+    return SupabaseHelper.company.getAllColonies();
   }
 
   /// Saves [rate] (a fraction, 0–1) as the colony's tax rate. Resolves to
