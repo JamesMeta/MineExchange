@@ -1,9 +1,4 @@
-# This workflow uses actions that are not certified by GitHub.
-# They are provided by a third-party and are governed by
-# separate terms of service, privacy policy, and support
-# documentation.
-
-name: Dart
+name: Flutter
 
 on:
   push:
@@ -11,32 +6,43 @@ on:
   pull_request:
     branches: [ "main" ]
 
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: code/web-app/economycraft
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4
 
-      # Note: This workflow uses the latest stable version of the Dart SDK.
-      # You can specify other versions if desired, see documentation here:
-      # https://github.com/dart-lang/setup-dart/blob/main/README.md
-      # - uses: dart-lang/setup-dart@v1
-      - uses: dart-lang/setup-dart@9a04e6d73cca37bd455e0608d7e5092f881fd603
+      # Keep the version in step with the one used for development.
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          flutter-version: 3.29.3
+          cache: true
 
+      # Most versions in pubspec.yaml are "any", so use exactly the locked ones.
       - name: Install dependencies
-        run: dart pub get
+        run: flutter pub get --enforce-lockfile
 
-      # Uncomment this step to verify the use of 'dart format' on each commit.
-      # - name: Verify formatting
-      #   run: dart format --output=none --set-exit-if-changed .
-
-      # Consider passing '--fatal-infos' for slightly stricter analysis.
+      # Only errors fail the build: the project still has older warnings.
       - name: Analyze project source
-        run: dart analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      # Your project will need to have tests in test/ and a dependency on
-      # package:test for this step to succeed. Note that Flutter projects will
-      # want to change this to 'flutter test'.
+      # widget_test.dart is still Flutter's counter example and can't pass.
+      # Once it is replaced (#179), this can be a plain "flutter test".
       - name: Run tests
-        run: dart test
+        run: flutter test $(find test -name '*_test.dart' ! -name 'widget_test.dart')
+
+      # Imports package:web, so it only compiles for a browser. The step above
+      # skips it.
+      - name: Run browser tests
+        timeout-minutes: 5
+        run: flutter test --platform chrome test/colony_dashboard_refresh_test.dart
