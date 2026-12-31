@@ -24,12 +24,18 @@ class ColonyDashboard extends StatefulWidget {
   static const double wideLayoutBreakpoint = 900;
   static const double sideNavWidth = 220;
 
-  final Company colony;
+  /// Shown until the first refresh. The dashboard keeps its own copy after
+  /// that.
+  final Company initialColony;
+
+  /// Whether [initialColony] may be out of date and should be refetched.
+  final bool refreshOnOpen;
   final ColonyOverviewLoader loader;
 
   const ColonyDashboard({
     super.key,
-    required this.colony,
+    required this.initialColony,
+    this.refreshOnOpen = false,
     this.loader = const ColonyOverviewLoader(),
   });
 
@@ -43,12 +49,20 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
 
   int _overviewVisit = 0;
 
-  late final Future<ColonyGdpChange?> _gdpChangeFuture;
+  late Company _colony;
+
+  /// Goes up with every edit, so a refetch that began before one is not
+  /// used: it could put the old value back.
+  int _colonyEdits = 0;
+
+  late Future<ColonyGdpChange?> _gdpChangeFuture;
 
   @override
   void initState() {
     super.initState();
+    _colony = widget.initialColony;
     _gdpChangeFuture = _fetchGdpChange();
+    if (widget.refreshOnOpen) _refetchColony();
   }
 
   void _selectSection(ColonySection section) {
@@ -58,6 +72,7 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
       _selectedSection = section;
       _openedSections.add(section);
     });
+    if (section == ColonySection.overview) _refreshFigures();
   }
 
   @override
@@ -91,7 +106,7 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
         SizedBox(
           width: ColonyDashboard.sideNavWidth,
           child: ColonySectionNav(
-            colony: widget.colony,
+            colony: _colony,
             selectedSection: _selectedSection,
             onSectionSelected: _selectSection,
           ),
@@ -108,7 +123,7 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ColonySectionNav(
-          colony: widget.colony,
+          colony: _colony,
           selectedSection: _selectedSection,
           onSectionSelected: _selectSection,
           axis: Axis.horizontal,
@@ -136,28 +151,29 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
   Widget _buildSection(ColonySection section) {
     return switch (section) {
       ColonySection.overview => ColonyOverviewSection(
-        colony: widget.colony,
+        colony: _colony,
         visit: _overviewVisit,
         gdpChangeFuture: _gdpChangeFuture,
         onOpenSection: _selectSection,
         loader: widget.loader,
       ),
-      ColonySection.citizens => ColonyCitizensSection(colony: widget.colony),
+      ColonySection.citizens => ColonyCitizensSection(colony: _colony),
       ColonySection.economy => ColonyEconomySection(
-        colony: widget.colony,
+        colony: _colony,
         gdpChangeFuture: _gdpChangeFuture,
         onOpenSection: _selectSection,
+        onRefresh: _refreshFigures,
         loader: widget.loader,
       ),
       ColonySection.buildings => const ColonyBuildingsSection(),
-      ColonySection.marketing => ColonyMarketingSection(colony: widget.colony),
+      ColonySection.marketing => ColonyMarketingSection(colony: _colony),
       ColonySection.policy => ColonyPolicySection(
-        colony: widget.colony,
+        colony: _colony,
         onTaxRateChanged:
             (rate) => _updateColony((colony) => colony.taxRate = rate),
       ),
       ColonySection.settings => ColonySettingsSection(
-        colony: widget.colony,
+        colony: _colony,
         onNameChanged: (name) => _updateColony((colony) => colony.name = name),
         onAvatarChanged:
             (url) => _updateColony((colony) => colony.avatarUrl = url),
@@ -173,16 +189,41 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
   /// Applies an edit saved by a section and rebuilds, so every
   /// section shows the new value.
   void _updateColony(void Function(Company colony) applyEdit) {
-    setState(() => applyEdit(widget.colony));
+    // The section may have finished saving after the owner left the screen.
+    if (!mounted) return;
+    setState(() {
+      _colonyEdits++;
+      applyEdit(_colony);
+    });
   }
 
   // ── Data ───────────────────────────────────────────────────────────────────
+
+  /// Refreshes the figures shared by the sections: the colony's own, such as
+  /// its reputation, and its GDP change.
+  void _refreshFigures() {
+    setState(() {
+      _gdpChangeFuture = _fetchGdpChange();
+    });
+    _refetchColony();
+  }
+
+  /// Replaces the colony with its current version, or keeps the old one if
+  /// that can't be loaded. Starts over if the owner made an edit meanwhile.
+  Future<void> _refetchColony() async {
+    final editsBefore = _colonyEdits;
+    final colony = await widget.loader.fetchColony();
+    if (!mounted || colony == null) return;
+
+    if (editsBefore != _colonyEdits) return _refetchColony();
+    setState(() => _colony = colony);
+  }
 
   /// How GDP moved over the last week, or null if there isn't enough history.
   Future<ColonyGdpChange?> _fetchGdpChange() async {
     final today = economyToday();
     final history = await widget.loader.fetchHistory(
-      widget.colony.id,
+      _colony.id,
       sinceDay: DateTime(
         today.year,
         today.month,

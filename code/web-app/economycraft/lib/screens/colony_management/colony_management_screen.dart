@@ -48,7 +48,12 @@ class _ColonyManagementScreenState extends State<ColonyManagementScreen> {
         skeleton: const ColonyDashboardSkeleton(),
         error: Center(child: _buildNoColony()),
         fillsHeight: true,
-        builder: (context, colony) => ColonyDashboard(colony: colony),
+        builder:
+            (context, colony) => ColonyDashboard(
+              initialColony: colony,
+              // One passed in is as old as the dashboard it came from.
+              refreshOnOpen: widget.initialColony != null,
+            ),
       ),
     );
   }

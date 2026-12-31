@@ -34,6 +34,9 @@ class ColonyEconomySection extends StatefulWidget {
 
   /// Opens another section of the colony screen.
   final ValueChanged<ColonySection> onOpenSection;
+
+  /// Refreshes what the dashboard loads: the colony and its GDP change.
+  final VoidCallback onRefresh;
   final ColonyEconomyLoader loader;
 
   const ColonyEconomySection({
@@ -41,6 +44,7 @@ class ColonyEconomySection extends StatefulWidget {
     required this.colony,
     required this.gdpChangeFuture,
     required this.onOpenSection,
+    required this.onRefresh,
     this.loader = const ColonyEconomyLoader(),
   });
 
@@ -155,6 +159,7 @@ class _ColonyEconomySectionState extends State<ColonyEconomySection> {
   }
 
   void _refresh() {
+    widget.onRefresh();
     setState(() {
       _loadRange();
       _loadDebt();
