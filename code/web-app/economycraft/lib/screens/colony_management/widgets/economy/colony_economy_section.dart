@@ -33,8 +33,8 @@ class ColonyEconomySection extends StatefulWidget {
   /// reloads this one.
   final int citizenRevision;
 
-  /// Goes up when a tax or tariff change is logged, which reloads the charts
-  /// so they mark it.
+  /// Goes up when a tax, tariff or campaign change is logged, which reloads
+  /// the charts so they mark it.
   final int policyRevision;
 
   /// Loaded by the dashboard, which also passes it to the Overview.

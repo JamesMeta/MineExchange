@@ -14,7 +14,14 @@ import 'package:flutter/material.dart';
 class ColonyMarketingSection extends StatefulWidget {
   final Company colony;
 
-  const ColonyMarketingSection({super.key, required this.colony});
+  /// Called once a campaign is saved and in the policy history.
+  final VoidCallback onCampaignLaunched;
+
+  const ColonyMarketingSection({
+    super.key,
+    required this.colony,
+    required this.onCampaignLaunched,
+  });
 
   @override
   State<ColonyMarketingSection> createState() => _ColonyMarketingSectionState();
@@ -92,7 +99,9 @@ class _ColonyMarketingSectionState extends State<ColonyMarketingSection> {
       developer.log('Campaign launched but not added to the policy history');
     }
 
-    _refresh();
+    widget.onCampaignLaunched();
+    // The owner may have left the screen while the campaign was saving.
+    if (mounted) _refresh();
     return CampaignLaunchResult.launched;
   }
 

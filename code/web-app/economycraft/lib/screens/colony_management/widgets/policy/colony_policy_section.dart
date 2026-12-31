@@ -25,15 +25,21 @@ class ColonyPolicySection extends StatefulWidget {
   /// Goes up when a citizen is added or bailed out, in any section. Bailouts
   /// are in the policy history, so it reloads.
   final int citizenRevision;
+
+  /// Goes up when a tax, tariff or campaign change is logged, in any section,
+  /// which reloads the policy history.
+  final int policyRevision;
   final ValueChanged<double> onTaxRateChanged;
 
-  /// Called once a tax or tariff change is in the policy history.
+  /// Called once a tax or tariff change is in the policy history. Expected to
+  /// raise [policyRevision].
   final VoidCallback onPolicyLogged;
 
   const ColonyPolicySection({
     super.key,
     required this.colony,
     required this.citizenRevision,
+    required this.policyRevision,
     required this.onTaxRateChanged,
     required this.onPolicyLogged,
   });
@@ -51,9 +57,6 @@ class _ColonyPolicySectionState extends State<ColonyPolicySection>
 
   late Future<List<Tariff>?> _yourTariffsFuture;
   late Future<List<Tariff>?> _tariffsOnYouFuture;
-
-  /// Bumped after every change saved here so the history reloads.
-  int _historyRevision = 0;
 
   @override
   void initState() {
@@ -112,7 +115,7 @@ class _ColonyPolicySectionState extends State<ColonyPolicySection>
           PolicyHistoryCard(
             loadEvents: _fetchPolicyEvents,
             // Both only go up, so a change to either changes the sum.
-            revision: _historyRevision + widget.citizenRevision,
+            revision: widget.policyRevision + widget.citizenRevision,
           ),
         ],
       ),
@@ -272,8 +275,9 @@ class _ColonyPolicySectionState extends State<ColonyPolicySection>
 
   // ── Logging and notifications ──────────────────────────────────────────────
 
-  /// Adds a change to the policy history and reloads it. The change has
-  /// already been saved, so a failed log is only reported, not undone.
+  /// Adds a change to the policy history and reports it, so the history
+  /// reloads. The change has already been saved, so a failed log is only
+  /// noted, not undone.
   Future<void> _logPolicyEvent({
     required PolicyEventType eventType,
     Object? oldValue,
@@ -295,7 +299,6 @@ class _ColonyPolicySectionState extends State<ColonyPolicySection>
         '${eventType.dbValue}',
       );
     }
-    if (mounted) setState(() => _historyRevision++);
   }
 
   /// Tells [target] that this colony placed or raised a tariff on them.

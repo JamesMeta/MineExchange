@@ -59,8 +59,8 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
   /// sections showing citizens, their debt or bailouts reload.
   int _citizenRevision = 0;
 
-  /// Goes up when a tax or tariff change is logged, so that an opened Economy
-  /// section marks it on its charts.
+  /// Goes up when a tax, tariff or campaign change is logged, so that the
+  /// opened Economy charts and policy history show it.
   int _policyRevision = 0;
 
   late Future<ColonyGdpChange?> _gdpChangeFuture;
@@ -180,10 +180,14 @@ class _ColonyDashboardState extends State<ColonyDashboard> {
         loader: widget.loader,
       ),
       ColonySection.buildings => const ColonyBuildingsSection(),
-      ColonySection.marketing => ColonyMarketingSection(colony: _colony),
+      ColonySection.marketing => ColonyMarketingSection(
+        colony: _colony,
+        onCampaignLaunched: _onPolicyLogged,
+      ),
       ColonySection.policy => ColonyPolicySection(
         colony: _colony,
         citizenRevision: _citizenRevision,
+        policyRevision: _policyRevision,
         onTaxRateChanged:
             (rate) => _updateColony((colony) => colony.taxRate = rate),
         onPolicyLogged: _onPolicyLogged,

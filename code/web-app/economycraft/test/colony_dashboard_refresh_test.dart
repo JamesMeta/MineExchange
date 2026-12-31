@@ -22,6 +22,7 @@ import 'package:economycraft/screens/colony_management/widgets/colony_header_car
 import 'package:economycraft/screens/colony_management/widgets/colony_section_nav.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/colony_economy_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/economy/economy_range_bar.dart';
+import 'package:economycraft/screens/colony_management/widgets/marketing/colony_marketing_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/colony_policy_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/policy_history_card.dart';
 import 'package:economycraft/screens/colony_management/widgets/settings/colony_settings_section.dart';
@@ -127,6 +128,18 @@ void main() {
     );
   });
 
+  /// Finishes animations and the Supabase requests, which run in real time.
+  /// One that failed after a test ended would leave a timer pending. Repeats
+  /// because some requests wait for another.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(seconds: 1));
+    }
+  }
+
   Future<void> pumpDashboard(
     WidgetTester tester, {
     bool refreshOnOpen = true,
@@ -146,7 +159,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
   }
 
   Company shown(WidgetTester tester) =>
@@ -160,7 +173,7 @@ void main() {
     tester
         .widget<ColonySectionNav>(find.byType(ColonySectionNav))
         .onSectionSelected(section);
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
   }
 
   testWidgets('shows the passed colony, then the current one', (tester) async {
@@ -168,7 +181,7 @@ void main() {
     expect(shown(tester).reputation, 100);
 
     loader.pending.single.complete(_colony(reputation: 140));
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(shown(tester).reputation, 140);
   });
 
@@ -180,7 +193,7 @@ void main() {
   testWidgets('keeps the old colony when the refetch fails', (tester) async {
     await pumpDashboard(tester);
     loader.pending.single.complete(null);
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(shown(tester).reputation, 100);
   });
 
@@ -194,7 +207,7 @@ void main() {
     final historyBefore = loader.historyFetches;
     tester.widget<EconomyRangeBar>(find.byType(EconomyRangeBar)).onRefresh!();
     loader.pending.single.complete(_colony(reputation: 140));
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(
       tester
           .widget<ColonyEconomySection>(find.byType(ColonyEconomySection))
@@ -207,7 +220,7 @@ void main() {
 
     await open(tester, ColonySection.overview);
     loader.pending.last.complete(_colony(reputation: 150));
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(loader.pending, hasLength(2));
     expect(shown(tester).reputation, 150);
   });
@@ -222,12 +235,12 @@ void main() {
 
     // Read from the database before the rename was saved.
     loader.pending.first.complete(_colony(reputation: 140));
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(shown(tester).name, 'Pinewood');
     expect(loader.pending, hasLength(2));
 
     loader.pending.last.complete(_colony(reputation: 140, name: 'Pinewood'));
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(shown(tester).name, 'Pinewood');
     expect(shown(tester).reputation, 140);
   });
@@ -245,7 +258,7 @@ void main() {
 
     onNameChanged('Pinewood');
     loader.pending.single.complete(_colony(reputation: 140));
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(tester.takeException(), isNull);
   });
 
@@ -298,7 +311,7 @@ void main() {
             .widget<ColonySettingsSection>(find.byType(ColonySettingsSection))
             .onCitizenAdded();
       }
-      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
 
       expect(citizensLoad(tester), isNot(same(citizensBefore)));
       expect(loader.citizenFetches, economyBefore + 1);
@@ -317,7 +330,7 @@ void main() {
     tester
         .widget<ColonySettingsSection>(find.byType(ColonySettingsSection))
         .onCitizenAdded();
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
     expect(loader.citizenFetches, fetchesBefore);
     expect(
       find.byType(ColonyCitizensSection, skipOffstage: false),
@@ -325,20 +338,36 @@ void main() {
     );
   });
 
-  testWidgets('a policy change reloads the Economy charts, not its debt', (
-    tester,
-  ) async {
-    await pumpDashboard(tester, refreshOnOpen: false);
-    await open(tester, ColonySection.economy);
-    await open(tester, ColonySection.policy);
-    final policyBefore = loader.policyFetches;
-    final citizensBefore = loader.citizenFetches;
+  for (final (change, section) in [
+    ('a tax or tariff change', ColonySection.policy),
+    ('a campaign launch', ColonySection.marketing),
+  ]) {
+    testWidgets('$change reloads the Economy charts and policy history', (
+      tester,
+    ) async {
+      await pumpDashboard(tester, refreshOnOpen: false);
+      await open(tester, ColonySection.economy);
+      await open(tester, ColonySection.policy);
+      await open(tester, section);
+      final policyBefore = loader.policyFetches;
+      final citizensBefore = loader.citizenFetches;
+      final historyBefore = historyRevision(tester);
 
-    tester
-        .widget<ColonyPolicySection>(find.byType(ColonyPolicySection))
-        .onPolicyLogged();
-    await tester.pump(const Duration(seconds: 1));
-    expect(loader.policyFetches, policyBefore + 1);
-    expect(loader.citizenFetches, citizensBefore);
-  });
+      if (section == ColonySection.policy) {
+        tester
+            .widget<ColonyPolicySection>(find.byType(ColonyPolicySection))
+            .onPolicyLogged();
+      } else {
+        tester
+            .widget<ColonyMarketingSection>(find.byType(ColonyMarketingSection))
+            .onCampaignLaunched();
+      }
+      await settle(tester);
+
+      expect(loader.policyFetches, policyBefore + 1);
+      expect(historyRevision(tester), historyBefore + 1);
+      // Neither changes debt, so that isn't refetched.
+      expect(loader.citizenFetches, citizensBefore);
+    });
+  }
 }
