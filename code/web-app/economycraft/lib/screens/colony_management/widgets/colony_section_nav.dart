@@ -123,13 +123,17 @@ class ColonySectionNav extends StatelessWidget {
               children: [
                 Icon(section.icon, size: 22, color: foreground),
                 const SizedBox(width: 12),
-                Text(
-                  section.label,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight:
-                        isSelected ? FontWeight.bold : FontWeight.normal,
-                    color: foreground,
+                Flexible(
+                  child: Text(
+                    section.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight:
+                          isSelected ? FontWeight.bold : FontWeight.normal,
+                      color: foreground,
+                    ),
                   ),
                 ),
               ],
