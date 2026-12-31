@@ -1,7 +1,7 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
+import 'package:economycraft/screens/inventory/widgets/inventory_item_image.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
@@ -132,25 +132,8 @@ class _InventoryItemDialogWidgetState extends State<InventoryItemDialogWidget> {
         border: Border.all(color: const Color.fromARGB(255, 220, 220, 220)),
       ),
       padding: const EdgeInsets.all(8),
-      child: CachedNetworkImage(
+      child: InventoryItemImage(
         imageUrl: widget.inventoryItem.marketItem.avatarUrl,
-        fit: BoxFit.contain,
-        placeholder:
-            (context, url) => const Center(
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-        errorWidget:
-            (context, url, error) => const Center(
-              child: Icon(
-                Icons.broken_image_outlined,
-                size: 40,
-                color: Colors.grey,
-              ),
-            ),
       ),
     );
   }

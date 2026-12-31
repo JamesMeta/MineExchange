@@ -14,6 +14,7 @@ class SupabaseHome {
           .from('networth_history')
           .select()
           .eq('user_id', userRowId)
+          .not('networth', 'is', null)
           .order('created_at', ascending: false);
       if (response.isEmpty) {
         developer.log('No net worth history found for user ID: $userRowId');
@@ -21,7 +22,7 @@ class SupabaseHome {
       }
       final List<PriceVsTime> networthHistory =
           response.map<PriceVsTime>((entry) {
-            final String rounded = entry['networth']?.toStringAsFixed(2);
+            final String rounded = entry['networth'].toStringAsFixed(2);
 
             return PriceVsTime(
               time: DateTime.parse(entry['created_at']),

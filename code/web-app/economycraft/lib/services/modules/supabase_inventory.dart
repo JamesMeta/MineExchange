@@ -38,6 +38,7 @@ class SupabaseInventory {
           .from("market_item_price_history")
           .select("*")
           .eq("market_item_id", marketItemId)
+          .not("sold_price", "is", null)
           .order("created_at", ascending: false)
           .limit(3000);
 

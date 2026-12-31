@@ -1,3 +1,4 @@
+import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
@@ -30,7 +31,7 @@ class MarketScreen extends StatefulWidget {
   State<MarketScreen> createState() => _MarketScreenState();
 }
 
-class _MarketScreenState extends State<MarketScreen> {
+class _MarketScreenState extends State<MarketScreen> with SnackbarService {
   late Future<_MarketData> _marketDataFuture;
   late Future<double> _balanceFuture;
   late Future<List<MarketItem>?> _validMarketItemsFuture;
@@ -96,6 +97,7 @@ class _MarketScreenState extends State<MarketScreen> {
   ) {
     final Map<int, InventoryItem> indexed = {};
     for (final item in items) {
+      if (item.marketItem.isUnknown) continue;
       final existing = indexed[item.marketItem.id];
       if (existing == null) {
         indexed[item.marketItem.id] = item;
@@ -287,6 +289,16 @@ class _MarketScreenState extends State<MarketScreen> {
     Product product,
     Map<int, InventoryItem> inventoryByMarketItemId,
   ) async {
+    if (!product.canBeOrdered) {
+      showWarningSnackbar(
+        context,
+        product.hasOwner
+            ? 'This listing has no item, so it can\'t be ordered.'
+            : 'This listing has no owner, so it can\'t be ordered.',
+      );
+      return;
+    }
+
     final response = await showDialog<bool?>(
       context: context,
       builder: (context) {

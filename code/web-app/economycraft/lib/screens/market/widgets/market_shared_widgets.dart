@@ -319,11 +319,12 @@ class MarketProductListTileShell extends StatelessWidget {
                 color: MarketTheme.textDark,
               ),
             ),
-            MarketTagBadge(
-              tag: product.marketItem.minecraftTag,
-              backgroundColor: lightTintColor,
-              textColor: darkAccentColor,
-            ),
+            if (product.marketItem.minecraftTag.isNotEmpty)
+              MarketTagBadge(
+                tag: product.marketItem.minecraftTag,
+                backgroundColor: lightTintColor,
+                textColor: darkAccentColor,
+              ),
           ],
         ),
         if (product.description.trim().isNotEmpty) ...[

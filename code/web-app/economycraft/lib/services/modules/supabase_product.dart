@@ -1,6 +1,4 @@
 import 'package:economycraft/services/modules/supabase_player.dart';
-import 'package:economycraft/classes/modals/market_item.dart';
-import 'package:economycraft/classes/modals/player.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
@@ -82,21 +80,7 @@ class SupabaseProduct {
       if (response.isEmpty) {
         return [];
       }
-      final List<Product> products =
-          response.map<Product>((product) {
-            return Product(
-              id: product['id'],
-              name: product['name'],
-              description: product['description'],
-              price: product['price'],
-              quantity: product['quantity'],
-              marketItem: MarketItem.fromMap(product['valid_market_items']),
-              player: Player.fromMap(product['users']),
-              createdAt: product['created_at'],
-              isSell: product['is_sell'] ?? false,
-            );
-          }).toList();
-      return products;
+      return response.map(Product.fromMap).toList();
     } catch (e) {
       developer.log('Error fetching products by company ID: $e');
       return [];
@@ -114,21 +98,7 @@ class SupabaseProduct {
       if (response.isEmpty) {
         return [];
       }
-      final List<Product> products =
-          response.map<Product>((product) {
-            return Product(
-              id: product['id'],
-              name: product['name'],
-              description: product['description'],
-              price: product['price'],
-              quantity: product['quantity'],
-              marketItem: MarketItem.fromMap(product['valid_market_items']),
-              player: Player.fromMap(product['users']),
-              createdAt: product['created_at'],
-              isSell: product['is_sell'] ?? false,
-            );
-          }).toList();
-      return products;
+      return response.map(Product.fromMap).toList();
     } catch (e) {
       developer.log('Error fetching all products: $e');
       return [];
@@ -149,17 +119,7 @@ class SupabaseProduct {
       if (response.isEmpty) {
         return null;
       }
-      return Product(
-        id: response['id'],
-        name: response['name'],
-        description: response['description'],
-        price: response['price'],
-        quantity: response['quantity'],
-        marketItem: MarketItem.fromMap(response['valid_market_items']),
-        player: Player.fromMap(response['users']),
-        createdAt: response['created_at'],
-        isSell: response['is_sell'] ?? false,
-      );
+      return Product.fromMap(response);
     } catch (e) {
       developer.log('Error fetching product by ID: $e');
       return null;
