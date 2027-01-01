@@ -109,95 +109,99 @@ class _TariffEditorDialogState extends State<TariffEditorDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      // The colony grid makes the dialog tall; scroll on short windows.
-      scrollable: true,
-      backgroundColor: AppColors.surfaceWhite,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
-      ),
-      title: Text(_isEditing ? 'Change tariff' : 'Place a tariff'),
-      content: SizedBox(
-        width: 520,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'A tariff raises the price of that colony\'s goods when your '
-              'citizens buy them.',
-              style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
-            ),
-            const PolicyHelpLink(
-              topic: PolicyHelpTopic.tariffs,
-              label: 'When should I use a tariff?',
-            ),
-            const SizedBox(height: 16),
-            _buildLabel('Colony'),
-            const SizedBox(height: 6),
-            widget.fixedTarget == null
-                ? _buildColonyPicker()
-                : _buildTargetSummary(widget.fixedTarget!),
-            const SizedBox(height: 20),
-            _buildLabel('Tariff rate'),
-            const SizedBox(height: 6),
-            RatePercentInput(
-              value: _rate,
-              min: Tariff.minRate,
-              max: Tariff.maxRate,
-              colorTheme: AppColorThemes.warning,
-              enabled: !_isSaving,
-              onChanged: (rate) => setState(() => _rate = rate),
-            ),
-            if (_isEditing) ...[
+    return PopScope(
+      // Stay open until the request finishes, so its result is shown.
+      canPop: !_isSaving,
+      child: AlertDialog(
+        // The colony grid makes the dialog tall; scroll on short windows.
+        scrollable: true,
+        backgroundColor: AppColors.surfaceWhite,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        title: Text(_isEditing ? 'Change tariff' : 'Place a tariff'),
+        content: SizedBox(
+          width: 520,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'A tariff raises the price of that colony\'s goods when your '
+                'citizens buy them.',
+                style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+              ),
+              const PolicyHelpLink(
+                topic: PolicyHelpTopic.tariffs,
+                label: 'When should I use a tariff?',
+              ),
+              const SizedBox(height: 16),
+              _buildLabel('Colony'),
               const SizedBox(height: 6),
-              Text(
-                'Currently ${_percentFormat.format(widget.existingTariff!.rate)}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
+              widget.fixedTarget == null
+                  ? _buildColonyPicker()
+                  : _buildTargetSummary(widget.fixedTarget!),
+              const SizedBox(height: 20),
+              _buildLabel('Tariff rate'),
+              const SizedBox(height: 6),
+              RatePercentInput(
+                value: _rate,
+                min: Tariff.minRate,
+                max: Tariff.maxRate,
+                colorTheme: AppColorThemes.warning,
+                enabled: !_isSaving,
+                onChanged: (rate) => setState(() => _rate = rate),
               ),
-            ],
-            if (_saveError != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                _saveError!,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.errorRedDark,
+              if (_isEditing) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Currently ${_percentFormat.format(widget.existingTariff!.rate)}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
-              ),
+              ],
+              if (_saveError != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _saveError!,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.errorRedDark,
+                  ),
+                ),
+              ],
             ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _canSave ? _save : null,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.warningAmberDark,
-            foregroundColor: Colors.white,
           ),
-          child:
-              _isSaving
-                  ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                  : Text(_isEditing ? 'Save' : 'Place tariff'),
         ),
-      ],
+        actions: [
+          TextButton(
+            onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: _canSave ? _save : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.warningAmberDark,
+              foregroundColor: Colors.white,
+            ),
+            child:
+                _isSaving
+                    ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                    : Text(_isEditing ? 'Save' : 'Place tariff'),
+          ),
+        ],
+      ),
     );
   }
 

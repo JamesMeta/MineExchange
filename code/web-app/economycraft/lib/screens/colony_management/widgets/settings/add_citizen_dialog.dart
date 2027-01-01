@@ -100,57 +100,63 @@ class _AddCitizenDialogState extends State<AddCitizenDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: AppColors.surfaceWhite,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
-      ),
-      title: const Text(
-        'Add citizen',
-        style: TextStyle(
-          color: AppColors.textPrimary,
-          fontWeight: FontWeight.bold,
+    return PopScope(
+      // Stay open until the request finishes, so its result is shown.
+      canPop: !_isSubmitting,
+      child: AlertDialog(
+        backgroundColor: AppColors.surfaceWhite,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.border),
         ),
-      ),
-      content: SizedBox(
-        width: 420,
-        child: FutureContent<List<AiType>>(
-          future: _jobsFuture,
-          skeleton: const FormSkeleton(blockHeights: [22, 56, 78]),
-          error: _buildNoJobs(),
-          builder:
-              (context, jobs) =>
-                  jobs.isEmpty ? _buildNoJobs() : _buildForm(jobs),
-        ),
-      ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      actions: [
-        TextButton(
-          onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
-          style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _selectedJob == null || _isSubmitting ? null : _submit,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.lapisBlue,
-            foregroundColor: Colors.white,
+        title: const Text(
+          'Add citizen',
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.bold,
           ),
-          child:
-              _isSubmitting
-                  ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                  : const Text('Add citizen'),
         ),
-      ],
+        content: SizedBox(
+          width: 420,
+          child: FutureContent<List<AiType>>(
+            future: _jobsFuture,
+            skeleton: const FormSkeleton(blockHeights: [22, 56, 78]),
+            error: _buildNoJobs(),
+            builder:
+                (context, jobs) =>
+                    jobs.isEmpty ? _buildNoJobs() : _buildForm(jobs),
+          ),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        actions: [
+          TextButton(
+            onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.textSecondary,
+            ),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: _selectedJob == null || _isSubmitting ? null : _submit,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.lapisBlue,
+              foregroundColor: Colors.white,
+            ),
+            child:
+                _isSubmitting
+                    ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                    : const Text('Add citizen'),
+          ),
+        ],
+      ),
     );
   }
 
