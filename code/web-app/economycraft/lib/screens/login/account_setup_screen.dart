@@ -1,5 +1,7 @@
 import 'package:economycraft/classes/account_setup_progress.dart';
+import 'package:economycraft/classes/account_setup_status.dart';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
+import 'package:economycraft/classes/owned_colony.dart';
 import 'package:economycraft/classes/server_rules_info.dart';
 import 'package:economycraft/classes/starting_loan_option.dart';
 import 'package:economycraft/screens/login/widgets/account_setup/setup_blurred_background.dart';
@@ -7,6 +9,7 @@ import 'package:economycraft/screens/login/widgets/account_setup/setup_colony_pa
 import 'package:economycraft/screens/login/widgets/account_setup/setup_finalizing_page.dart';
 import 'package:economycraft/screens/login/widgets/account_setup/setup_loan_page.dart';
 import 'package:economycraft/screens/login/widgets/account_setup/setup_profile_page.dart';
+import 'package:economycraft/screens/login/widgets/account_setup/setup_resume_card.dart';
 import 'package:economycraft/screens/login/widgets/account_setup/setup_rules_page.dart';
 import 'package:economycraft/screens/login/widgets/account_setup/setup_welcome_page.dart';
 import 'package:economycraft/services/supabase_helper.dart';
@@ -137,20 +140,15 @@ class AccountSetupScreen extends StatefulWidget {
 
 class _AccountSetupScreenState extends State<AccountSetupScreen>
     with SnackbarService {
-  // ── Page indexes ───────────────────────────────────────────────────────────
-
-  static const int _welcomePageIndex = 0;
-  static const int _rulesPageIndex = 1;
-  static const int _profilePageIndex = 2;
-  static const int _colonyPageIndex = 3;
-  static const int _loanPageIndex = 4;
-  static const int _finalizingPageIndex = 5;
-
   // ── State ──────────────────────────────────────────────────────────────────
 
-  /// Current page, choices and finished tasks. Cached on every change so a
+  /// Current page and choices. Cached on every change so a
   /// refresh resumes here instead of restarting at the welcome page.
-  late AccountSetupProgress _progress;
+  AccountSetupProgress _progress = const AccountSetupProgress();
+
+  /// True until the finished steps are known and [_progress] can be shown.
+  bool _isResuming = true;
+  bool _hasResumeFailed = false;
 
   /// Loan options in display order, with the "no loan" option last.
   final List<StartingLoanOption> _loanOptions =
@@ -174,15 +172,13 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
   @override
   void initState() {
     super.initState();
-    _progress = _restoreProgress();
+    _resumeSetup();
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    final pages = _buildPages();
-
     // Setup only moves forward, so block back navigation entirely.
     return PopScope(
       canPop: false,
@@ -194,10 +190,16 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
             SafeArea(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 350),
-                child: KeyedSubtree(
-                  key: ValueKey<int>(_pageIndex),
-                  child: pages[_pageIndex],
-                ),
+                child:
+                    _isResuming
+                        ? SetupResumeCard(
+                          hasFailed: _hasResumeFailed,
+                          onRetry: _retryResume,
+                        )
+                        : KeyedSubtree(
+                          key: ValueKey<int>(_pageIndex),
+                          child: _buildPages()[_pageIndex],
+                        ),
               ),
             ),
           ],
@@ -218,25 +220,25 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
         onExperienceSelected: _handleExperienceSelected,
       ),
       SetupRulesPage(
-        stepLabel: _stepLabel(_rulesPageIndex),
+        stepLabel: _stepLabel(AccountSetupPage.rules),
         rules: serverRules,
         info: serverInfo,
-        onAgreed: () => _goToPage(_profilePageIndex),
+        onAgreed: () => _goToPage(AccountSetupPage.profile),
       ),
       SetupProfilePage(
-        stepLabel: _stepLabel(_profilePageIndex),
+        stepLabel: _stepLabel(AccountSetupPage.profile),
         loadPlayerNames: _getAllJoinedPlayerNames,
         uploadAvatar: _uploadUserAvatar,
         onContinue: _handleProfileSubmitted,
       ),
       SetupColonyPage(
-        stepLabel: _stepLabel(_colonyPageIndex),
+        stepLabel: _stepLabel(AccountSetupPage.colony),
         description: colonyCreationDescription,
         uploadAvatar: _uploadCompanyAvatar,
         onContinue: _handleColonySubmitted,
       ),
       SetupLoanPage(
-        stepLabel: _stepLabel(_loanPageIndex),
+        stepLabel: _stepLabel(AccountSetupPage.loan),
         description: loanSelectionDescription,
         loanOptions: _loanOptions,
         hasPlayedBefore: _hasPlayedBefore,
@@ -259,23 +261,47 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
 
   // ── Page progression ───────────────────────────────────────────────────────
 
-  /// Loads cached progress, falling back to the loan page if the saved loan
-  /// option no longer exists in [startingLoans].
-  AccountSetupProgress _restoreProgress() {
-    final saved = _getCachedProgress();
-    if (saved == null) return const AccountSetupProgress();
-
-    final pageIndex = saved.pageIndex.clamp(
-      _welcomePageIndex,
-      _finalizingPageIndex,
-    );
-    final hasValidLoan = _loanOptions.any(
-      (option) => option.key == saved.selectedLoanKey,
-    );
-    if (pageIndex == _finalizingPageIndex && !hasValidLoan) {
-      return saved.copyWith(pageIndex: _loanPageIndex);
+  /// Continues at the first step the database doesn't have yet. Shows an error
+  /// if that can't be checked, since guessing could repeat a step.
+  Future<void> _resumeSetup() async {
+    final status = await _loadSetupStatus();
+    if (!mounted) return;
+    if (status == null) {
+      _showResumeFailure();
+      return;
     }
-    return saved.copyWith(pageIndex: pageIndex);
+
+    if (status.isComplete) {
+      // Saved again so the router sees it too and lets the player through.
+      final isSaved = await _completeAccountSetup();
+      if (!mounted) return;
+      if (!isSaved) {
+        _showResumeFailure();
+        return;
+      }
+      _clearCachedProgress();
+      context.go('/home');
+      return;
+    }
+
+    final saved = _getCachedProgress() ?? const AccountSetupProgress();
+    setState(() {
+      _progress = status.resume(saved, _loanOptions);
+      _isResuming = false;
+    });
+  }
+
+  void _showResumeFailure() {
+    setState(() {
+      _hasResumeFailed = true;
+    });
+  }
+
+  void _retryResume() {
+    setState(() {
+      _hasResumeFailed = false;
+    });
+    _resumeSetup();
   }
 
   /// Caches first so progress is kept even if this screen is already gone.
@@ -297,11 +323,12 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
   }
 
   void _handleExperienceSelected(bool hasPlayedBefore) {
-    if (_pageIndex != _welcomePageIndex) return;
+    if (_pageIndex != AccountSetupPage.welcome) return;
     _updateProgress(
       _progress.copyWith(
         hasPlayedBefore: hasPlayedBefore,
-        pageIndex: hasPlayedBefore ? _profilePageIndex : _rulesPageIndex,
+        pageIndex:
+            hasPlayedBefore ? AccountSetupPage.profile : AccountSetupPage.rules,
       ),
     );
   }
@@ -325,15 +352,25 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
       if (!mounted) return;
     }
 
-    _goToPage(_colonyPageIndex);
+    _goToPage(AccountSetupPage.colony);
   }
 
   Future<void> _handleColonySubmitted(
     String colonyName,
     String avatarUrl,
   ) async {
-    // A retry after a failed link reuses the colony that was already created.
-    var colonyId = _progress.createdColonyId;
+    // An earlier try may have created the colony without getting this far.
+    final owned = await _getOwnedColony();
+    if (!mounted) return;
+    if (owned == null) {
+      showErrorSnackbar(
+        context,
+        'Could not check whether you already have a colony. Please try again.',
+      );
+      return;
+    }
+
+    var colonyId = owned.colony?.id;
     if (colonyId == null) {
       colonyId = await _createColony(colonyName, avatarUrl);
       if (!mounted) return;
@@ -344,7 +381,6 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
         );
         return;
       }
-      _updateProgress(_progress.copyWith(createdColonyId: colonyId));
     }
 
     final isLinked = await _linkPlayerToColony(colonyId);
@@ -358,25 +394,28 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
       return;
     }
 
-    _goToPage(_loanPageIndex);
+    _goToPage(AccountSetupPage.loan);
   }
 
   void _handleLoanSelected(StartingLoanOption loan) {
-    if (_pageIndex != _loanPageIndex) return;
+    if (_pageIndex != AccountSetupPage.loan) return;
     _updateProgress(
       _progress.copyWith(
         selectedLoanKey: loan.key,
-        pageIndex: _finalizingPageIndex,
+        pageIndex: AccountSetupPage.finalizing,
       ),
     );
   }
 
-  /// Creates the starting loan and items, then marks setup as complete.
+  /// Creates the starting loan and items, then marks setup as complete. Safe to
+  /// run again: steps that are already done are skipped.
   Future<bool> _runFinalSetupTasks() async {
     final loan = _selectedLoan;
     if (loan == null) return false;
 
-    if (!loan.isNoLoan && !_progress.hasCreatedLoan) {
+    if (!loan.isNoLoan) {
+      // During setup the database returns an existing loan instead of adding
+      // another.
       final isLoanCreated = await _setStartingLoan(
         loan.principal,
         loan.durationWeeks,
@@ -384,18 +423,21 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
         startingLoanAutoPay,
       );
       if (isLoanCreated != true) return false;
-      _updateProgress(_progress.copyWith(hasCreatedLoan: true));
     }
 
-    if (loan.startingItems.isNotEmpty && !_progress.hasAddedStartingItems) {
-      final areItemsAdded = await _setStartingItems(
-        loan.startingItems.map((item) => item.toMap()).toList(),
-      );
-      if (areItemsAdded != true) return false;
-      _updateProgress(_progress.copyWith(hasAddedStartingItems: true));
+    if (loan.startingItems.isNotEmpty) {
+      final hasItems = await _hasStartingItems();
+      if (hasItems == null) return false;
+      if (!hasItems) {
+        final areItemsAdded = await _setStartingItems(
+          loan.startingItems.map((item) => item.toMap()).toList(),
+        );
+        if (areItemsAdded != true) return false;
+      }
     }
 
-    await _completeAccountSetup();
+    final isSaved = await _completeAccountSetup();
+    if (!isSaved) return false;
     _clearCachedProgress();
     return true;
   }
@@ -407,6 +449,44 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
   }
 
   // ── Data & backend calls ───────────────────────────────────────────────────
+
+  /// Which setup steps are already done, or null if that could not be checked.
+  /// Also links the player to their colony if an earlier try didn't get to it.
+  Future<AccountSetupStatus?> _loadSetupStatus() async {
+    final player = await SupabaseHelper.player.getUserData();
+    if (player.isEmpty) return null;
+
+    final owned = await _getOwnedColony();
+    final loans = await SupabaseHelper.loan.getUsersLoans();
+    if (owned == null || loans == null) return null;
+
+    final colony = owned.colony;
+    if (colony != null && player['linked_colony'] == null) {
+      final isLinked = await _linkPlayerToColony(colony.id);
+      if (!isLinked) return null;
+    }
+
+    // The oldest loan, which is the one create_loan returns during setup
+    loans.sort((a, b) => a.id.compareTo(b.id));
+    final username = player['minecraft_username'] as String? ?? '';
+    return AccountSetupStatus(
+      isComplete: player['account_setup_complete'] == true,
+      hasUsername: username.trim().isNotEmpty,
+      hasColony: colony != null,
+      startingLoanPrincipal: loans.firstOrNull?.startingPrincipal,
+    );
+  }
+
+  /// Whether the player already has items, or null if that could not be
+  /// checked. Rows with a quantity of 0 don't count.
+  Future<bool?> _hasStartingItems() async {
+    final inventory = await SupabaseHelper.inventory.getUserInventory();
+    return inventory?.any((item) => item.quantity > 0);
+  }
+
+  Future<OwnedColony?> _getOwnedColony() async {
+    return await SupabaseHelper.company.getUsersColony();
+  }
 
   AccountSetupProgress? _getCachedProgress() {
     return SupabaseHelper.login.getCachedAccountSetupProgress();
@@ -442,8 +522,8 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
     return await SupabaseHelper.inventory.forceAddItemToInventory(items);
   }
 
-  Future<void> _completeAccountSetup() async {
-    await SupabaseHelper.login.setSignupComplete(true);
+  Future<bool> _completeAccountSetup() async {
+    return await SupabaseHelper.login.setSignupComplete(true);
   }
 
   Future<void> _enableNotifications() async {
