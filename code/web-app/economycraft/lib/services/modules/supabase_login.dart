@@ -109,24 +109,35 @@ class SupabaseLogin {
     return isComplete;
   }
 
-  Future<void> setSignupComplete(bool isComplete) async {
+  /// Saves whether account setup is finished. Returns true only if the change
+  /// was saved, and caches it for the router only then.
+  Future<bool> setSignupComplete(bool isComplete) async {
     final user = _client.auth.currentUser;
     if (user == null) {
-      return;
+      return false;
     }
 
     try {
-      await _client
-          .from('users')
-          .update({'account_setup_complete': isComplete})
-          .eq('user_id', user.id);
+      final response =
+          await _client
+              .from('users')
+              .update({'account_setup_complete': isComplete})
+              .eq('user_id', user.id)
+              .select('account_setup_complete')
+              .maybeSingle();
+      if (response?['account_setup_complete'] != isComplete) {
+        developer.log('Error setting signup complete: no player was updated');
+        return false;
+      }
 
       window.localStorage.setItem(
         'signup_complete_${user.id}',
         isComplete.toString(),
       );
+      return true;
     } catch (e) {
       developer.log('Error setting signup complete: $e');
+      return false;
     }
   }
 
