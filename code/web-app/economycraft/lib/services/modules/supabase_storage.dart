@@ -1,112 +1,110 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
+import 'dart:math';
+
+import 'package:economycraft/classes/picture_upload_result.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseStorage {
   static final _client = Supabase.instance.client;
+  static final _random = Random();
+  static final _safeExtension = RegExp(r'^[a-z0-9]+$');
 
-  Future<String?> uploadFile(String bucket) async {
-    // Initialize FilePicker first to prevent the LateInitializationError
-    final FilePicker picker = FilePicker.platform;
-
+  /// Lets the player pick a picture and uploads it to [bucket].
+  Future<PictureUploadResult> uploadFile(String bucket) async {
     try {
-      final result = await picker.pickFiles(
+      final result = await FilePicker.platform.pickFiles(
         type: FileType.image,
         withData: true,
       );
-
-      if (result != null &&
-          result.files.isNotEmpty &&
-          result.files.single.bytes != null) {
-        final fileBytes = result.files.single.bytes!;
-        final fileName = result.files.single.name;
-
-        // Generate a unique filename with timestamp to prevent conflicts
-        final uniqueFileName =
-            '${DateTime.now().millisecondsSinceEpoch}_$fileName';
-
-        final response = await _client.storage
-            .from(bucket) // specify the bucket name
-            .uploadBinary(
-              'public/$uniqueFileName', // using unique filename
-              fileBytes,
-              fileOptions: const FileOptions(upsert: true),
-            );
-
-        if (response.isNotEmpty) {
-          final url = _client.storage
-              .from(bucket)
-              .getPublicUrl('public/$uniqueFileName');
-          developer.log('Image uploaded: $url');
-          return url;
-        } else {
-          developer.log('Upload failed');
-          return null;
-        }
-      } else {
-        developer.log('No file selected or file data is null');
-        return null;
+      if (result == null || result.files.isEmpty) {
+        developer.log('No file selected');
+        return const PictureUploadResult.cancelled();
       }
+
+      final file = result.files.single;
+      final fileBytes = file.bytes;
+      if (fileBytes == null) {
+        developer.log('The selected file could not be read');
+        return const PictureUploadResult.failed();
+      }
+
+      final path = 'public/${_uniqueFileName(file.name)}';
+      await _client.storage
+          .from(bucket)
+          .uploadBinary(
+            path,
+            fileBytes,
+            fileOptions: const FileOptions(upsert: true),
+          );
+
+      final url = _client.storage.from(bucket).getPublicUrl(path);
+      developer.log('Image uploaded: $url');
+      return PictureUploadResult.uploaded(url);
     } catch (e) {
       developer.log('Error picking or uploading file: $e');
-      return null;
+      return const PictureUploadResult.failed();
     }
   }
 
+  /// A new name for an uploaded file. Only the extension of [originalName] is
+  /// kept, as Supabase may refuse characters such as `#` or accents. The
+  /// storage client reads the image type from the extension.
+  String _uniqueFileName(String originalName) {
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final baseName = '${timestamp}_${_random.nextInt(1000000000)}';
+
+    final dotIndex = originalName.lastIndexOf('.');
+    if (dotIndex == -1) return baseName;
+
+    final extension = originalName.substring(dotIndex + 1).toLowerCase();
+    return _safeExtension.hasMatch(extension)
+        ? '$baseName.$extension'
+        : baseName;
+  }
+
+  /// Uploads a colony picture without saving it to a colony. Returns its URL,
+  /// or '' if nothing was uploaded.
   Future<String> addCompanyAvatar() async {
-    final url = await uploadFile('company-avatars');
-    if (url != null) {
-      try {
-        developer.log('Company avatar updated: $url');
-        return url;
-      } catch (e) {
-        developer.log('Error updating company avatar: $e');
-        return '';
-      }
-    } else {
-      developer.log('Error: URL is null after uploading company avatar');
-      return '';
-    }
+    final upload = await uploadFile('company-avatars');
+    return upload.url ?? '';
   }
 
-  Future<String?> updateCompanyAvatar(int companyId) async {
-    try {
-      final url = await uploadFile('company-avatars');
-      if (url != null) {
-        await _client
-            .from('companies')
-            .update({'avatar_url': url})
-            .eq('id', companyId);
+  /// Uploads a new picture for the colony and saves it.
+  Future<PictureUploadResult> updateCompanyAvatar(int companyId) async {
+    final upload = await uploadFile('company-avatars');
+    final url = upload.url;
+    if (url == null) return upload;
 
-        developer.log('Company avatar updated: $url');
-        return url;
-      } else {
-        developer.log('Error: URL is null after uploading avatar');
-        return null;
-      }
+    try {
+      await _client
+          .from('companies')
+          .update({'avatar_url': url})
+          .eq('id', companyId);
+
+      developer.log('Company avatar updated: $url');
+      return upload;
     } catch (e) {
       developer.log('Error updating company avatar: $e');
-      return null;
+      return const PictureUploadResult.failed();
     }
   }
 
+  /// Uploads a product picture. Returns its URL, or '' if nothing was uploaded.
   Future<String> addProductAvatar() async {
-    final url = await uploadFile('product-images');
-    if (url != null) {
-      return url;
-    } else {
-      developer.log('Error: URL is null after uploading product avatar');
-      return '';
-    }
+    final upload = await uploadFile('product-images');
+    return upload.url ?? '';
   }
 
-  Future<String?> updateUserProfilePicture() async {
+  /// Uploads a new profile picture for the signed-in player and saves it. The
+  /// current picture is kept if nothing was uploaded.
+  Future<PictureUploadResult> updateUserProfilePicture() async {
     final user = _client.auth.currentUser;
-    if (user == null) {
-      return null;
-    }
+    if (user == null) return const PictureUploadResult.failed();
 
-    final url = await uploadFile('avatars');
+    final upload = await uploadFile('avatars');
+    final url = upload.url;
+    if (url == null) return upload;
 
     try {
       await _client
@@ -114,10 +112,10 @@ class SupabaseStorage {
           .update({'avatar_url': url})
           .eq('user_id', user.id);
 
-      return url;
+      return upload;
     } catch (e) {
       developer.log('Error updating user profile picture: $e');
-      return null;
+      return const PictureUploadResult.failed();
     }
   }
 }

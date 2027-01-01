@@ -456,7 +456,8 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
 
   // This function opens a file picker dialog, allowing the user to select an image file. It then uploads the selected file to Supabase Storage and returns the public URL of the uploaded image aswell as updating the users table.
   Future<String?> _uploadUserAvatar() async {
-    return await SupabaseHelper.storage.updateUserProfilePicture();
+    final upload = await SupabaseHelper.storage.updateUserProfilePicture();
+    return upload.url;
   }
 
   // This function opens a file picker dialog, allowing the user to select an image file. It then uploads the selected file to Supabase Storage and returns the public URL of the uploaded image. It does not update the company table

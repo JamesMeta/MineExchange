@@ -1,4 +1,5 @@
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
+import 'package:economycraft/classes/picture_upload_result.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -11,8 +12,8 @@ class ProfileHeaderCard extends StatefulWidget {
   final String initialAvatarUrl;
   final double balance;
 
-  /// Uploads a new avatar and returns its URL, or null if the upload failed.
-  final Future<String?> Function() onChangeAvatar;
+  /// Lets the player pick a new avatar, then uploads and saves it.
+  final Future<PictureUploadResult> Function() onChangeAvatar;
 
   const ProfileHeaderCard({
     super.key,
@@ -45,18 +46,21 @@ class _ProfileHeaderCardState extends State<ProfileHeaderCard>
 
   Future<void> _changeAvatar() async {
     setState(() => _isUploading = true);
-    final newAvatarUrl = await widget.onChangeAvatar();
+    final upload = await widget.onChangeAvatar();
     if (!mounted) return;
 
     setState(() {
       _isUploading = false;
-      if (newAvatarUrl != null) _avatarUrl = newAvatarUrl;
+      _avatarUrl = upload.url ?? _avatarUrl;
     });
 
-    if (newAvatarUrl != null) {
-      showSuccessSnackbar(context, 'Avatar updated!');
-    } else {
-      showErrorSnackbar(context, 'Could not update your avatar.');
+    switch (upload.status) {
+      case PictureUploadStatus.uploaded:
+        showSuccessSnackbar(context, 'Avatar updated!');
+      case PictureUploadStatus.cancelled:
+        break;
+      case PictureUploadStatus.failed:
+        showErrorSnackbar(context, 'Could not update your avatar.');
     }
   }
 

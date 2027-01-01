@@ -7,13 +7,19 @@
 library;
 
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:economycraft/classes/colony_rename_result.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/product.dart';
+import 'package:economycraft/classes/picture_upload_result.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/colony_policy_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/tariff_editor_dialog.dart';
+import 'package:economycraft/screens/colony_management/widgets/settings/colony_identity_card.dart';
 import 'package:economycraft/screens/market/widgets/sell_product_dialog_widget.dart';
+import 'package:economycraft/screens/player_profile/widgets/profile_header_card.dart';
 import 'package:economycraft/services/supabase_helper.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -21,25 +27,57 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// Picks [file] without opening a file window, or cancels if it is null.
+class _FakeFilePicker extends FilePicker {
+  PlatformFile? file;
+
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    bool allowCompression = false,
+    int compressionQuality = 0,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+  }) async {
+    final file = this.file;
+    return file == null ? null : FilePickerResult([file]);
+  }
+}
+
 /// Runs the service modules against a fake server, where requests to the
 /// tables in [failingTables] fail and the rest return [rows], or nothing for a
 /// table without any. `users` starts with a row: the signed-in player's.
 ///
+/// 'storage' fails the picture uploads.
 /// 'tariffs.company_id' fails only the queries that filter on that column.
 void main() {
   const player = {'id': 7, 'money': 0};
   var failingTables = <String>{};
   var rows = <String, Object>{};
+  var requests = <http.Request>[];
 
   http.Response respond(http.Request request) {
-    final table = request.url.pathSegments.last;
+    requests.add(request);
+    final isUpload = request.url.path.startsWith('/storage/');
+    final table = isUpload ? 'storage' : request.url.pathSegments.last;
     final isFailing =
         failingTables.contains(table) ||
         request.url.queryParameters.keys.any(
           (column) => failingTables.contains('$table.$column'),
         );
     final Object body =
-        isFailing ? {'message': 'Server error'} : rows[table] ?? const [];
+        isFailing
+            ? {'message': 'Server error'}
+            : isUpload
+            ? {'Key': request.url.path}
+            : rows[table] ?? const [];
     return http.Response(
       jsonEncode(body),
       isFailing ? 500 : 200,
@@ -91,6 +129,7 @@ void main() {
   setUp(() {
     failingTables = {};
     rows = {'users': player};
+    requests = [];
   });
 
   final playerQueries = <String, Future<Object?> Function()>{
@@ -198,6 +237,114 @@ void main() {
 
     failingTables = {'companies'};
     expect(await SupabaseHelper.company.updateCompanyName(1, 'Oak'), isFalse);
+  });
+
+  group('picture uploads', () {
+    final picker = _FakeFilePicker();
+    final picture = PlatformFile(
+      name: 'Café #1.PNG',
+      size: 3,
+      bytes: Uint8List.fromList([1, 2, 3]),
+    );
+
+    final uploads = <String, Future<PictureUploadResult> Function()>{
+      'users': SupabaseHelper.storage.updateUserProfilePicture,
+      'companies': () => SupabaseHelper.storage.updateCompanyAvatar(1),
+    };
+
+    Iterable<http.Request> savesTo(String table) => requests.where(
+      (request) =>
+          request.method == 'PATCH' && request.url.pathSegments.last == table,
+    );
+
+    setUp(() {
+      FilePicker.platform = picker;
+      picker.file = picture;
+    });
+
+    for (final MapEntry(key: table, value: upload) in uploads.entries) {
+      test('$table: cancelling keeps the picture', () async {
+        picker.file = null;
+        expect((await upload()).status, PictureUploadStatus.cancelled);
+        expect(requests, isEmpty);
+      });
+
+      test('$table: a failed upload keeps the picture', () async {
+        failingTables = {'storage'};
+        expect((await upload()).status, PictureUploadStatus.failed);
+        expect(savesTo(table), isEmpty);
+
+        picker.file = PlatformFile(name: 'unreadable.png', size: 3);
+        expect((await upload()).status, PictureUploadStatus.failed);
+        expect(savesTo(table), isEmpty);
+      });
+
+      test('$table: the picture is saved under a safe name', () async {
+        final result = await upload();
+        expect(result.status, PictureUploadStatus.uploaded);
+        expect(result.url, matches(RegExp(r'/public/\d+_\d+\.png$')));
+        expect(jsonDecode(savesTo(table).single.body), {
+          'avatar_url': result.url,
+        });
+      });
+
+      test('$table: a picture that is not saved is a failure', () async {
+        failingTables = {table};
+        final result = await upload();
+        expect(result.status, PictureUploadStatus.failed);
+        expect(result.url, isNull);
+      });
+    }
+
+    Future<PictureUploadResult> cancel() async =>
+        const PictureUploadResult.cancelled();
+    Future<PictureUploadResult> fail() async =>
+        const PictureUploadResult.failed();
+
+    final cards =
+        <String, Widget Function(Future<PictureUploadResult> Function())>{
+          'Could not update the colony avatar.':
+              (onChangeAvatar) => ColonyIdentityCard(
+                colony: Company.fromMap({'id': 1, 'name': 'Oakvale'}),
+                onRename: (_) async => ColonyRenameResult.failed,
+                onChangeAvatar: onChangeAvatar,
+              ),
+          'Could not update your avatar.':
+              (onChangeAvatar) => ProfileHeaderCard(
+                username: 'Steve',
+                initialAvatarUrl: '',
+                balance: 0,
+                onChangeAvatar: onChangeAvatar,
+              ),
+        };
+
+    for (final MapEntry(key: error, value: buildCard) in cards.entries) {
+      testWidgets('only a failure shows "$error"', (tester) async {
+        tester.view.physicalSize = const Size(1600, 1400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        Future<void> changeAvatar(
+          Future<PictureUploadResult> Function() onChangeAvatar,
+        ) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: SingleChildScrollView(child: buildCard(onChangeAvatar)),
+              ),
+            ),
+          );
+          await tester.tap(find.textContaining('hange avatar'));
+          await tester.pumpAndSettle();
+        }
+
+        await changeAvatar(cancel);
+        expect(find.byType(SnackBar), findsNothing);
+
+        await changeAvatar(fail);
+        expect(find.text(error), findsOneWidget);
+      });
+    }
   });
 
   group('tariffs', () {

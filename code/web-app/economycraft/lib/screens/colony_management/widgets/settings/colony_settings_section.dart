@@ -1,4 +1,5 @@
 import 'package:economycraft/classes/colony_rename_result.dart';
+import 'package:economycraft/classes/picture_upload_result.dart';
 import 'package:economycraft/classes/modals/ai_type.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/player.dart';
@@ -102,12 +103,11 @@ class ColonySettingsSection extends StatelessWidget {
     return ColonyRenameResult.renamed;
   }
 
-  Future<String?> _changeAvatar() async {
-    final newAvatarUrl = await SupabaseHelper.storage.updateCompanyAvatar(
-      colony.id,
-    );
+  Future<PictureUploadResult> _changeAvatar() async {
+    final upload = await SupabaseHelper.storage.updateCompanyAvatar(colony.id);
+    final newAvatarUrl = upload.url;
     if (newAvatarUrl != null) onAvatarChanged(newAvatarUrl);
-    return newAvatarUrl;
+    return upload;
   }
 
   Future<List<AiType>> _loadJobs() {
