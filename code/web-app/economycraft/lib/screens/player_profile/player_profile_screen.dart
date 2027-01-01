@@ -1,4 +1,5 @@
 import 'package:economycraft/classes/modals/company.dart';
+import 'package:economycraft/classes/picture_upload_result.dart';
 import 'package:economycraft/common_widgets/base_screen_widget.dart';
 import 'package:economycraft/screens/player_profile/widgets/profile_details_card.dart';
 import 'package:economycraft/screens/player_profile/widgets/profile_header_card.dart';
@@ -163,7 +164,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
         : null;
   }
 
-  Future<String?> _uploadAvatar() {
+  Future<PictureUploadResult> _uploadAvatar() {
     return SupabaseHelper.storage.updateUserProfilePicture();
   }
 

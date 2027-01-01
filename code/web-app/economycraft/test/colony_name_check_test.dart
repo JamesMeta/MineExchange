@@ -6,6 +6,7 @@ library;
 import 'package:economycraft/classes/colony_rename_result.dart';
 import 'package:economycraft/classes/modals/ai_type.dart';
 import 'package:economycraft/classes/modals/company.dart';
+import 'package:economycraft/classes/picture_upload_result.dart';
 import 'package:economycraft/screens/colony_management/widgets/settings/add_citizen_dialog.dart';
 import 'package:economycraft/screens/colony_management/widgets/settings/colony_identity_card.dart';
 import 'package:flutter/material.dart';
@@ -27,7 +28,8 @@ void main() {
               child: ColonyIdentityCard(
                 colony: Company.fromMap({'id': 1, 'name': 'Oakvale'}),
                 onRename: (_) async => result,
-                onChangeAvatar: () async => null,
+                onChangeAvatar:
+                    () async => const PictureUploadResult.cancelled(),
               ),
             ),
           ),
