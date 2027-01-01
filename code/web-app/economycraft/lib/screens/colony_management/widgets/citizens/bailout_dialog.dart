@@ -148,83 +148,87 @@ class _BailoutDialogState extends State<BailoutDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<double?>(
-      future: _balanceFuture,
-      builder: (context, snapshot) {
-        final isLoading = snapshot.connectionState == ConnectionState.waiting;
-        final balance = snapshot.data;
-        final amount = _selectedAmount;
-        final problem =
-            balance == null ? null : _amountProblem(amount, balance);
-        final canSubmit =
-            !_isSubmitting &&
-            balance != null &&
-            amount != null &&
-            problem == null;
+    return PopScope(
+      // Stay open until the request finishes, so its result is shown.
+      canPop: !_isSubmitting,
+      child: FutureBuilder<double?>(
+        future: _balanceFuture,
+        builder: (context, snapshot) {
+          final isLoading = snapshot.connectionState == ConnectionState.waiting;
+          final balance = snapshot.data;
+          final amount = _selectedAmount;
+          final problem =
+              balance == null ? null : _amountProblem(amount, balance);
+          final canSubmit =
+              !_isSubmitting &&
+              balance != null &&
+              amount != null &&
+              problem == null;
 
-        return AlertDialog(
-          backgroundColor: AppColors.surfaceWhite,
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: AppColors.border),
-          ),
-          icon: _buildIcon(),
-          title: Text(
-            'Bail out ${widget.citizenName}',
-            style: const TextStyle(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.bold,
+          return AlertDialog(
+            backgroundColor: AppColors.surfaceWhite,
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: AppColors.border),
             ),
-          ),
-          content: SizedBox(
-            width: 440,
-            child: LoadingTransition(
-              stage: isLoading,
-              child:
-                  isLoading
-                      ? const FormSkeleton(
-                        blockHeights: [70, 60, 60, 60, 60, 60],
-                      )
-                      : balance == null
-                      ? const Text(
-                        'Could not load your balance. Please try again later.',
-                        style: TextStyle(color: AppColors.errorRedDark),
-                      )
-                      : _buildForm(balance, amount, problem),
-            ),
-          ),
-          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          actions: [
-            TextButton(
-              onPressed:
-                  _isSubmitting ? null : () => Navigator.of(context).pop(),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.textSecondary,
+            icon: _buildIcon(),
+            title: Text(
+              'Bail out ${widget.citizenName}',
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.bold,
               ),
-              child: const Text('Cancel'),
             ),
-            FilledButton(
-              onPressed: canSubmit ? () => _submit(amount) : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.emeraldGreenDark,
-                foregroundColor: Colors.white,
+            content: SizedBox(
+              width: 440,
+              child: LoadingTransition(
+                stage: isLoading,
+                child:
+                    isLoading
+                        ? const FormSkeleton(
+                          blockHeights: [70, 60, 60, 60, 60, 60],
+                        )
+                        : balance == null
+                        ? const Text(
+                          'Could not load your balance. Please try again later.',
+                          style: TextStyle(color: AppColors.errorRedDark),
+                        )
+                        : _buildForm(balance, amount, problem),
               ),
-              child:
-                  _isSubmitting
-                      ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                      : Text(_submitLabel(amount)),
             ),
-          ],
-        );
-      },
+            actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            actions: [
+              TextButton(
+                onPressed:
+                    _isSubmitting ? null : () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textSecondary,
+                ),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: canSubmit ? () => _submit(amount) : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.emeraldGreenDark,
+                  foregroundColor: Colors.white,
+                ),
+                child:
+                    _isSubmitting
+                        ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                        : Text(_submitLabel(amount)),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 

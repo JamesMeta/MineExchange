@@ -49,4 +49,5 @@ jobs:
           flutter test --platform chrome
           test/colony_dashboard_refresh_test.dart
           test/colony_name_check_test.dart
+          test/dialog_close_guard_test.dart
           test/service_failure_test.dart
