@@ -2,7 +2,6 @@ import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
 import 'package:economycraft/classes/price_vs_time.dart';
-import 'package:economycraft/classes/modals/order.dart';
 
 class SupabaseHome {
   static final _client = Supabase.instance.client;
@@ -46,37 +45,6 @@ class SupabaseHome {
     } catch (e) {
       developer.log('Error fetching net worth history: $e');
       return null;
-    }
-  }
-
-  Future<List<Order>> getOrdersForUsersCompanies() async {
-    final user = _client.auth.currentUser;
-    if (user == null) {
-      return [];
-    }
-    try {
-      final userRowId = await SupabaseHelper.player.getPlayerId();
-      final companies = await SupabaseHelper.company.getCompaniesByUser();
-      if (companies.isEmpty) {
-        developer.log('No companies found for user ID: $userRowId');
-        return [];
-      }
-
-      final List<Future<List<Order>?>> futures =
-          companies.map((company) {
-            return SupabaseHelper.order.getOrdersUserIsSeller();
-          }).toList();
-
-      final List<List<Order>?> nestedOrders = await Future.wait(futures);
-
-      // Flatten the list of lists
-      final List<Order> orders =
-          nestedOrders.expand((list) => list ?? <Order>[]).toList();
-
-      return orders;
-    } catch (e) {
-      developer.log('Error fetching orders for user\'s companies: $e');
-      return [];
     }
   }
 }

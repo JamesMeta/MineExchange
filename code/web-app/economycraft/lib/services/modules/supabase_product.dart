@@ -123,25 +123,6 @@ class SupabaseProduct {
     }
   }
 
-  Future<List<Product>> getProductsByCompanyId(int companyId) async {
-    try {
-      final response = await _client
-          .from('products')
-          .select(
-            '*, valid_market_items:market_item_id(*), users:user_id(${SupabasePlayer.playerSelect})',
-          )
-          .eq('company_id', companyId)
-          .order('price', ascending: true);
-      if (response.isEmpty) {
-        return [];
-      }
-      return response.map(Product.fromMap).toList();
-    } catch (e) {
-      developer.log('Error fetching products by company ID: $e');
-      return [];
-    }
-  }
-
   /// Every listing, newest first, or null if they could not be loaded.
   Future<List<Product>?> getAllProducts() async {
     try {
@@ -203,49 +184,6 @@ class SupabaseProduct {
     }
   }
 
-  Future<double> getProductPrice(int productId) async {
-    try {
-      final response =
-          await _client
-              .from('products')
-              .select('price')
-              .eq('id', productId)
-              .limit(1)
-              .single();
-      if (response.isEmpty) {
-        return 0.0;
-      }
-      return response['price'];
-    } catch (e) {
-      developer.log('Error fetching product price: $e');
-      return 0.0;
-    }
-  }
-
-  Future<void> subtractProductQuantity(
-    int productId,
-    int orderedQuantity,
-  ) async {
-    try {
-      final product = await getProductById(productId);
-      if (product == null) {
-        developer.log('Error: Product not found');
-        return;
-      }
-      final newQuantity = product.quantity - orderedQuantity;
-      if (newQuantity < 0) {
-        developer.log('Error: Insufficient product quantity');
-        return;
-      }
-      await _client
-          .from('products')
-          .update({'quantity': newQuantity})
-          .eq('id', productId);
-    } catch (e) {
-      developer.log('Error subtracting product quantity: $e');
-    }
-  }
-
   Future<bool> isProductOwner(int productId) async {
     final user = _client.auth.currentUser;
     if (user == null) {
@@ -302,20 +240,6 @@ class SupabaseProduct {
     } catch (e) {
       developer.log('Error adding product to market: $e');
       return false;
-    }
-  }
-
-  Future<List<Product>?> getNonMarketItems() async {
-    try {
-      final response = await _client
-          .from("valid_market_items")
-          .select()
-          .eq("ai_buys", false);
-
-      return response.map((item) => Product.fromMap(item)).toList();
-    } catch (e) {
-      developer.log('Error getting non market items: $e');
-      return null;
     }
   }
 

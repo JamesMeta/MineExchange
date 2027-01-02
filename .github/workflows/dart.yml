@@ -28,7 +28,7 @@ jobs:
           flutter-version: 3.29.3
           cache: true
 
-      # Most versions in pubspec.yaml are "any", so use exactly the locked ones.
+      # Use exactly the locked versions, not newer ones that pubspec.yaml allows.
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
@@ -36,10 +36,8 @@ jobs:
       - name: Analyze project source
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      # widget_test.dart is still Flutter's counter example and can't pass.
-      # Once it is replaced (#179), this can be a plain "flutter test".
       - name: Run tests
-        run: flutter test $(find test -name '*_test.dart' ! -name 'widget_test.dart')
+        run: flutter test
 
       # These import package:web, so they only compile for a browser. The step above
       # skips them.
@@ -61,4 +59,6 @@ jobs:
           test/market_screen_test.dart
           test/my_listings_test.dart
           test/new_listing_form_test.dart
+          test/player_id_test.dart
           test/service_failure_test.dart
+          test/signed_out_test.dart

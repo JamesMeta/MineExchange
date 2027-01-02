@@ -19,7 +19,6 @@ import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
 import 'package:economycraft/classes/modals/company.dart';
-import 'package:fraction/fraction.dart';
 import 'package:intl/intl.dart';
 
 class SupabaseCompany {
@@ -75,26 +74,6 @@ class SupabaseCompany {
     }
   }
 
-  Future<List<Company>> getCompanies() async {
-    try {
-      final response = await _client
-          .from('companies')
-          .select()
-          .eq('verified', true);
-      if (response.isEmpty) {
-        return [];
-      }
-      final List<Company> companies =
-          response.map<Company>((company) {
-            return Company.fromMap(company);
-          }).toList();
-      return companies;
-    } catch (e) {
-      developer.log('Error fetching companies: $e');
-      return [];
-    }
-  }
-
   Future<Company?> getCompanyById(int companyId) async {
     try {
       final response =
@@ -111,49 +90,6 @@ class SupabaseCompany {
     } catch (e) {
       developer.log('Error fetching company by ID: $e');
       return null;
-    }
-  }
-
-  Future<int> getCompanyOwnerId(int companyId) async {
-    try {
-      final response =
-          await _client
-              .from('companies')
-              .select('user_id')
-              .eq('id', companyId)
-              .limit(1)
-              .single();
-      if (response.isEmpty) {
-        return 0;
-      }
-      return response['user_id'];
-    } catch (e) {
-      developer.log('Error fetching company owner ID: $e');
-      return 0;
-    }
-  }
-
-  Future<bool> isCompanyOwner(int companyId) async {
-    final user = _client.auth.currentUser;
-    if (user == null) {
-      return false;
-    }
-
-    try {
-      final userTableId = await SupabaseHelper.player.getPlayerId();
-
-      final response =
-          await _client
-              .from('companies')
-              .select('id')
-              .eq('user_id', userTableId)
-              .eq('id', companyId)
-              .limit(1)
-              .single();
-      return response.isNotEmpty;
-    } catch (e) {
-      developer.log('Error checking company ownership: $e');
-      return false;
     }
   }
 
@@ -429,21 +365,6 @@ class SupabaseCompany {
     }
   }
 
-  Future<List<ReputationEvent>?> getColonyReputationEvents(int colonyId) async {
-    try {
-      final response = await _client
-          .from("reputation_history")
-          .select()
-          .eq("company_id", colonyId)
-          .order("created_at", ascending: false);
-
-      return response.map((event) => ReputationEvent.fromMap(event)).toList();
-    } catch (e) {
-      developer.log('error getting colony reputation events: $e');
-      return null;
-    }
-  }
-
   /// The colony's campaigns that haven't ended yet (running or scheduled),
   /// soonest-ending first.
   Future<List<AdCampaign>?> fetchAdCampaignsForColonyId(int colonyId) async {
@@ -649,7 +570,6 @@ class SupabaseCompany {
   // ── Policy: tax and tariffs ────────────────────────────────────────────────
 
   /// Every colony, verified or not and AI colonies included, sorted by name.
-  /// Unlike [getCompanies], which only returns verified colonies.
   Future<List<Company>?> getAllColonies() async {
     try {
       final response = await _client
@@ -783,8 +703,6 @@ class SupabaseCompany {
     required int colonyId,
     required AdCampaignOrder order,
   }) async {
-    // TODO: Run schema/functions/atomic_actions.sql in Supabase before this
-    // version is deployed. Until then campaigns can't be launched.
     await _client.rpc(
       'launch_ad_campaign',
       params: {

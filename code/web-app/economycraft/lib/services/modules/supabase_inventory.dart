@@ -185,9 +185,6 @@ class SupabaseInventory {
   Future<int> _addInventoryItemsRpc({
     required List<Map<String, dynamic>> items,
   }) async {
-    // TODO: Run schema/functions/inventory_rows.sql in Supabase when this
-    // version is deployed. Until then starting loan items and the
-    // Buildings tab fail.
     final response = await _client.rpc(
       'add_inventory_items',
       params: {'p_items': items},
@@ -200,8 +197,6 @@ class SupabaseInventory {
   Future<List<Map<String, dynamic>>> _getUsualPricesRpc({
     required int days,
   }) async {
-    // TODO: Run schema/functions/market_prices.sql in Supabase. Until then
-    // listings aren't compared with the usual price.
     final response = await _client.rpc(
       'get_usual_prices',
       params: {'p_days': days},
@@ -215,8 +210,6 @@ class SupabaseInventory {
     required int quantity,
     required double expectedTotal,
   }) async {
-    // TODO: Run schema/functions/atomic_actions.sql in Supabase before this
-    // version is deployed. Until then hut purchases fail.
     await _client.rpc(
       'buy_hut',
       params: {

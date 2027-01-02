@@ -1,11 +1,19 @@
 import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/services/supabase_helper.dart';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
 import 'package:economycraft/classes/modals/player.dart';
 
 class SupabasePlayer {
   static final _client = Supabase.instance.client;
+
+  /// Row ids found by [getPlayerId], by auth user id, so another account on the
+  /// same page never gets the previous player's.
+  final _playerIds = <String, int>{};
+
+  /// Lookups still running, shared by everything that needs the id meanwhile.
+  final _playerIdRequests = <String, Future<int>>{};
 
   /// Columns for a full [Player] row, including the linked colony row.
   /// Reuse inside other selects for joined users, e.g. `seller:seller_id($playerSelect)`.
@@ -136,99 +144,47 @@ class SupabasePlayer {
     }
   }
 
-  Future<String> getUserName() async {
-    final user = _client.auth.currentUser;
-    if (user == null) {
-      return '';
-    }
-
-    try {
-      final response =
-          await _client
-              .from('users')
-              .select('minecraft_username')
-              .eq('user_id', user.id)
-              .limit(1)
-              .single();
-      if (response.isEmpty) {
-        return '';
-      }
-      return response['minecraft_username'] ?? '';
-    } catch (e) {
-      developer.log('Error fetching user name: $e');
-      return '';
-    }
-  }
-
-  Future<String> getUserAvatar() async {
-    final user = _client.auth.currentUser;
-    if (user == null) {
-      return '';
-    }
-
-    try {
-      final response =
-          await _client
-              .from('users')
-              .select('avatar_url')
-              .eq('user_id', user.id)
-              .limit(1)
-              .single();
-      if (response.isEmpty) {
-        return '';
-      }
-      return response['avatar_url'] ?? '';
-    } catch (e) {
-      developer.log('Error fetching user avatar: $e');
-      return '';
-    }
-  }
-
-  Future<double> getUsersOwedAmount() async {
-    final user = _client.auth.currentUser;
-    if (user == null) {
-      return 0.0;
-    }
-    try {
-      final userRowId = await getPlayerId();
-      final response = await _client
-          .from("loans")
-          .select('principal')
-          .eq('user_id', userRowId);
-
-      double totalOwed = 0.0;
-      for (var loan in response) {
-        totalOwed += loan['principal']?.toDouble() ?? 0.0;
-      }
-      return totalOwed;
-    } catch (e) {
-      developer.log('Error fetching user owed amount: $e');
-      return 0.0;
-    }
-  }
-
+  /// The signed-in player's row id, or 0 if it could not be found. Asked from
+  /// Supabase once per account, since it never changes.
   Future<int> getPlayerId() async {
     final user = _client.auth.currentUser;
     if (user == null) {
       return 0;
     }
 
+    final knownId = _playerIds[user.id];
+    if (knownId != null) return knownId;
+
+    return _playerIdRequests[user.id] ??= _fetchPlayerId(user.id).whenComplete(
+      () {
+        _playerIdRequests.remove(user.id);
+      },
+    );
+  }
+
+  /// Failures return 0 and aren't remembered, so the next call tries again.
+  Future<int> _fetchPlayerId(String userId) async {
     try {
       final response =
           await _client
               .from('users')
               .select('id')
-              .eq('user_id', user.id)
+              .eq('user_id', userId)
               .limit(1)
               .single();
-      if (response.isEmpty) {
-        return 0;
-      }
-      return response['id'];
+      final id = response['id'] as int;
+      _playerIds[userId] = id;
+      return id;
     } catch (e) {
       developer.log('Error fetching player ID: $e');
       return 0;
     }
+  }
+
+  @visibleForTesting
+  void forgetPlayerIds() {
+    _playerIds.clear();
+    _playerIdRequests.clear();
   }
 
   Future<String> getPlayerNameByUserRowID(int userRowId) async {
@@ -293,8 +249,6 @@ class SupabasePlayer {
           }).toList();
 
       // add the current net worth to the history
-      // TODO: Rerun schema/functions/networth_history.sql in Supabase. Until
-      // then new saved points are cash only, but this one subtracts loans.
       final currentNetworth = await getCurrentNetworthForUserRowId(userRowId);
       if (currentNetworth != null) {
         networthHistory.add(
@@ -307,72 +261,6 @@ class SupabasePlayer {
     } catch (e) {
       developer.log('Error fetching net worth history: $e');
       return [];
-    }
-  }
-
-  /// Average weekly income over the last 4 weeks. Players with less history are
-  /// averaged over the weeks they have, but never less than one: otherwise a
-  /// single recent sale would count as many times its value.
-  Future<double?> calculateUsersAvgWeeklyIncome() async {
-    final userRowId = await getPlayerId();
-
-    final now = DateTime.now();
-    final fourWeeksAgo =
-        now.subtract(const Duration(days: 28)).toIso8601String();
-
-    try {
-      //Revenue from sales, before tax. Counts once the buyer has received it.
-
-      final responseOrders = await _client
-          .from('orders')
-          .select('payment, completed_at')
-          .eq('seller_id', userRowId)
-          .eq('received', true)
-          .gte('completed_at', fourWeeksAgo);
-
-      double revenue = 0;
-      DateTime? earliestEntry;
-
-      void includeEntryDate(dynamic value) {
-        final date = DateTime.tryParse(value?.toString() ?? '');
-        if (date != null &&
-            (earliestEntry == null || date.isBefore(earliestEntry!))) {
-          earliestEntry = date;
-        }
-      }
-
-      for (var order in responseOrders) {
-        includeEntryDate(order['completed_at']);
-        final payment = order['payment'];
-        if (payment is num) revenue += payment.toDouble();
-      }
-
-      //Revenue from taxes
-
-      final responseTaxes = await _client
-          .from('company_history')
-          .select('*, companies:company_id!inner(*)')
-          .eq('companies.user_id', userRowId)
-          .gte('created_at', fourWeeksAgo);
-
-      for (var tax in responseTaxes) {
-        includeEntryDate(tax['created_at']);
-        final payment = tax['tax_revenue'];
-        if (payment is num) revenue += payment.toDouble();
-      }
-
-      if (earliestEntry == null) return 0;
-
-      final elapsed =
-          now.difference(earliestEntry!).inMicroseconds /
-          Duration.microsecondsPerDay /
-          7;
-      final weeksOfData = elapsed.clamp(1, 4).toDouble();
-
-      return revenue / weeksOfData;
-    } catch (e) {
-      developer.log('Error fetching player weekly income: $e');
-      return null;
     }
   }
 

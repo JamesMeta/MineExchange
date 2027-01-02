@@ -130,6 +130,7 @@ void main() {
     failingTables = {};
     rows = {'users': player};
     requests = [];
+    SupabaseHelper.player.forgetPlayerIds();
   });
 
   final playerQueries = <String, Future<Object?> Function()>{
@@ -147,6 +148,7 @@ void main() {
 
       // The query itself works, but there is no player id to run it with.
       failingTables = {'users'};
+      SupabaseHelper.player.forgetPlayerIds();
       expect(await load(), isNull);
     });
   }
@@ -203,6 +205,7 @@ void main() {
     expect(await SupabaseHelper.company.getUsersColony(), isNull);
 
     failingTables = {'users'};
+    SupabaseHelper.player.forgetPlayerIds();
     expect(await SupabaseHelper.company.getUsersColony(), isNull);
   });
 
