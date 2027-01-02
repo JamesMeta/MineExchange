@@ -293,8 +293,6 @@ class SupabasePlayer {
           }).toList();
 
       // add the current net worth to the history
-      // TODO: Rerun schema/functions/networth_history.sql in Supabase. Until
-      // then new saved points are cash only, but this one subtracts loans.
       final currentNetworth = await getCurrentNetworthForUserRowId(userRowId);
       if (currentNetworth != null) {
         networthHistory.add(

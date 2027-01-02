@@ -782,8 +782,6 @@ class SupabaseCompany {
     required int colonyId,
     required AdCampaignOrder order,
   }) async {
-    // TODO: Run schema/functions/atomic_actions.sql in Supabase before this
-    // version is deployed. Until then campaigns can't be launched.
     await _client.rpc(
       'launch_ad_campaign',
       params: {

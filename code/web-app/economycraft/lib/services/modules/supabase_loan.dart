@@ -330,8 +330,6 @@ class SupabaseLoan {
     required int loanId,
     required double amount,
   }) async {
-    // TODO: Run schema/functions/bail_out_loan.sql in Supabase. Until then
-    // bailouts fail.
     final response = await _client.rpc(
       'bail_out_loan',
       params: {'p_loan_id': loanId, 'p_amount': amount},
