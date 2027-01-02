@@ -51,6 +51,7 @@ jobs:
           test/atomic_actions_test.dart
           test/colony_dashboard_refresh_test.dart
           test/colony_name_check_test.dart
+          test/connection_problem_test.dart
           test/dialog_close_guard_test.dart
           test/failure_reasons_test.dart
           test/inventory_screen_test.dart
