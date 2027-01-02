@@ -331,6 +331,9 @@ create table public.market_item_price_history (
     foreign key (market_item_id) references public.valid_market_items (id) on update cascade on delete cascade
 );
 
+create index if not exists market_item_price_history_created_at_idx
+  on public.market_item_price_history using btree (created_at);
+
 -- Items each player holds: one row per player and market item, created by
 -- triggers with quantity 0. See functions/inventory_rows.sql.
 create table public.inventory (

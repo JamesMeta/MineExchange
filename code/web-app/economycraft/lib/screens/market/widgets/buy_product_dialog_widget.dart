@@ -139,7 +139,7 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
 
     return MarketDialogFrame(
       title: widget.product.name,
-      badgeLabel: 'Buy Listing • Wants ${widget.product.quantity}',
+      badgeLabel: 'Wanted • ${widget.product.quantity} requested',
       accentColor: MarketTheme.emeraldGreen,
       lightTintColor: MarketTheme.emeraldGreenLight,
       darkAccentColor: MarketTheme.emeraldGreenDark,

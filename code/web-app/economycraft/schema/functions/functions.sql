@@ -34,6 +34,9 @@
 --                                       company_history_cron.sql
 --   get_colony_trade                    Trade totals for the Economy tab, owner only. Written
 --                                       2026-12-28, after this export. Source: colony_trade.sql
+--   get_usual_prices                    Average sale price per item over recent days, for the
+--                                       market. Written 2027-01-02, after this export.
+--                                       Source: market_prices.sql
 --   update_order_completion_date        Trigger on orders: sets completed_at when received
 --                                       becomes true
 --   seven_days_from_now_est             Default for orders.order_timeout
