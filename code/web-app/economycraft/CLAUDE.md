@@ -15,8 +15,9 @@ flutter build web --release --pwa-strategy=none   # build.bat does clean + pub g
 flutter analyze                # lints: package:flutter_lints/flutter.yaml
 flutter analyze lib/screens/login   # analyze a subset
 dart format lib
-flutter test                   # test/widget_test.dart is still the unmodified Flutter template and does not reflect the app
-flutter test test/widget_test.dart --plain-name "<test name>"   # single test
+flutter test                   # skips the files marked @TestOn('browser'); list new ones in .github/workflows/dart.yml
+flutter test --platform chrome test/signed_out_test.dart   # a browser test
+flutter test test/loan_calculator_test.dart --plain-name "<test name>"   # single test
 ```
 
 The app is web-only: services import `package:web` and use `window.localStorage`, so it will not compile for mobile/desktop targets.
