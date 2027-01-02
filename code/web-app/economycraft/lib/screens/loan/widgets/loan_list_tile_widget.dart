@@ -154,7 +154,7 @@ class LoanListTileWidget extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              _currencyFormat.format(loan.currentPrincipal),
+              _currencyFormat.format(loan.amountOwed),
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,

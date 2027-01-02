@@ -55,6 +55,7 @@ jobs:
           test/dialog_close_guard_test.dart
           test/failure_reasons_test.dart
           test/inventory_screen_test.dart
+          test/loan_screens_test.dart
           test/main_menu_test.dart
           test/market_listing_test.dart
           test/market_screen_test.dart

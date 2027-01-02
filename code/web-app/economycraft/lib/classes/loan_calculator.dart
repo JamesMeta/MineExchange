@@ -38,6 +38,16 @@ abstract final class LoanCalculator {
     return (principal * 100 + _roundingError).floorToDouble() / 100;
   }
 
+  /// [amount] rounded down to its first two digits, such as 3,100 for 3,172.30,
+  /// but never to less than a whole dollar.
+  static double roundAmountBelow(double amount) {
+    var step = 1.0;
+    while (amount / step >= 100) {
+      step *= 10;
+    }
+    return (amount / step).floorToDouble() * step;
+  }
+
   /// The principal left after each weekly payment, starting with [principal]
   /// itself and ending at 0.
   static List<double> remainingPrincipals({

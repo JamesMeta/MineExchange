@@ -34,7 +34,6 @@ ColonyCitizen _citizen(
         'current_interest_rate': 0.01,
         'current_payment_amount': 10,
         'next_payment_due': paymentDue,
-        'grace_period': paymentDue,
         'missed_payments': 0,
         'fixed_rate': true,
         'user_id': id,

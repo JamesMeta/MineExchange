@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:economycraft/classes/mixins/reload_on_return.dart';
 import 'package:economycraft/classes/modals/company.dart';
-import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/common_widgets/menu_frame.dart';
 import 'package:economycraft/screens/connection_problem_screen.dart';
 import 'package:economycraft/screens/inventory/view_inventory_screen.dart';
@@ -117,14 +116,14 @@ final GoRouter _router = GoRouter(
           pageBuilder: (_, state) => _menuPage(state, const LoanScreen()),
           routes: [
             GoRoute(
-              path: 'view',
-              pageBuilder: (_, state) {
-                final loan = state.extra;
-                return _menuPage(
-                  state,
-                  ViewLoanScreen(loan: loan is Loan ? loan : null),
-                );
-              },
+              path: 'view/:loanId',
+              pageBuilder:
+                  (_, state) => _menuPage(
+                    state,
+                    ViewLoanScreen(
+                      loanId: int.tryParse(state.pathParameters['loanId']!),
+                    ),
+                  ),
             ),
             GoRoute(
               path: 'create',

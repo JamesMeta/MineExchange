@@ -46,7 +46,7 @@ void main() {
               builder: (_, __) => _Screen('loans', returns),
               routes: [
                 GoRoute(
-                  path: 'view',
+                  path: 'view/:loanId',
                   builder: (_, __) => const Scaffold(body: Text('view')),
                 ),
               ],
@@ -86,7 +86,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    router.go('/home/loans/view');
+    router.go('/home/loans/view/12');
     await tester.pumpAndSettle();
     router.go('/home');
     await tester.pumpAndSettle();
@@ -100,7 +100,7 @@ void main() {
     router.go('/home/loans');
     await tester.pumpAndSettle();
     final loansEntry = router.routeInformationProvider.value;
-    unawaited(router.push('/home/loans/view'));
+    unawaited(router.push('/home/loans/view/12'));
     await tester.pumpAndSettle();
     expect(find.text('view'), findsOneWidget);
 
