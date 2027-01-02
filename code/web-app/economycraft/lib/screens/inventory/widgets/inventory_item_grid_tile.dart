@@ -112,12 +112,18 @@ class InventoryItemGridTile extends StatelessWidget {
         color: _accentTealLight,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(
-        'x${inventoryItem.quantity}',
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: Color.fromARGB(255, 0, 150, 136),
+      // Shrinks long amounts, because a cut-off one reads as a smaller amount
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          'x${inventoryItem.quantity}',
+          maxLines: 1,
+          softWrap: false,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: Color.fromARGB(255, 0, 150, 136),
+          ),
         ),
       ),
     );

@@ -30,10 +30,16 @@ class NewProductListingDialog extends StatefulWidget {
   final Future<List<MarketItem>?> validMarketItems;
   final bool initialIsSell;
 
+  /// Filled in when the form opens. The player can still change them.
+  final MarketItem? initialMarketItem;
+  final int? initialQuantity;
+
   const NewProductListingDialog({
     super.key,
     required this.validMarketItems,
     this.initialIsSell = true,
+    this.initialMarketItem,
+    this.initialQuantity,
   });
 
   @override
@@ -66,6 +72,12 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
   void initState() {
     super.initState();
     _isSell = widget.initialIsSell;
+    final initialMarketItem = widget.initialMarketItem;
+    if (initialMarketItem != null) _setMarketItem(initialMarketItem);
+    final initialQuantity = widget.initialQuantity;
+    if (initialQuantity != null) {
+      _details.quantityField.text = '$initialQuantity';
+    }
     _itemSearchController.addListener(_onItemSearchChanged);
   }
 
@@ -130,18 +142,21 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
   }
 
   void _selectMarketItem(MarketItem item) {
+    setState(() => _setMarketItem(item));
+  }
+
+  /// Selects [item] and starts loading its prices.
+  void _setMarketItem(MarketItem item) {
     final priceHistoryFuture = _fetchMarketItemPriceHistory(item.id);
-    setState(() {
-      _selectedMarketItem = item;
-      _isSearchingItems = false;
-      _marketItemError = null;
-      _priceHistoryFuture = priceHistoryFuture;
-      _itemInsightsFuture = _fetchItemInsights(item, priceHistoryFuture);
-      if (_details.name.isEmpty) {
-        _details.nameField.text = item.name;
-        _details.nameError = null;
-      }
-    });
+    _selectedMarketItem = item;
+    _isSearchingItems = false;
+    _marketItemError = null;
+    _priceHistoryFuture = priceHistoryFuture;
+    _itemInsightsFuture = _fetchItemInsights(item, priceHistoryFuture);
+    if (_details.name.isEmpty) {
+      _details.nameField.text = item.name;
+      _details.nameError = null;
+    }
   }
 
   bool _validateInputs() {

@@ -53,6 +53,7 @@ jobs:
           test/colony_name_check_test.dart
           test/dialog_close_guard_test.dart
           test/failure_reasons_test.dart
+          test/inventory_screen_test.dart
           test/main_menu_test.dart
           test/my_listings_test.dart
           test/service_failure_test.dart

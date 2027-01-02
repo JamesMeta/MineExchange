@@ -6,6 +6,7 @@ import 'package:economycraft/common_widgets/load_error_message.dart';
 import 'package:economycraft/common_widgets/screen_central_body.dart';
 import 'package:economycraft/screens/inventory/widgets/inventory_item_grid_tile.dart';
 import 'package:economycraft/screens/inventory/widgets/widgets/inventory_item_dialog_widget.dart';
+import 'package:economycraft/screens/market/widgets/new_product_listing_dialog.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +28,7 @@ class _ViewInventoryScreenState extends State<ViewInventoryScreen> {
   static const Color _accentTeal = Color.fromARGB(255, 74, 237, 217);
   static const Color _accentTealLight = Color.fromARGB(255, 229, 255, 252);
   static const Color _headerBg = Color.fromARGB(255, 233, 233, 233);
+  static const double _maxTileWidth = 130;
 
   @override
   void initState() {
@@ -170,8 +172,8 @@ class _ViewInventoryScreenState extends State<ViewInventoryScreen> {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: GridView.builder(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 10,
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: _maxTileWidth,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
           childAspectRatio: 0.75,
@@ -246,22 +248,9 @@ class _ViewInventoryScreenState extends State<ViewInventoryScreen> {
       decoration: const BoxDecoration(
         border: Border(top: BorderSide(color: _accentTealLight, width: 1)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            'EconomyCraft — Inventory Management',
-            style: TextStyle(color: Colors.grey[600], fontSize: 14),
-          ),
-          TextButton.icon(
-            onPressed: _refreshInventoryItems,
-            icon: const Icon(Icons.refresh, size: 18, color: _accentTeal),
-            label: const Text('Refresh', style: TextStyle(color: _accentTeal)),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            ),
-          ),
-        ],
+      child: Text(
+        'EconomyCraft — Inventory Management',
+        style: TextStyle(color: Colors.grey[600], fontSize: 14),
       ),
     );
   }
@@ -283,10 +272,27 @@ class _ViewInventoryScreenState extends State<ViewInventoryScreen> {
         .toList();
   }
 
-  void _showItemDialog(InventoryItem item) {
-    showDialog(
+  Future<void> _showItemDialog(InventoryItem item) async {
+    final wantsToSell = await showDialog<bool>(
       context: context,
       builder: (context) => InventoryItemDialogWidget(inventoryItem: item),
+    );
+    if (!mounted || wantsToSell != true) return;
+    _showNewListingDialog(item);
+  }
+
+  /// Opens the new listing form, filled in to sell all the player has of
+  /// [item].
+  void _showNewListingDialog(InventoryItem item) {
+    final validMarketItems = SupabaseHelper.inventory.getMarketItems();
+    showDialog<bool>(
+      context: context,
+      builder:
+          (context) => NewProductListingDialog(
+            validMarketItems: validMarketItems,
+            initialMarketItem: item.marketItem,
+            initialQuantity: item.quantity,
+          ),
     );
   }
 

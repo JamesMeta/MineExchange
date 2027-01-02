@@ -4,8 +4,11 @@ import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
 import 'package:economycraft/screens/inventory/widgets/inventory_item_image.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
+/// An item the player holds, with its price history. Closes with `true` when the
+/// player wants to sell it.
 class InventoryItemDialogWidget extends StatefulWidget {
   final InventoryItem inventoryItem;
 
@@ -15,7 +18,6 @@ class InventoryItemDialogWidget extends StatefulWidget {
 
   static const Color _accentTeal = Color.fromARGB(255, 74, 237, 217);
   static const Color _accentTealLight = Color.fromARGB(255, 229, 255, 252);
-  static const Color _accentGreen = Color.fromARGB(255, 23, 221, 97);
   static const Color _textDark = Color.fromARGB(255, 50, 50, 50);
 
   @override
@@ -44,6 +46,10 @@ enum _TimeRange {
 class _InventoryItemDialogWidgetState extends State<InventoryItemDialogWidget> {
   late Future<List<PriceVsTime>> _priceHistoryFuture;
   _TimeRange _selectedRange = _TimeRange.oneMonth;
+
+  bool get _canSell =>
+      widget.inventoryItem.quantity > 0 &&
+      !widget.inventoryItem.marketItem.isUnknown;
 
   @override
   void initState() {
@@ -392,9 +398,7 @@ class _InventoryItemDialogWidgetState extends State<InventoryItemDialogWidget> {
       ),
       child: Row(
         children: [
-          _buildBuyButton(),
-          const SizedBox(width: 10),
-          _buildSellButton(),
+          if (_canSell) _buildSellButton(),
           const Spacer(),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -405,21 +409,6 @@ class _InventoryItemDialogWidgetState extends State<InventoryItemDialogWidget> {
             child: const Text('Close', style: TextStyle(fontSize: 14)),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildBuyButton() {
-    return ElevatedButton.icon(
-      onPressed: _onBuyPressed,
-      icon: const Icon(Icons.add_shopping_cart, size: 16),
-      label: const Text('Buy'),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: InventoryItemDialogWidget._accentGreen,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        elevation: 0,
       ),
     );
   }
@@ -447,15 +436,7 @@ class _InventoryItemDialogWidgetState extends State<InventoryItemDialogWidget> {
     });
   }
 
-  /// TODO: Implement buy logic.
-  void _onBuyPressed() {
-    // Placeholder — will navigate to or trigger the buy flow.
-  }
-
-  /// TODO: Implement sell logic.
-  void _onSellPressed() {
-    // Placeholder — will navigate to or trigger the sell flow.
-  }
+  void _onSellPressed() => context.pop(true);
 
   // ── Data ──────────────────────────────────────────────────────────────────
 
