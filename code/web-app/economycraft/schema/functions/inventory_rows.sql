@@ -193,7 +193,7 @@ where not exists (
 
 -- ── Add items to the signed-in player's inventory ───────────────────────────
 -- p_items: [{"minecraft_tag": "minecraft:dirt", "quantity": 1}, ...]
--- Used for starting loan items and hut purchases. Adds every item or, on any
+-- Used for starting loan items. Adds every item or, on any
 -- error, none. Returns how many rows changed.
 
 create or replace function public.add_inventory_items(p_items jsonb)

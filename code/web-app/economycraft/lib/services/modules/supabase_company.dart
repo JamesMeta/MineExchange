@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:economycraft/classes/ad_campaign_tier.dart';
+import 'package:economycraft/classes/ad_campaign_order.dart';
 import 'package:economycraft/classes/modals/ad_campaign.dart';
 import 'package:economycraft/classes/modals/ai_type.dart';
 import 'package:economycraft/classes/modals/colony_citizen.dart';
@@ -14,6 +14,7 @@ import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/classes/modals/tariff.dart';
 import 'package:economycraft/classes/owned_colony.dart';
 import 'package:economycraft/services/modules/supabase_player.dart';
+import 'package:economycraft/services/rpc_rejection.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
@@ -484,39 +485,26 @@ class SupabaseCompany {
     }
   }
 
-  Future<bool> insertAdCampaignForColonyId({
+  /// Charges the colony's owner for [order], books the campaign and adds it to
+  /// the policy history, or changes nothing. The database works out the price
+  /// and refuses if it isn't the one in [order].
+  Future<CampaignLaunchResult> launchAdCampaign({
     required int colonyId,
-    required AdCampaignTier tier,
-    required DateTime startTime,
-    required DateTime endTime,
-    required double cost,
-    required int populationAtPurchase,
+    required AdCampaignOrder order,
   }) async {
     try {
-      final response =
-          await _client
-              .from("ad_campaigns")
-              .insert({
-                "company_id": colonyId,
-                "tier": tier.dbValue,
-                // DateTime isn't JSON-encodable; send UTC ISO strings so the
-                // owner's local midnight is stored as the right instant.
-                "started_at": startTime.toUtc().toIso8601String(),
-                "ends_at": endTime.toUtc().toIso8601String(),
-                "cost": cost,
-                "population_at_purchase": populationAtPurchase,
-              })
-              .select()
-              .maybeSingle();
-
-      if (response != null) {
-        return true;
-      }
-
-      return false;
+      await _launchAdCampaignRpc(colonyId: colonyId, order: order);
+      return CampaignLaunchResult.launched;
     } catch (e) {
-      developer.log('Unable to insert ad campaign for colony id $e');
-      return false;
+      developer.log('Error launching ad campaign: $e');
+      final rejection = RpcRejection.fromError(e);
+      if (!rejection.isConfirmed) return CampaignLaunchResult.unconfirmed;
+      return switch (rejection.reason) {
+        'insufficient_funds' => CampaignLaunchResult.insufficientFunds,
+        'too_many_campaigns' => CampaignLaunchResult.tooManyOverlapping,
+        'price_changed' => CampaignLaunchResult.priceChanged,
+        _ => CampaignLaunchResult.failed,
+      };
     }
   }
 
@@ -787,5 +775,26 @@ class SupabaseCompany {
       },
     );
     return response.cast<Map<String, dynamic>>();
+  }
+
+  /// Calls `launch_ad_campaign`, which returns nothing and throws if it
+  /// failed.
+  Future<void> _launchAdCampaignRpc({
+    required int colonyId,
+    required AdCampaignOrder order,
+  }) async {
+    // TODO: Run schema/functions/atomic_actions.sql in Supabase before this
+    // version is deployed. Until then campaigns can't be launched.
+    await _client.rpc(
+      'launch_ad_campaign',
+      params: {
+        'p_company_id': colonyId,
+        'p_tier': order.tier.dbValue,
+        // UTC, so the owner's local midnight is stored as the right instant
+        'p_starts_at': order.startDate.toUtc().toIso8601String(),
+        'p_ends_at': order.endDate.toUtc().toIso8601String(),
+        'p_expected_cost': order.totalCost,
+      },
+    );
   }
 }

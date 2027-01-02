@@ -19,6 +19,13 @@
 --   add_inventory_items                 Adds items to the signed-in player's inventory, found
 --                                       by minecraft_tag. Written 2027-01-01, after this
 --                                       export. Source: inventory_rows.sql
+--   deliver_order                       Moves an order's items to the buyer and marks it
+--                                       delivered. Written 2027-01-01, after this export.
+--                                       Source: atomic_actions.sql
+--   buy_hut                             Charges the player and adds building huts to their
+--                                       inventory. Source: atomic_actions.sql
+--   launch_ad_campaign                  Charges the colony's owner, books the campaign and logs
+--                                       it. Source: atomic_actions.sql
 --   create_inventory_for_player,        Triggers that give every player a row for every market
 --   create_inventory_for_market_item    item. Source: inventory_rows.sql
 --   clean_market_item                   Trigger that trims new market items. Source:

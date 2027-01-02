@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:economycraft/classes/blockhut.dart';
+import 'package:economycraft/classes/hut_purchase_result.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +14,8 @@ import 'package:intl/intl.dart';
 ///
 /// Pops `true` once the purchase succeeds, or nothing if cancelled.
 class BlockhutPurchaseDialog extends StatefulWidget {
-  /// The most huts bought at once: one Minecraft stack.
+  /// The most huts bought at once: one Minecraft stack. Also enforced by
+  /// `buy_hut` in the database.
   static const int maxQuantityPerPurchase = 64;
 
   final Blockhut blockhut;
@@ -22,8 +24,8 @@ class BlockhutPurchaseDialog extends StatefulWidget {
   /// Loads the owner's current balance, or null if it could not be loaded.
   final Future<double?> Function() loadBalance;
 
-  /// Buys [quantity] of the hut. Resolves to false if it failed.
-  final Future<bool> Function(int quantity) onPurchase;
+  /// Buys [quantity] of the hut.
+  final Future<HutPurchaseResult> Function(int quantity) onPurchase;
 
   const BlockhutPurchaseDialog({
     super.key,
@@ -84,19 +86,36 @@ class _BlockhutPurchaseDialogState extends State<BlockhutPurchaseDialog> {
   Future<void> _purchase() async {
     setState(() => _purchaseError = null);
 
-    final succeeded = await widget.onPurchase(_quantity);
+    final result = await widget.onPurchase(_quantity);
     if (!mounted) return;
 
-    if (succeeded) {
+    if (result == HutPurchaseResult.purchased) {
       Navigator.of(context).pop(true);
       return;
     }
-    setState(() {
-      _purchaseError =
-          'The purchase did not go through and you were not charged. '
-          'Please try again.';
-    });
+    setState(() => _purchaseError = _errorMessage(result));
+
+    // The balance shown is out of date, or may be
+    if (result == HutPurchaseResult.insufficientFunds ||
+        result == HutPurchaseResult.unconfirmed) {
+      await _loadBalance();
+    }
   }
+
+  String? _errorMessage(HutPurchaseResult result) => switch (result) {
+    HutPurchaseResult.purchased => null,
+    HutPurchaseResult.insufficientFunds =>
+      'You don\'t have enough money for this purchase.',
+    HutPurchaseResult.priceChanged =>
+      'The price has changed and you were not charged. Close this window to '
+          'see the new price.',
+    HutPurchaseResult.failed =>
+      'The purchase did not go through and you were not charged. '
+          'Please try again.',
+    HutPurchaseResult.unconfirmed =>
+      'We could not confirm whether the purchase went through. Check your '
+          'balance and inventory before trying again.',
+  };
 
   // ── Build ──────────────────────────────────────────────────────────────────
 

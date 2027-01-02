@@ -1,5 +1,3 @@
-import 'dart:developer' as developer;
-
 import 'package:economycraft/classes/ad_campaign_order.dart';
 import 'package:economycraft/classes/modals/ad_campaign.dart';
 import 'package:economycraft/classes/modals/company.dart';
@@ -60,49 +58,17 @@ class _ColonyMarketingSectionState extends State<ColonyMarketingSection> {
 
   // ── Launching ──────────────────────────────────────────────────────────────
 
-  /// Charges the owner for [order], then saves the campaign. Refunds the
-  /// charge if the campaign can't be saved.
-  ///
-  /// Uses client-side table calls for now; to move to an RPC later so the
-  /// charge and the saved campaign can't be half-applied.
   Future<CampaignLaunchResult> _launchCampaign(AdCampaignOrder order) async {
-    if (order.days <= 0) return CampaignLaunchResult.failed;
-
-    // Re-read the campaigns in case one was booked since the list loaded.
-    final bookedCampaigns = await _fetchActiveCampaigns();
-    if (bookedCampaigns == null) return CampaignLaunchResult.failed;
-    if (order.exceedsOverlapLimit(bookedCampaigns)) {
-      return CampaignLaunchResult.tooManyOverlapping;
-    }
-
-    // Re-read the balance so a stale value isn't written back.
-    final balance = await _fetchBalance();
-    if (balance == null) return CampaignLaunchResult.failed;
-    if (balance < order.totalCost) {
-      return CampaignLaunchResult.insufficientFunds;
-    }
-
-    final charged = await SupabaseHelper.player.updatePlayerBalance(
-      balance - order.totalCost,
+    final result = await SupabaseHelper.company.launchAdCampaign(
+      colonyId: widget.colony.id,
+      order: order,
     );
-    if (charged != true) return CampaignLaunchResult.failed;
 
-    final saved = await _insertCampaign(order);
-    if (!saved) {
-      await SupabaseHelper.player.updatePlayerBalance(balance);
-      return CampaignLaunchResult.failed;
-    }
-
-    // The campaign is paid for and saved, so a failed log is only reported.
-    final logged = await _logCampaignPolicyEvent(order);
-    if (!logged) {
-      developer.log('Campaign launched but not added to the policy history');
-    }
-
-    widget.onCampaignLaunched();
-    // The owner may have left the screen while the campaign was saving.
+    if (result == CampaignLaunchResult.launched) widget.onCampaignLaunched();
+    // Reload after a failure too, as it can mean the list is out of date. The
+    // owner may have left the screen while the campaign was saving.
     if (mounted) _refresh();
-    return CampaignLaunchResult.launched;
+    return result;
   }
 
   // ── Data ───────────────────────────────────────────────────────────────────
@@ -114,37 +80,9 @@ class _ColonyMarketingSectionState extends State<ColonyMarketingSection> {
     return metrics?.costMultiplier;
   }
 
-  /// The signed-in owner's balance, or null if it could not be loaded.
-  Future<double?> _fetchBalance() async {
-    final userData = await SupabaseHelper.player.getUserData();
-    return (userData['money'] as num?)?.toDouble();
-  }
-
   /// The colony's campaigns that haven't ended yet, soonest-ending first.
   Future<List<AdCampaign>?> _fetchActiveCampaigns() async {
     return SupabaseHelper.company.fetchAdCampaignsForColonyId(widget.colony.id);
-  }
-
-  /// Saves [order] as an `ad_campaigns` row. Resolves to true on success.
-  Future<bool> _insertCampaign(AdCampaignOrder order) async {
-    return SupabaseHelper.company.insertAdCampaignForColonyId(
-      colonyId: widget.colony.id,
-      tier: order.tier,
-      startTime: order.startDate,
-      endTime: order.endDate,
-      cost: order.totalCost,
-      populationAtPurchase: order.population,
-    );
-  }
-
-  /// Adds the campaign to the colony's policy history. Resolves to true on
-  /// success.
-  Future<bool> _logCampaignPolicyEvent(AdCampaignOrder order) async {
-    return SupabaseHelper.company.logPolicyEvent(
-      colonyId: widget.colony.id,
-      eventType: order.tier.policyEventType,
-      newValue: order.totalCost,
-    );
   }
 
   void _refresh() {

@@ -52,6 +52,7 @@ Until this is done, no tax is charged and orders don't record a colony, so the E
 - [x] James: rerun `schema/functions/networth_history.sql` in Supabase, so saved net worth points subtract loans
 - [x] Net worth graphs: subtract loans from the current point in `getNetworthvsTime` and `getNetworthvsTimeForUserRowId`
 - [ ] James: run `schema/functions/inventory_rows.sql` in Supabase and deploy the app at the same time. Starting loan items and hut purchases fail until both are done
+- [ ] James: run `schema/functions/atomic_actions.sql` in Supabase, after `inventory_rows.sql` and before deploying the app. Deliveries, hut purchases and campaigns fail until then
 - [ ] James: check players who already took a starting loan, with the query at the end of `inventory_rows.sql`
 - [ ] James: upload a picture for Mystical Site, which uses the Mine's
 - [ ] Building huts: set real prices and relevance (`hut_price` and `hut_relevance` in `valid_market_items`)
