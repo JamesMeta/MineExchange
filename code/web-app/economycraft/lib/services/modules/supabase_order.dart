@@ -56,9 +56,14 @@ class SupabaseOrder {
       developer.log('Error ordering from listing $productId: $e');
       final rejection = RpcRejection.fromError(e);
       if (!rejection.isConfirmed) return OrderPlacementResult.unconfirmed;
-      return rejection.reason == 'price_changed'
-          ? OrderPlacementResult.priceChanged
-          : OrderPlacementResult.failed;
+      return switch (rejection.reason) {
+        'own_listing' => OrderPlacementResult.ownListing,
+        'listing_removed' => OrderPlacementResult.listingRemoved,
+        'price_changed' => OrderPlacementResult.priceChanged,
+        'not_enough_left' => OrderPlacementResult.notEnoughLeft,
+        'insufficient_funds' => OrderPlacementResult.insufficientFunds,
+        _ => OrderPlacementResult.failed,
+      };
     }
   }
 
@@ -211,8 +216,6 @@ class SupabaseOrder {
     required int quantity,
     double? expectedPrice,
   }) async {
-    // TODO: Rerun schema/functions/order_payments.sql in Supabase before this
-    // version is deployed. Until then buying and selling fail.
     final response = await _client.rpc(
       'process_order',
       params: {
@@ -226,9 +229,6 @@ class SupabaseOrder {
 
   /// Calls `deliver_order`, which returns nothing and throws if it failed.
   Future<void> _deliverOrderRpc(int orderId) async {
-    // TODO: Rerun schema/functions/atomic_actions.sql in Supabase before this
-    // version is deployed. Until then an order without a saved item delivers
-    // whatever item its listing has now.
     await _client.rpc('deliver_order', params: {'p_order_id': orderId});
   }
 

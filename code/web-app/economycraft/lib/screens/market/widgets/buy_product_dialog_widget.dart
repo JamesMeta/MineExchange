@@ -18,10 +18,14 @@ class BuyProductDialogWidget extends StatefulWidget {
   final Product product;
   final InventoryItem? userInventoryItem;
 
+  /// Called when an order shows that the market's data is out of date.
+  final VoidCallback onOutdated;
+
   const BuyProductDialogWidget({
     super.key,
     required this.product,
     required this.userInventoryItem,
+    required this.onOutdated,
   });
 
   @override
@@ -33,6 +37,11 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
   late int _selectedQuantity;
   OrderTaxRates? _taxRates;
   bool _taxRatesFailed = false;
+  String? _orderError;
+
+  /// The listing is no longer as shown here, so ordering again can't work or
+  /// isn't safe.
+  bool _isOutdated = false;
 
   int get _ownedQuantity => widget.userInventoryItem?.quantity ?? 0;
 
@@ -67,41 +76,48 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
     );
   }
 
-  /// Sells the selected quantity to the listing. If the sale is refused the
-  /// dialog stays open so the player can try again. Otherwise it closes and
-  /// the market reloads.
+  /// Sells the selected quantity to the listing. Closes the dialog on success;
+  /// otherwise it stays open and says why.
   Future<void> _completeBuyOrder() async {
+    setState(() => _orderError = null);
+
     final result = await _sellToListing();
     if (!mounted) return;
 
-    switch (result) {
-      case OrderPlacementResult.placed:
-        showSuccessSnackbar(context, 'Successfully fulfilled the buy listing!');
-      case OrderPlacementResult.priceChanged:
-        showWarningSnackbar(
-          context,
-          'The price of this listing just changed, so nothing was sold. Open '
-          'it again to see the new price.',
-          duration: const Duration(seconds: 6),
-        );
-      case OrderPlacementResult.failed:
-        showErrorSnackbar(
-          context,
-          'The sale failed. The buyer may not be able to afford it, or the '
-          'listing may have changed.',
-          duration: const Duration(seconds: 5),
-        );
-        return;
-      case OrderPlacementResult.unconfirmed:
-        showErrorSnackbar(
-          context,
-          'We could not confirm the sale. Check your sales on the Orders '
-          'screen before trying again.',
-          duration: const Duration(seconds: 8),
-        );
+    if (result == OrderPlacementResult.placed) {
+      showSuccessSnackbar(context, 'Successfully fulfilled the buy listing!');
+      context.pop(true);
+      return;
     }
-    context.pop(true);
+
+    setState(() {
+      _orderError = _errorMessage(result);
+      _isOutdated = result.blocksRetry;
+    });
+    if (result.needsReload) widget.onOutdated();
   }
+
+  String? _errorMessage(OrderPlacementResult result) => switch (result) {
+    OrderPlacementResult.placed => null,
+    OrderPlacementResult.ownListing =>
+      'This is your own listing, so you can\'t sell to it.',
+    OrderPlacementResult.listingRemoved =>
+      'The buyer has removed this listing. Nothing was sold.',
+    OrderPlacementResult.priceChanged =>
+      'The price has changed and nothing was sold. Close this window and open '
+          'the listing again to see the new price.',
+    OrderPlacementResult.notEnoughLeft =>
+      'The buyer no longer wants this many and nothing was sold. Close this '
+          'window and open the listing again to see how many are left.',
+    OrderPlacementResult.insufficientFunds =>
+      'The buyer can\'t afford this many right now, so nothing was sold. Try '
+          'selling fewer.',
+    OrderPlacementResult.failed =>
+      'The sale did not go through and nothing was sold. Please try again.',
+    OrderPlacementResult.unconfirmed =>
+      'We could not confirm the sale. Check your sales on the Orders screen '
+          'before trying again.',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -119,8 +135,10 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
           _ownedQuantity > 0 &&
           _selectedQuantity > 0 &&
           maxQty > 0 &&
-          _taxRates != null,
+          _taxRates != null &&
+          !_isOutdated,
       onCompleteAction: _completeBuyOrder,
+      errorMessage: _orderError,
       bodyChildren: [
         MarketDialogProductSummary(
           product: widget.product,

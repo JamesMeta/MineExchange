@@ -2,7 +2,10 @@ import 'dart:math';
 
 import 'package:economycraft/classes/interest_rate_format.dart';
 import 'package:economycraft/classes/loan_calculator.dart';
+import 'package:economycraft/classes/loan_creation_result.dart';
+import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
+import 'package:economycraft/common_widgets/inline_error_message.dart';
 import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
 import 'package:economycraft/screens/loan/create/widgets/confirm_loan_creation_dialog_widget.dart';
 import 'package:economycraft/screens/loan/create/widgets/loading_view_widget.dart';
@@ -18,12 +21,14 @@ class CreateLoanScreen extends StatefulWidget {
   State<CreateLoanScreen> createState() => _CreateLoanScreenState();
 }
 
-class _CreateLoanScreenState extends State<CreateLoanScreen> {
+class _CreateLoanScreenState extends State<CreateLoanScreen>
+    with SnackbarService {
   // ── State ──────────────────────────────────────────────────────────────────
 
   bool _isLoading = true;
   bool _hasLoadError = false;
   bool _isCreatingLoan = false;
+  String? _creationError;
 
   bool _stepMaxWeeklyPaymentLoaded = false;
   bool _stepMetricsLoaded = false;
@@ -192,6 +197,10 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
                           if (!_canBorrow) ...[
                             _buildCannotBorrowNotice(),
                             const SizedBox(height: 16),
+                          ],
+                          if (_creationError != null) ...[
+                            InlineErrorMessage(message: _creationError!),
+                            const SizedBox(height: 12),
                           ],
                           _buildCreateLoanButton(),
                         ],
@@ -1028,33 +1037,45 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
   }
 
   Future<void> _executeLoanCreation() async {
-    setState(() => _isCreatingLoan = true);
+    setState(() {
+      _isCreatingLoan = true;
+      _creationError = null;
+    });
 
-    try {
-      final result = await createLoan(
-        _loanAmount,
-        _loanWeekDuration,
-        _fixedRate,
-        _autoPay,
-      );
+    final result = await createLoan(
+      _loanAmount,
+      _loanWeekDuration,
+      _fixedRate,
+      _autoPay,
+    );
+    if (!mounted) return;
 
-      if (result == true) {
-        _showSnackBar('Loan created successfully!');
-        if (mounted) {
-          context.pop(true);
-        }
-      } else {
-        _showSnackBar(
-          'Failed to create loan. Please try again.',
-          isError: true,
-        );
-      }
-    } catch (e) {
-      _showSnackBar('Error creating loan: $e', isError: true);
-    } finally {
-      if (mounted) setState(() => _isCreatingLoan = false);
+    if (result == LoanCreationResult.created) {
+      showSuccessSnackbar(context, 'Loan created successfully!');
+      context.pop(true);
+      return;
     }
+    setState(() {
+      _isCreatingLoan = false;
+      _creationError = _errorMessage(result);
+    });
+    // The limit shown is out of date
+    if (result == LoanCreationResult.overLimit) await _getData();
   }
+
+  String? _errorMessage(LoanCreationResult result) => switch (result) {
+    LoanCreationResult.created => null,
+    LoanCreationResult.overLimit =>
+      'That loan was over your borrowing limit, so it was not created. The '
+          'limit on this page is now up to date.',
+    LoanCreationResult.rateUnavailable =>
+      'There is no current interest rate, so loans can\'t be created right '
+          'now. Please try again later.',
+    LoanCreationResult.failed => 'The loan was not created. Please try again.',
+    LoanCreationResult.unconfirmed =>
+      'We could not confirm whether the loan was created. Check your loans '
+          'before trying again, so you don\'t take out two.',
+  };
 
   // ── Dynamic Slider Adjustment Logic ────────────────────────────────────────
 
@@ -1175,7 +1196,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
 
   // ── Backend calls ──────────────────────────────────────────────────────────
 
-  Future<bool?> createLoan(
+  Future<LoanCreationResult> createLoan(
     double principal,
     int durationWeeks,
     bool fixedRate,
@@ -1190,18 +1211,6 @@ class _CreateLoanScreenState extends State<CreateLoanScreen> {
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
-
-  void _showSnackBar(String message, {bool isError = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? _errorRed : _accentGreen,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
-  }
 
   String _formatCurrency(double value) => '\$${value.toStringAsFixed(2)}';
 }

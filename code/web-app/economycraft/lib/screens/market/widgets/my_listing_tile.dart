@@ -80,12 +80,12 @@ class _MyListingTileState extends State<MyListingTile> {
               ),
             ),
             if (product.name != product.marketItem.name)
-              _buildBadge(product.marketItem.name, _theme),
-            if (widget.listing.hasNoneLeft)
-              _buildBadge(
-                product.isSell ? 'Sold out' : 'Fulfilled',
-                AppColorThemes.warning,
+              MarketTagBadge(
+                tag: product.marketItem.name,
+                backgroundColor: _theme.light,
+                textColor: _theme.dark,
               ),
+            if (product.isSoldOut) MarketSoldOutBadge(isSell: product.isSell),
           ],
         ),
         const SizedBox(height: 6),
@@ -107,14 +107,6 @@ class _MyListingTileState extends State<MyListingTile> {
           style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
       ],
-    );
-  }
-
-  Widget _buildBadge(String text, AppColorTheme theme) {
-    return MarketTagBadge(
-      tag: text,
-      backgroundColor: theme.light,
-      textColor: theme.dark,
     );
   }
 

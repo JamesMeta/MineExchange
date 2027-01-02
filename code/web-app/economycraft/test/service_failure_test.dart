@@ -194,6 +194,7 @@ void main() {
             }),
             userBalance: null,
             userBalanceFuture: Future.value(),
+            onOutdated: () {},
           ),
         ),
       ),
