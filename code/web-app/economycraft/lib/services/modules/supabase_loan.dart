@@ -31,6 +31,24 @@ class SupabaseLoan {
     }
   }
 
+  /// How many of the current player's unpaid loans have missed payments, or
+  /// null if they could not be counted.
+  Future<int?> countLoansWithMissedPayments() async {
+    try {
+      final userRowId = await SupabaseHelper.player.getPlayerId();
+      if (userRowId == 0) return null;
+      return await _client
+          .from('loans')
+          .count()
+          .eq('user_id', userRowId)
+          .gt('principal', 0)
+          .gt('missed_payments', 0);
+    } catch (e) {
+      developer.log('Error counting loans with missed payments: $e');
+      return null;
+    }
+  }
+
   Future<bool?> setLoanPaymentForPayPeriod(
     Loan loan,
     double paymentAmount,

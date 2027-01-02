@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:math';
 
+import 'package:economycraft/classes/menu_counters.dart';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/ai_type.dart';
 import 'package:economycraft/classes/modals/colony_citizen.dart';
@@ -325,6 +327,8 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection>
   Future<bool> _bailOutLoan(Loan loan, double amount) async {
     final response = await SupabaseHelper.loan.bailoutCitizenLoan(loan, amount);
     if (response != true) return false;
+    // The owner can be a citizen too, so this may be their own loan.
+    unawaited(menuCounters.refresh());
 
     await _logDebtReduced(
       principalBefore: loan.currentPrincipal,
@@ -340,6 +344,8 @@ class _ColonyCitizensSectionState extends State<ColonyCitizensSection>
       loan.id,
     );
     if (response != true) return false;
+    // It is now the owner's loan, and may have missed payments.
+    unawaited(menuCounters.refresh());
 
     // The citizen no longer owes anything on this loan.
     await _logDebtReduced(

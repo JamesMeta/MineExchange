@@ -8,6 +8,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:economycraft/classes/menu_counters.dart';
 import 'package:economycraft/common_widgets/main_menu.dart';
 import 'package:economycraft/main.dart';
 import 'package:economycraft/screens/colony_management/colony_management_screen.dart';
@@ -43,8 +44,20 @@ void main() {
 
   var requests = <http.Request>[];
 
+  /// What the server counts for each table. Counting fails without a number.
+  var counts = <String, int>{};
+
   http.Response respond(http.Request request) {
     requests.add(request);
+    if (request.method == 'HEAD') {
+      final count = counts[request.url.pathSegments.last];
+      return http.Response(
+        '',
+        count == null ? 500 : 200,
+        headers: {if (count != null) 'content-range': '*/$count'},
+        request: request,
+      );
+    }
     final Object body = switch (request.url.pathSegments.last) {
       'users' => {'id': 7, 'money': 500, 'account_setup_complete': true},
       'app_version' => {'version': appVersion},
@@ -98,7 +111,11 @@ void main() {
     );
   });
 
-  setUp(() => menuExpandedChoice.value = null);
+  setUp(() {
+    menuExpandedChoice.value = null;
+    menuCounters.clear();
+    counts = {'orders': 0, 'loans': 0};
+  });
 
   /// Loading animations never settle, so this pumps for a fixed time instead.
   Future<void> settle(WidgetTester tester) async {
@@ -172,8 +189,9 @@ void main() {
       await choose(tester, 'Orders');
       expect(find.byType(OrderSelectionScreen), findsOneWidget);
       expect(find.byType(MarketScreen, skipOffstage: false), findsNothing);
-      // Only the dashboard loads the player's loans.
-      bool isForLoans(http.Request r) => r.url.path.endsWith('/loans');
+      // Only the dashboard loads the player's loans. The menu counts them.
+      bool isForLoans(http.Request request) =>
+          request.method == 'GET' && request.url.path.endsWith('/loans');
       expect(requests.where(isForLoans), isEmpty);
 
       await choose(tester, 'Dashboard');
@@ -216,6 +234,77 @@ void main() {
       await choose(tester, 'My Colony');
       expect(find.byType(ColonyManagementScreen), findsOneWidget);
       expect(menuItem('Market'), findsOneWidget);
+    });
+  });
+
+  group('counters', () {
+    Finder counter(String label) => find.descendant(
+      of: find.byType(MainMenu),
+      matching: find.descendant(
+        of: find.byType(Badge),
+        matching: find.text(label),
+      ),
+    );
+
+    testWidgets('count only what needs the player\'s attention', (
+      tester,
+    ) async {
+      counts = {'orders': 3, 'loans': 1};
+      await openApp(tester, width: 2400);
+      await choose(tester, 'Market');
+      expect(counter('3'), findsOneWidget);
+      expect(counter('1'), findsOneWidget);
+      expect(find.byTooltip('3 orders to deliver'), findsOneWidget);
+      expect(find.byTooltip('1 loan with missed payments'), findsOneWidget);
+
+      Map<String, String> filters(String table) =>
+          requests
+              .lastWhere(
+                (request) =>
+                    request.method == 'HEAD' &&
+                    request.url.path.endsWith('/$table'),
+              )
+              .url
+              .queryParameters;
+      expect(filters('orders'), {'seller_id': 'eq.7', 'complete': 'eq.false'});
+      expect(filters('loans'), {
+        'user_id': 'eq.7',
+        'principal': 'gt.0',
+        'missed_payments': 'gt.0',
+      });
+    });
+
+    testWidgets('are hidden at 0 and when they fail to load', (tester) async {
+      await openApp(tester, width: 2400);
+      expect(counter('0'), findsNothing);
+
+      counts = {'orders': 2};
+      await choose(tester, 'Market');
+      expect(counter('2'), findsOneWidget);
+      expect(find.byTooltip('2 orders to deliver'), findsOneWidget);
+      expect(menuCounters.loansBehind, isNull);
+
+      counts = {};
+      await choose(tester, 'Dashboard');
+      expect(counter('2'), findsNothing);
+    });
+
+    testWidgets('stay visible when the menu is collapsed', (tester) async {
+      counts = {'orders': 3, 'loans': 0};
+      await openApp(tester, width: 1100);
+      expect(counter('3'), findsOneWidget);
+      expect(find.byTooltip('Orders: 3 orders to deliver'), findsOneWidget);
+    });
+
+    testWidgets('are up to date after going back', (tester) async {
+      counts = {'orders': 3, 'loans': 0};
+      await openApp(tester, width: 2400);
+      await choose(tester, 'Orders');
+      counts = {'orders': 2, 'loans': 0};
+      await tester.tap(find.byTooltip('Back'));
+      await settle(tester);
+      expect(find.byType(MyHomePage), findsOneWidget);
+      expect(counter('2'), findsOneWidget);
     });
   });
 

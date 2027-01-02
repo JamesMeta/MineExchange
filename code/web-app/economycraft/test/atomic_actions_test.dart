@@ -60,7 +60,9 @@ void main() {
 
   /// Every request that could have changed something.
   List<http.Request> changes() =>
-      requests.where((request) => request.method != 'GET').toList();
+      requests
+          .where((request) => !const {'GET', 'HEAD'}.contains(request.method))
+          .toList();
 
   /// Checks that one call to [function] was the only change asked for.
   void expectOnlyCall(String function, Map<String, Object?> params) {
@@ -281,6 +283,13 @@ void main() {
       await deliver(tester);
       expectOnlyCall('deliver_order', {'p_order_id': 12});
       expect(find.text('Order #12 delivered.'), findsOneWidget);
+      // The menu counts the orders left to deliver again.
+      bool isCount(http.Request request) =>
+          request.method == 'HEAD' && request.url.path.endsWith('/orders');
+      expect(
+        requests.indexWhere(isCount),
+        greaterThan(requests.indexOf(changes().single)),
+      );
     });
 
     testWidgets('says nothing was delivered when refused', (tester) async {
