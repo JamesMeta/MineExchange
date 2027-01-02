@@ -49,6 +49,32 @@ class SupabaseLoan {
     }
   }
 
+  /// What each of these players still owes on loans, by player row id. Players
+  /// without unpaid loans are included with 0. Null if it could not be loaded.
+  Future<Map<int, double>?> getPlayerDebts(List<int> playerIds) async {
+    try {
+      final debts = {for (final playerId in playerIds) playerId: 0.0};
+      if (debts.isEmpty) return debts;
+
+      final response = await _client
+          .from('loans')
+          .select('user_id, principal')
+          .inFilter('user_id', playerIds)
+          // 0 or less means the loan is paid off.
+          .gt('principal', 0);
+
+      for (final loan in response) {
+        final playerId = loan['user_id'] as int;
+        final principal = (loan['principal'] as num).toDouble();
+        debts[playerId] = (debts[playerId] ?? 0) + principal;
+      }
+      return debts;
+    } catch (e) {
+      developer.log('Error fetching player debts: $e');
+      return null;
+    }
+  }
+
   Future<bool?> setLoanPaymentForPayPeriod(
     Loan loan,
     double paymentAmount,

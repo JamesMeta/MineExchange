@@ -6,7 +6,7 @@ import 'package:economycraft/screens/colony_management/widgets/settings/add_citi
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 
-/// The colony's population and the button that adds an AI citizen to it.
+/// How many AI citizens the colony has and the button that adds one.
 class ColonyPopulationCard extends StatefulWidget {
   final int population;
   final Future<List<AiType>> Function() loadJobs;
@@ -58,7 +58,7 @@ class _ColonyPopulationCardState extends State<ColonyPopulationCard>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Citizens',
+                      'AI citizens',
                       style: TextStyle(
                         fontSize: 14,
                         color: AppColors.textSecondary,
@@ -78,7 +78,7 @@ class _ColonyPopulationCardState extends State<ColonyPopulationCard>
               FilledButton.icon(
                 onPressed: _openAddCitizenDialog,
                 icon: const Icon(Icons.person_add_alt_1_outlined, size: 20),
-                label: const Text('Add citizen'),
+                label: const Text('Add AI citizen'),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.lapisBlue,
                   foregroundColor: Colors.white,
@@ -114,7 +114,7 @@ class _ColonyPopulationCardState extends State<ColonyPopulationCard>
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Only add a citizen when one joins your colony in-game, with '
+              'Only add an AI citizen when one joins your colony in-game, with '
               'the same job. Colonies are audited, and a mismatch costs a '
               'large amount of reputation.',
               style: TextStyle(fontSize: 13, color: AppColors.textPrimary),

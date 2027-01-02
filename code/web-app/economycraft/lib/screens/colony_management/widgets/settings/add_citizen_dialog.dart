@@ -111,7 +111,7 @@ class _AddCitizenDialogState extends State<AddCitizenDialog> {
           side: const BorderSide(color: AppColors.border),
         ),
         title: const Text(
-          'Add citizen',
+          'Add AI citizen',
           style: TextStyle(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.bold,
@@ -153,7 +153,7 @@ class _AddCitizenDialogState extends State<AddCitizenDialog> {
                         color: Colors.white,
                       ),
                     )
-                    : const Text('Add citizen'),
+                    : const Text('Add AI citizen'),
           ),
         ],
       ),

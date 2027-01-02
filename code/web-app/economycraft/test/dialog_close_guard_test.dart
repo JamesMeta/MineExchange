@@ -243,7 +243,7 @@ void main() {
     'add citizen',
     buildDialog: (request) => _addCitizenDialog(addCitizen: request),
     fillIn: _pickJob,
-    submitLabel: 'Add citizen',
+    submitLabel: 'Add AI citizen',
     success: citizen,
     failure: null,
     successResult: citizen,
@@ -263,7 +263,7 @@ void main() {
     );
     await _pickJob(tester);
     await tester.enterText(find.byType(TextField).last, 'Steve Miner');
-    await _submit(tester, 'Add citizen');
+    await _submit(tester, 'Add AI citizen');
     await _expectStaysOpen(tester, outcome);
 
     nameCheck.complete(true);

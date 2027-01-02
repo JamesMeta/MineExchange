@@ -39,8 +39,8 @@ class CampaignCostBreakdown extends StatelessWidget {
             fontSize: 18,
           ),
           _buildLine(
-            'Includes population surcharge: ${order.population} citizens '
-            '(+$surchargePercent%)',
+            'Includes population surcharge: ${order.population} AI '
+            'citizens (+$surchargePercent%)',
             _currencyFormat.format(order.populationSurchargeTotal),
             fontSize: 13,
           ),

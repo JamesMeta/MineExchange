@@ -13,12 +13,16 @@ import 'package:flutter/material.dart';
 /// debts the first time it does.
 class ColonyRosterCard extends StatefulWidget {
   final ColonyRoster roster;
+
+  /// The full list [roster] came from. Only a refresh replaces it.
+  final List<ColonyRoster> loadedRosters;
   final Future<Map<int, double>?> Function() loadDebts;
   final Future<List<PriceVsTime>> Function(int playerId) loadNetworthHistory;
 
   const ColonyRosterCard({
     super.key,
     required this.roster,
+    required this.loadedRosters,
     required this.loadDebts,
     required this.loadNetworthHistory,
   });
@@ -35,12 +39,12 @@ class _ColonyRosterCardState extends State<ColonyRosterCard> {
   /// Null until the card is first opened.
   Future<Map<int, double>?>? _debtsFuture;
 
-  /// Searching and sorting keep the same colony object, so a new one means
-  /// the screen was refreshed and the debts are out of date.
+  /// Searching and sorting keep the same loaded list, so a new one means the
+  /// screen was refreshed and the debts are out of date.
   @override
   void didUpdateWidget(covariant ColonyRosterCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.roster.colony, widget.roster.colony)) {
+    if (!identical(oldWidget.loadedRosters, widget.loadedRosters)) {
       _debtsFuture = _isExpanded ? widget.loadDebts() : null;
     }
   }
@@ -189,7 +193,12 @@ class _ColonyRosterCardState extends State<ColonyRosterCard> {
   }
 
   String _playerCountLabel() {
-    final count = widget.roster.players.length;
-    return count == 1 ? '1 player' : '$count players';
+    final playerCount = widget.roster.playerCount;
+    final aiCitizenCount = widget.roster.aiCitizenCount;
+    return [
+      playerCount == 1 ? '1 player' : '$playerCount players',
+      if (aiCitizenCount > 0)
+        aiCitizenCount == 1 ? '1 AI citizen' : '$aiCitizenCount AI citizens',
+    ].join(' · ');
   }
 }

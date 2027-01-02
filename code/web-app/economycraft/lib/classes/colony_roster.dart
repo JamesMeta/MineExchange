@@ -9,6 +9,7 @@ class ColonyRoster {
   /// The colony's owner, who may themselves be linked to another colony.
   final Player? owner;
 
+  /// Everyone linked to the colony, AI citizens included.
   final List<Player> players;
 
   const ColonyRoster({
@@ -19,6 +20,11 @@ class ColonyRoster {
 
   /// The colony's GDP: goods sold over the last 7 days.
   double get gdp => colony?.evaluation ?? 0;
+
+  /// How many of [players] are real players.
+  int get playerCount => players.where((player) => !player.ai).length;
+
+  int get aiCitizenCount => players.where((player) => player.ai).length;
 
   /// Groups [players] by the colony they are linked to. Colonies without
   /// players are included. Players without a colony get a group of their own.

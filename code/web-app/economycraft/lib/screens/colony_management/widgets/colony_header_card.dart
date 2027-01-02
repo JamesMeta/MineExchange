@@ -211,7 +211,7 @@ class ColonyHeaderCard extends StatelessWidget {
         colorTheme: AppColorThemes.emerald,
       ),
       ColonyStatTile(
-        label: 'Population',
+        label: 'AI citizens',
         value: colony.population.toString(),
         icon: Icons.groups_outlined,
         colorTheme: AppColorThemes.lapis,

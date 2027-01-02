@@ -17,7 +17,8 @@ class ColonyRosterList extends StatefulWidget {
   /// Every colony's GDP added together, one point per day.
   final Future<List<PriceVsTime>?> combinedGdpFuture;
 
-  /// Loads what a colony's players owe, by player id. Null if unavailable.
+  /// Loads what a colony's players owe, by player id, or what players without
+  /// a colony owe if it is null. Resolves to null if unavailable.
   final Future<Map<int, double>?> Function(Company? colony) loadDebts;
   final Future<List<PriceVsTime>> Function(int playerId) loadNetworthHistory;
 
@@ -136,6 +137,7 @@ class _ColonyRosterListState extends State<ColonyRosterList> {
           ColonyRosterCard(
             key: ValueKey(roster.colony?.id),
             roster: roster,
+            loadedRosters: widget.rosters,
             loadDebts: () => widget.loadDebts(roster.colony),
             loadNetworthHistory: widget.loadNetworthHistory,
           ),
@@ -148,7 +150,11 @@ class _ColonyRosterListState extends State<ColonyRosterList> {
         widget.rosters.where((roster) => roster.colony != null).length;
     final playerCount = widget.rosters.fold(
       0,
-      (total, roster) => total + roster.players.length,
+      (total, roster) => total + roster.playerCount,
+    );
+    final aiCitizenCount = widget.rosters.fold(
+      0,
+      (total, roster) => total + roster.aiCitizenCount,
     );
     final totalGdp = widget.rosters.fold(
       0.0,
@@ -168,6 +174,7 @@ class _ColonyRosterListState extends State<ColonyRosterList> {
         children: [
           Text('Colonies: $colonyCount', style: style),
           Text('Players: $playerCount', style: style),
+          Text('AI citizens: $aiCitizenCount', style: style),
           Text(
             'Combined GDP (7d): ${formatWholeCurrency(totalGdp)}',
             style: style.copyWith(color: AppColors.emeraldGreenDark),

@@ -211,8 +211,8 @@ class _CampaignPlannerCardState extends State<CampaignPlannerCard>
         children: [
           const Text(
             'Campaigns make your colony\'s listings more visible to AI '
-            'buyers. Prices are per day, and grow by 10% for each citizen '
-            'above 5.',
+            'buyers. Prices are per day, and grow by 10% for each AI '
+            'citizen above 5.',
             style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 16),
