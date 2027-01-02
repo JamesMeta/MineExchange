@@ -1,11 +1,19 @@
 import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/services/supabase_helper.dart';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
 import 'package:economycraft/classes/modals/player.dart';
 
 class SupabasePlayer {
   static final _client = Supabase.instance.client;
+
+  /// Row ids found by [getPlayerId], by auth user id, so another account on the
+  /// same page never gets the previous player's.
+  final _playerIds = <String, int>{};
+
+  /// Lookups still running, shared by everything that needs the id meanwhile.
+  final _playerIdRequests = <String, Future<int>>{};
 
   /// Columns for a full [Player] row, including the linked colony row.
   /// Reuse inside other selects for joined users, e.g. `seller:seller_id($playerSelect)`.
@@ -136,28 +144,47 @@ class SupabasePlayer {
     }
   }
 
+  /// The signed-in player's row id, or 0 if it could not be found. Asked from
+  /// Supabase once per account, since it never changes.
   Future<int> getPlayerId() async {
     final user = _client.auth.currentUser;
     if (user == null) {
       return 0;
     }
 
+    final knownId = _playerIds[user.id];
+    if (knownId != null) return knownId;
+
+    return _playerIdRequests[user.id] ??= _fetchPlayerId(user.id).whenComplete(
+      () {
+        _playerIdRequests.remove(user.id);
+      },
+    );
+  }
+
+  /// Failures return 0 and aren't remembered, so the next call tries again.
+  Future<int> _fetchPlayerId(String userId) async {
     try {
       final response =
           await _client
               .from('users')
               .select('id')
-              .eq('user_id', user.id)
+              .eq('user_id', userId)
               .limit(1)
               .single();
-      if (response.isEmpty) {
-        return 0;
-      }
-      return response['id'];
+      final id = response['id'] as int;
+      _playerIds[userId] = id;
+      return id;
     } catch (e) {
       developer.log('Error fetching player ID: $e');
       return 0;
     }
+  }
+
+  @visibleForTesting
+  void forgetPlayerIds() {
+    _playerIds.clear();
+    _playerIdRequests.clear();
   }
 
   Future<String> getPlayerNameByUserRowID(int userRowId) async {
