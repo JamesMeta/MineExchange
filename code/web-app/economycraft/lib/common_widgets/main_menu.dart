@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:economycraft/classes/menu_counters.dart';
+import 'package:economycraft/classes/mixins/reload_on_return.dart';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/common_widgets/confirmation_dialog_widget.dart';
 import 'package:economycraft/services/supabase_helper.dart';
@@ -17,6 +21,9 @@ class _MenuDestination {
     required this.route,
   });
 }
+
+/// A count shown on a destination, and what it means.
+typedef _Counter = ({int count, String description});
 
 /// The player's choice to expand (true) or collapse (false) the menu, shared
 /// by every screen's menu. Null until they choose.
@@ -46,8 +53,11 @@ class MainMenu extends StatefulWidget {
   State<MainMenu> createState() => _MainMenuState();
 }
 
-class _MainMenuState extends State<MainMenu> with SnackbarService {
+class _MainMenuState extends State<MainMenu>
+    with SnackbarService, ReloadOnReturn<MainMenu> {
   static const String _dashboardRoute = '/home';
+  static const String _ordersRoute = '/home/orders';
+  static const String _loansRoute = '/home/loans';
   static const double _expandedWidth = 220;
   static const double _collapsedWidth = 72;
   static const double _minWidthForLabels = 140;
@@ -71,7 +81,7 @@ class _MainMenuState extends State<MainMenu> with SnackbarService {
     _MenuDestination(
       title: 'Orders',
       icon: Icons.receipt_long,
-      route: '/home/orders',
+      route: _ordersRoute,
     ),
     _MenuDestination(
       title: 'Inventory',
@@ -81,7 +91,7 @@ class _MainMenuState extends State<MainMenu> with SnackbarService {
     _MenuDestination(
       title: 'Illager Loans',
       icon: Icons.local_atm_rounded,
-      route: '/home/loans',
+      route: _loansRoute,
     ),
     _MenuDestination(
       title: 'Players',
@@ -107,12 +117,18 @@ class _MainMenuState extends State<MainMenu> with SnackbarService {
   @override
   void initState() {
     super.initState();
-    menuExpandedChoice.addListener(_onExpandedChoiceChanged);
+    menuExpandedChoice.addListener(_onSharedStateChanged);
+    menuCounters.addListener(_onSharedStateChanged);
+    unawaited(menuCounters.refresh());
   }
 
   @override
+  void onReturn() => unawaited(menuCounters.refresh());
+
+  @override
   void dispose() {
-    menuExpandedChoice.removeListener(_onExpandedChoiceChanged);
+    menuExpandedChoice.removeListener(_onSharedStateChanged);
+    menuCounters.removeListener(_onSharedStateChanged);
     super.dispose();
   }
 
@@ -206,6 +222,7 @@ class _MainMenuState extends State<MainMenu> with SnackbarService {
                   icon: destination.icon,
                   showLabel: showLabels,
                   isActive: _isActive(destination),
+                  counter: _counterFor(destination),
                   onTap: () => _onDestinationTapped(destination),
                 ),
               )
@@ -221,6 +238,26 @@ class _MainMenuState extends State<MainMenu> with SnackbarService {
     return route != _dashboardRoute && widget.location.startsWith('$route/');
   }
 
+  /// What needs attention on [destination], or null if nothing does or it is
+  /// not known.
+  _Counter? _counterFor(_MenuDestination destination) {
+    final (count, one, many) = switch (destination.route) {
+      _ordersRoute => (
+        menuCounters.ordersToDeliver,
+        'order to deliver',
+        'orders to deliver',
+      ),
+      _loansRoute => (
+        menuCounters.loansBehind,
+        'loan with missed payments',
+        'loans with missed payments',
+      ),
+      _ => (null, '', ''),
+    };
+    if (count == null || count == 0) return null;
+    return (count: count, description: '$count ${count == 1 ? one : many}');
+  }
+
   Widget _buildLogoutItem(bool showLabels) {
     return _MenuItem(
       title: 'Logout',
@@ -234,7 +271,7 @@ class _MainMenuState extends State<MainMenu> with SnackbarService {
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
-  void _onExpandedChoiceChanged() => setState(() {});
+  void _onSharedStateChanged() => setState(() {});
 
   void _toggleExpanded() {
     menuExpandedChoice.value = !_isExpanded;
@@ -261,6 +298,7 @@ class _MainMenuState extends State<MainMenu> with SnackbarService {
     if (confirmed != true) return;
 
     final signedOut = await SupabaseHelper.login.signOut();
+    if (signedOut) menuCounters.clear();
     if (!mounted) return;
 
     if (!signedOut) {
@@ -277,6 +315,7 @@ class _MenuItem extends StatelessWidget {
   final IconData icon;
   final bool showLabel;
   final bool isActive;
+  final _Counter? counter;
   final AppColorTheme colorTheme;
   final VoidCallback onTap;
 
@@ -286,6 +325,7 @@ class _MenuItem extends StatelessWidget {
     required this.showLabel,
     required this.isActive,
     required this.onTap,
+    this.counter,
     this.colorTheme = AppColorThemes.diamond,
   });
 
@@ -296,9 +336,13 @@ class _MenuItem extends StatelessWidget {
         colorTheme == AppColorThemes.diamond && !isActive
             ? AppColors.textSecondary
             : colorTheme.dark;
+    final counter = this.counter;
 
     return Tooltip(
-      message: showLabel ? '' : title,
+      message: [
+        if (!showLabel) title,
+        if (counter != null) counter.description,
+      ].join(': '),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         child: Material(
@@ -315,7 +359,12 @@ class _MenuItem extends StatelessWidget {
                         ? MainAxisAlignment.start
                         : MainAxisAlignment.center,
                 children: [
-                  Icon(icon, size: 22, color: iconColor),
+                  Badge.count(
+                    count: counter?.count ?? 0,
+                    isLabelVisible: counter != null,
+                    backgroundColor: AppColors.errorRedDark,
+                    child: Icon(icon, size: 22, color: iconColor),
+                  ),
                   if (showLabel) ...[
                     const SizedBox(width: 12),
                     Flexible(

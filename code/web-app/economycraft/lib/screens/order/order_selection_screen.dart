@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:economycraft/classes/menu_counters.dart';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/order.dart';
@@ -195,6 +198,7 @@ class _OrderSelectionScreenState extends State<OrderSelectionScreen>
     }
 
     final result = await _deliverOrder(order.id);
+    unawaited(menuCounters.refresh());
     if (!mounted) return;
 
     switch (result) {
@@ -270,6 +274,7 @@ class _OrderSelectionScreenState extends State<OrderSelectionScreen>
     if (!confirmed || !mounted) return;
 
     final cancelled = await _cancelOrder(order.id);
+    unawaited(menuCounters.refresh());
     if (!mounted) return;
 
     if (cancelled) {

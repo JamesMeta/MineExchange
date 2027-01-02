@@ -160,6 +160,23 @@ class SupabaseOrder {
     }
   }
 
+  /// How many orders the current player still has to deliver, or null if they
+  /// could not be counted.
+  Future<int?> countOrdersToDeliver() async {
+    try {
+      final userRowId = await SupabaseHelper.player.getPlayerId();
+      if (userRowId == 0) return null;
+      return await _client
+          .from('orders')
+          .count()
+          .eq('seller_id', userRowId)
+          .eq('complete', false);
+    } catch (e) {
+      developer.log('Error counting orders to deliver: $e');
+      return null;
+    }
+  }
+
   Future<List<Order>> _getOrders({
     required String column,
     required int playerRowId,
