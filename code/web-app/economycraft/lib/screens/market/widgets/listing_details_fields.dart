@@ -122,6 +122,7 @@ class _ListingDetailsFieldsState extends State<ListingDetailsFields> {
       hintText: hintText,
       prefixText: prefixText,
       errorText: errorText,
+      errorMaxLines: 2,
       filled: true,
       fillColor: AppColors.surfaceInput,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

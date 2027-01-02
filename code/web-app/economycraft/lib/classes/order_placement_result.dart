@@ -14,6 +14,10 @@ enum OrderPlacementResult {
   /// The listing has fewer items left than were ordered.
   notEnoughLeft,
 
+  /// The player is selling more than they have left after the sales they
+  /// still have to deliver.
+  notEnoughItems,
+
   /// The buyer can't pay for the order. On a buy listing that is its owner.
   insufficientFunds,
 

@@ -161,6 +161,27 @@ class SupabaseProduct {
     }
   }
 
+  /// The lowest price the item is for sale at, where `price` is null if nobody
+  /// is selling it. Null if it could not be loaded.
+  Future<({double? price})?> getLowestSellPrice(int marketItemId) async {
+    try {
+      final response = await _client
+          .from('products')
+          .select('price')
+          .eq('market_item_id', marketItemId)
+          .eq('is_sell', true)
+          .gt('quantity', 0)
+          .not('user_id', 'is', null)
+          .order('price', ascending: true)
+          .limit(1);
+      if (response.isEmpty) return (price: null);
+      return (price: (response.first['price'] as num).toDouble());
+    } catch (e) {
+      developer.log('Error fetching the lowest price: $e');
+      return null;
+    }
+  }
+
   Future<Product?> getProductById(int productId) async {
     try {
       final response =

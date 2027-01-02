@@ -61,6 +61,7 @@ class SupabaseOrder {
         'listing_removed' => OrderPlacementResult.listingRemoved,
         'price_changed' => OrderPlacementResult.priceChanged,
         'not_enough_left' => OrderPlacementResult.notEnoughLeft,
+        'not_enough_items' => OrderPlacementResult.notEnoughItems,
         'insufficient_funds' => OrderPlacementResult.insufficientFunds,
         _ => OrderPlacementResult.failed,
       };
@@ -173,6 +174,37 @@ class SupabaseOrder {
           .eq('complete', false);
     } catch (e) {
       developer.log('Error counting orders to deliver: $e');
+      return null;
+    }
+  }
+
+  /// How many of each market item the current player has sold but still has to
+  /// deliver, by market item id, or null if they could not be loaded.
+  Future<Map<int, int>?> getUndeliveredSaleQuantities() async {
+    try {
+      final userRowId = await SupabaseHelper.player.getPlayerId();
+      if (userRowId == 0) return null;
+      final response = await _client
+          .from('orders')
+          .select('market_item_id, quantity')
+          .eq('seller_id', userRowId)
+          .eq('complete', false)
+          .not('received', 'is', true)
+          .not('market_item_id', 'is', null);
+
+      final quantities = <int, int>{};
+      for (final order in response) {
+        final marketItemId = order['market_item_id'] as int;
+        final quantity = (order['quantity'] as num).toInt();
+        quantities.update(
+          marketItemId,
+          (total) => total + quantity,
+          ifAbsent: () => quantity,
+        );
+      }
+      return quantities;
+    } catch (e) {
+      developer.log('Error fetching undelivered sales: $e');
       return null;
     }
   }

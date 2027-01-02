@@ -1,5 +1,5 @@
-import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
+import 'package:economycraft/classes/sellable_stock.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
 import 'package:flutter/material.dart';
 
@@ -7,14 +7,14 @@ import 'package:flutter/material.dart';
 /// Displays whether the player's inventory can fulfill any of the requested quantity.
 class BuyProductListTileWidget extends StatelessWidget {
   final Product product;
-  final InventoryItem? userInventoryItem;
+  final SellableStock stock;
   final VoidCallback onTap;
   final bool isOwnListing;
 
   const BuyProductListTileWidget({
     super.key,
     required this.product,
-    required this.userInventoryItem,
+    required this.stock,
     required this.onTap,
     this.isOwnListing = false,
   });
@@ -39,11 +39,13 @@ class BuyProductListTileWidget extends StatelessWidget {
   }
 
   Widget _buildInventoryFulfillmentBadge() {
-    final int ownedQuantity = userInventoryItem?.quantity ?? 0;
+    final int availableQuantity = stock.available;
     final int fulfillableQuantity =
-        ownedQuantity > product.quantity ? product.quantity : ownedQuantity;
+        availableQuantity > product.quantity
+            ? product.quantity
+            : availableQuantity;
 
-    if (ownedQuantity <= 0) {
+    if (availableQuantity <= 0) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
@@ -56,7 +58,7 @@ class BuyProductListTileWidget extends StatelessWidget {
             Icon(Icons.inventory_2_outlined, size: 12, color: Colors.grey[600]),
             const SizedBox(width: 4),
             Text(
-              'None in inventory',
+              stock.held > 0 ? 'None left to sell' : 'None in inventory',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -68,7 +70,7 @@ class BuyProductListTileWidget extends StatelessWidget {
       );
     }
 
-    final bool canFulfillAll = ownedQuantity >= product.quantity;
+    final bool canFulfillAll = availableQuantity >= product.quantity;
     final Color bgColor =
         canFulfillAll
             ? MarketTheme.diamondBlueLight
@@ -79,8 +81,8 @@ class BuyProductListTileWidget extends StatelessWidget {
         canFulfillAll ? Icons.check_circle_outline : Icons.inventory_2_outlined;
     final String label =
         canFulfillAll
-            ? 'Can fulfill all ($ownedQuantity owned)'
-            : 'Can fulfill $fulfillableQuantity / ${product.quantity} ($ownedQuantity owned)';
+            ? 'Can fulfill all ($availableQuantity available)'
+            : 'Can fulfill $fulfillableQuantity / ${product.quantity} ($availableQuantity available)';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

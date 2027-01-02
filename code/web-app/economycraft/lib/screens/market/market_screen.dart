@@ -1,8 +1,8 @@
 import 'package:economycraft/classes/mixins/reload_on_return.dart';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
-import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
+import 'package:economycraft/classes/player_stock.dart';
 import 'package:economycraft/common_widgets/base_screen_widget.dart';
 import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/common_widgets/load_error_message.dart';
@@ -20,14 +20,16 @@ import 'package:shimmer/shimmer.dart';
 
 class _MarketData {
   final List<Product> products;
-  final Map<int, InventoryItem> inventoryByMarketItemId;
+
+  /// What the player can sell to buy listings.
+  final PlayerStock stock;
 
   /// The signed-in player, or 0 if that could not be loaded.
   final int playerId;
 
   const _MarketData({
     required this.products,
-    required this.inventoryByMarketItemId,
+    required this.stock,
     required this.playerId,
   });
 
@@ -90,22 +92,18 @@ class _MarketScreenState extends State<MarketScreen>
 
   // ── Data Loading ───────────────────────────────────────────────────────────
 
-  /// Null if the listings or the player's inventory could not be loaded.
-  /// Without the inventory, sellers would be told they own nothing.
+  /// Null if the listings or what the player can sell could not be loaded.
+  /// Without the latter, sellers would be told they own nothing.
   Future<_MarketData?> _fetchMarketData() async {
-    final (products, inventory, playerId) =
+    final (products, stock, playerId) =
         await (
           SupabaseHelper.product.getAllProducts(),
-          SupabaseHelper.inventory.getUserInventory(),
+          PlayerStock.load(countsListings: false),
           SupabaseHelper.player.getPlayerId(),
         ).wait;
-    if (products == null || inventory == null) return null;
+    if (products == null || stock == null) return null;
 
-    return _MarketData(
-      products: products,
-      inventoryByMarketItemId: _indexInventoryByMarketItemId(inventory),
-      playerId: playerId,
-    );
+    return _MarketData(products: products, stock: stock, playerId: playerId);
   }
 
   Future<double?> _fetchUserBalance() async {
@@ -116,28 +114,6 @@ class _MarketScreenState extends State<MarketScreen>
       });
     }
     return balance;
-  }
-
-  Map<int, InventoryItem> _indexInventoryByMarketItemId(
-    List<InventoryItem> items,
-  ) {
-    final Map<int, InventoryItem> indexed = {};
-    for (final item in items) {
-      if (item.marketItem.isUnknown) continue;
-      final existing = indexed[item.marketItem.id];
-      if (existing == null) {
-        indexed[item.marketItem.id] = item;
-      } else {
-        indexed[item.marketItem.id] = InventoryItem(
-          id: existing.id,
-          createdAt: existing.createdAt,
-          marketItem: existing.marketItem,
-          quantity: existing.quantity + item.quantity,
-          userId: existing.userId,
-        );
-      }
-    }
-    return indexed;
   }
 
   Future<List<MarketItem>?> _fetchValidMarketItems() async {
@@ -322,13 +298,10 @@ class _MarketScreenState extends State<MarketScreen>
       context.go('/home/market/my_listings?view=$view');
       return;
     }
-    _openProductDialog(product, marketData.inventoryByMarketItemId);
+    _openProductDialog(product, marketData.stock);
   }
 
-  void _openProductDialog(
-    Product product,
-    Map<int, InventoryItem> inventoryByMarketItemId,
-  ) async {
+  void _openProductDialog(Product product, PlayerStock stock) async {
     if (!product.canBeOrdered) {
       showWarningSnackbar(
         context,
@@ -350,7 +323,7 @@ class _MarketScreenState extends State<MarketScreen>
       }
       return BuyProductDialogWidget(
         product: product,
-        userInventoryItem: inventoryByMarketItemId[product.marketItem.id],
+        stock: stock.forItem(product.marketItem.id),
         onOutdated: _refreshData,
       );
     });
@@ -764,8 +737,7 @@ class _MarketScreenState extends State<MarketScreen>
             }
             return BuyProductListTileWidget(
               product: product,
-              userInventoryItem:
-                  marketData.inventoryByMarketItemId[product.marketItem.id],
+              stock: marketData.stock.forItem(product.marketItem.id),
               isOwnListing: marketData.isOwnListing(product),
               onTap: () => _openListing(product, marketData),
             );

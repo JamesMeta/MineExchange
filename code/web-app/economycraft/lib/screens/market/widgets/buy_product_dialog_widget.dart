@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
-import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/classes/order_placement_result.dart';
 import 'package:economycraft/classes/order_tax_rates.dart';
+import 'package:economycraft/classes/sellable_stock.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
 import 'package:economycraft/screens/market/widgets/order_price_breakdown_card.dart';
 import 'package:economycraft/services/supabase_helper.dart';
@@ -16,7 +16,9 @@ import 'package:go_router/go_router.dart';
 /// inventory to sell to the listing.
 class BuyProductDialogWidget extends StatefulWidget {
   final Product product;
-  final InventoryItem? userInventoryItem;
+
+  /// What the player can sell of the listing's item.
+  final SellableStock stock;
 
   /// Called when an order shows that the market's data is out of date.
   final VoidCallback onOutdated;
@@ -24,7 +26,7 @@ class BuyProductDialogWidget extends StatefulWidget {
   const BuyProductDialogWidget({
     super.key,
     required this.product,
-    required this.userInventoryItem,
+    required this.stock,
     required this.onOutdated,
   });
 
@@ -43,11 +45,20 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
   /// isn't safe.
   bool _isOutdated = false;
 
-  int get _ownedQuantity => widget.userInventoryItem?.quantity ?? 0;
+  int get _availableQuantity => widget.stock.available;
 
-  int get _maxSellQuantity => math
-      .min(_ownedQuantity, widget.product.quantity)
-      .clamp(0, widget.product.quantity > 0 ? widget.product.quantity : 0);
+  int get _maxSellQuantity =>
+      math.max(0, math.min(_availableQuantity, widget.product.quantity));
+
+  String get _cannotSellReason {
+    if (_availableQuantity > 0) {
+      return 'This listing is no longer requesting any quantity.';
+    }
+    return widget.stock.held > 0
+        ? 'You have already sold all you have of this item. Deliver it from '
+            'the Orders screen.'
+        : 'You do not have this item in your inventory to sell.';
+  }
 
   @override
   void initState() {
@@ -85,7 +96,7 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
     if (!mounted) return;
 
     if (result == OrderPlacementResult.placed) {
-      showSuccessSnackbar(context, 'Successfully fulfilled the buy listing!');
+      showSuccessSnackbar(context, 'Sold. Deliver it from the Orders screen.');
       context.pop(true);
       return;
     }
@@ -109,6 +120,9 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
     OrderPlacementResult.notEnoughLeft =>
       'The buyer no longer wants this many and nothing was sold. Close this '
           'window and open the listing again to see how many are left.',
+    OrderPlacementResult.notEnoughItems =>
+      'You don\'t have this many left to sell and nothing was sold. Close this '
+          'window and open the listing again to see how many you have.',
     OrderPlacementResult.insufficientFunds =>
       'The buyer can\'t afford this many right now, so nothing was sold. Try '
           'selling fewer.',
@@ -132,7 +146,6 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
       actionLabel: 'Sell Item',
       actionIcon: Icons.sell_outlined,
       isActionEnabled:
-          _ownedQuantity > 0 &&
           _selectedQuantity > 0 &&
           maxQty > 0 &&
           _taxRates != null &&
@@ -164,10 +177,7 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
           accentColor: MarketTheme.emeraldGreen,
           lightTintColor: MarketTheme.emeraldGreenLight,
           darkAccentColor: MarketTheme.emeraldGreenDark,
-          disabledMessage:
-              _ownedQuantity <= _selectedQuantity
-                  ? 'You do not have enough of this item in your inventory to sell.'
-                  : 'This listing is no longer requesting any quantity.',
+          disabledMessage: _cannotSellReason,
           onQuantityChanged: (value) {
             setState(() => _selectedQuantity = value);
           },
@@ -187,10 +197,10 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
   }
 
   Widget _buildUserInventoryCard() {
-    final int ownedQuantity = _ownedQuantity;
+    final int availableQuantity = _availableQuantity;
     final int fulfillableQuantity = _maxSellQuantity;
-    final bool hasItems = ownedQuantity > 0;
-    final bool canFulfillAll = ownedQuantity >= widget.product.quantity;
+    final bool hasItems = availableQuantity > 0;
+    final bool canFulfillAll = availableQuantity >= widget.product.quantity;
 
     final Color bgColor =
         hasItems
@@ -244,9 +254,9 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
                 const SizedBox(height: 2),
                 Text(
                   hasItems
-                      ? 'You have $ownedQuantity available to sell '
+                      ? '${widget.stock.summary} '
                           '(can fulfill $fulfillableQuantity of ${widget.product.quantity})'
-                      : 'You currently have 0 of this item to sell.',
+                      : '${widget.stock.summary}.',
                   style: TextStyle(fontSize: 12, color: Colors.grey[700]),
                 ),
               ],
@@ -260,7 +270,7 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              'x$ownedQuantity',
+              'x$availableQuantity',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,

@@ -176,7 +176,8 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget>
           'window and open the listing again to see how many there are.',
     OrderPlacementResult.insufficientFunds =>
       'You don\'t have enough money for this order. You were not charged.',
-    OrderPlacementResult.failed =>
+    // Only a seller can be short of items
+    OrderPlacementResult.notEnoughItems || OrderPlacementResult.failed =>
       'The purchase did not go through and you were not charged. Please try '
           'again.',
     OrderPlacementResult.unconfirmed =>
