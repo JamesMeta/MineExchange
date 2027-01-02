@@ -269,9 +269,6 @@ class SupabaseLoan {
     required bool fixedRate,
     required bool autoPay,
   }) async {
-    // TODO: Rerun schema/functions/create_loan.sql in Supabase, which now gives
-    // the reason a loan was refused. Until then players only see a general
-    // message.
     final response = await _client.rpc(
       'create_loan',
       params: {

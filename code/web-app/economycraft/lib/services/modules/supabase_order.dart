@@ -216,9 +216,6 @@ class SupabaseOrder {
     required int quantity,
     double? expectedPrice,
   }) async {
-    // TODO: Rerun schema/functions/order_payments.sql in Supabase, which now
-    // gives the reason an order was refused. Until then players only see a
-    // general message.
     final response = await _client.rpc(
       'process_order',
       params: {
