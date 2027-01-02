@@ -1,3 +1,5 @@
+import 'package:economycraft/classes/listing_update_result.dart';
+import 'package:economycraft/classes/my_listing.dart';
 import 'package:economycraft/services/modules/supabase_player.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -33,38 +35,91 @@ class SupabaseProduct {
     }
   }
 
-  //TODO
-  // Migrate the following method to use MarketItem instead of individual fields
-  Future<void> updateProduct(
-    int productId,
-    String name,
-    String description,
-    double price,
-    int quantity,
-    String productTag,
-  ) async {
+  /// Saves the current player's changes to one of their listings. Its item and
+  /// type can't be changed.
+  ///
+  /// [expectedQuantity] is the quantity the player was shown. If it differs by
+  /// now, someone ordered from the listing and nothing is saved, so their order
+  /// isn't added back to the stock.
+  Future<ListingUpdateResult> updateProduct({
+    required int productId,
+    required String name,
+    required String description,
+    required double price,
+    required int quantity,
+    required int expectedQuantity,
+  }) async {
     try {
-      await _client
+      final playerId = await SupabaseHelper.player.getPlayerId();
+      if (playerId == 0) return ListingUpdateResult.failed;
+
+      final response = await _client
           .from('products')
           .update({
             'name': name,
             'description': description,
             'price': price,
             'quantity': quantity,
-            'minecraft_tag': productTag,
-            'verified': false,
           })
-          .eq('id', productId);
+          .eq('id', productId)
+          .eq('user_id', playerId)
+          .eq('quantity', expectedQuantity)
+          .select('id');
+      if (response.isNotEmpty) return ListingUpdateResult.saved;
+
+      // Nothing matched: tell a changed listing from a refused update
+      final current = await getProductById(productId);
+      return current?.quantity == expectedQuantity
+          ? ListingUpdateResult.failed
+          : ListingUpdateResult.listingChanged;
     } catch (e) {
       developer.log('Error updating product: $e');
+      return ListingUpdateResult.failed;
     }
   }
 
-  Future<void> deleteProduct(int productId) async {
+  /// Removes one of the current player's listings. Orders already placed on it
+  /// stay. Returns whether it was removed.
+  Future<bool> deleteProduct(int productId) async {
     try {
-      await _client.from('products').delete().eq('id', productId);
+      final playerId = await SupabaseHelper.player.getPlayerId();
+      if (playerId == 0) return false;
+
+      final response = await _client
+          .from('products')
+          .delete()
+          .eq('id', productId)
+          .eq('user_id', playerId)
+          .select('id');
+      return response.isNotEmpty;
     } catch (e) {
       developer.log('Error deleting product: $e');
+      return false;
+    }
+  }
+
+  /// The current player's listings, sold-out ones included, newest first, or
+  /// null if they could not be loaded.
+  Future<List<MyListing>?> getMyListings() async {
+    try {
+      final playerId = await SupabaseHelper.player.getPlayerId();
+      if (playerId == 0) return null;
+
+      final response = await _client
+          .from('products')
+          .select(
+            '*, valid_market_items:market_item_id(*), '
+            'users:user_id(${SupabasePlayer.playerSelect}), '
+            'open_orders:orders!product_id(quantity)',
+          )
+          .eq('user_id', playerId)
+          // Only filters the nested orders, not the listings
+          .eq('open_orders.complete', false)
+          .order('created_at', ascending: false);
+      return response.map(MyListing.fromMap).toList();
+    } catch (e) {
+      developer.log('Error fetching the player\'s listings: $e');
+      return null;
     }
   }
 

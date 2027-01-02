@@ -1,3 +1,4 @@
+import 'package:economycraft/classes/mixins/reload_on_return.dart';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
@@ -14,6 +15,7 @@ import 'package:economycraft/screens/market/widgets/sell_product_dialog_widget.d
 import 'package:economycraft/screens/market/widgets/sell_product_list_tile_widget.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
 class _MarketData {
@@ -33,7 +35,8 @@ class MarketScreen extends StatefulWidget {
   State<MarketScreen> createState() => _MarketScreenState();
 }
 
-class _MarketScreenState extends State<MarketScreen> with SnackbarService {
+class _MarketScreenState extends State<MarketScreen>
+    with SnackbarService, ReloadOnReturn<MarketScreen> {
   late Future<_MarketData?> _marketDataFuture;
   late Future<double?> _balanceFuture;
   late Future<List<MarketItem>?> _validMarketItemsFuture;
@@ -46,6 +49,9 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
   bool _showSellListings = true;
   bool _isRefreshing = false;
   bool _isOpeningNewListing = false;
+
+  /// Whether one of this screen's own dialogs is covering it.
+  bool _isDialogOpen = false;
   double? _userBalance;
 
   Color get _activePrimary => MarketTheme.primary(_showSellListings);
@@ -59,6 +65,14 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
     _balanceFuture = _fetchUserBalance();
     _validMarketItemsFuture = _fetchValidMarketItems();
     _searchController.addListener(_onSearchChanged);
+  }
+
+  /// Coming back from My Listings, where the player may have changed what is on
+  /// the market. Closing a dialog also counts as returning, but those reload by
+  /// themselves when something changed.
+  @override
+  void onReturn() {
+    if (!_isDialogOpen) _refreshData();
   }
 
   @override
@@ -145,6 +159,15 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
 
   // ── Actions ────────────────────────────────────────────────────────────────
 
+  Future<T?> _showMarketDialog<T>(WidgetBuilder builder) async {
+    _isDialogOpen = true;
+    try {
+      return await showDialog<T>(context: context, builder: builder);
+    } finally {
+      _isDialogOpen = false;
+    }
+  }
+
   Future<void> _onAddListingPressed() async {
     if (_isOpeningNewListing) return;
     _isOpeningNewListing = true;
@@ -155,13 +178,11 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
     );
 
     try {
-      final created = await showDialog<bool?>(
-        context: context,
-        builder:
-            (context) => NewProductListingDialog(
-              validMarketItems: _validMarketItemsFuture,
-              initialIsSell: _showSellListings,
-            ),
+      final created = await _showMarketDialog<bool>(
+        (context) => NewProductListingDialog(
+          validMarketItems: _validMarketItemsFuture,
+          initialIsSell: _showSellListings,
+        ),
       );
 
       if (!mounted) return;
@@ -174,80 +195,75 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
   }
 
   void _showHowItWorksDialog() {
-    showDialog<void>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Row(
-            children: [
-              Icon(Icons.info_outline, color: _activeDark),
-              const SizedBox(width: 10),
-              const Text('How the Market Works'),
-            ],
-          ),
-          content: SizedBox(
-            width: 560,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildHowItWorksSection(
-                    title: 'Overview',
-                    body:
-                        'The market is a semi-real-time, automatic marketplace '
-                        'where users and AI players can post listings to buy or sell items. '
-                        'When an order is placed to buy or sell an item, the system creates '
-                        'an Order that can be viewed on the Orders screen.\n\n'
-                        'If automatic order fulfillment is enabled, an order can be fulfilled '
-                        'automatically within 30 seconds of being placed, provided both sides '
-                        'of the deal can complete their part. If the seller has disabled '
-                        'automatic order fulfillment, they have 2 days to fulfill the order.',
-                  ),
-                  const SizedBox(height: 18),
-                  _buildHowItWorksSection(
-                    title: 'For Users and AI Players',
-                    body:
-                        'Users and bots can set their prices however they choose, but prices '
-                        'should remain realistic for the item and current market conditions. '
-                        'Check the going rate for an item, then adjust your price based on '
-                        'how quickly you want to sell it.\n\n'
-                        'There is no guarantee that an item will sell. In general, setting a '
-                        'price below the market rate will cause an item to sell much faster '
-                        'than setting a price above the market rate.',
-                  ),
-                  const SizedBox(height: 18),
-                  _buildHowItWorksSection(
-                    title: 'For Colony Owners',
-                    body:
-                        'This is the marketplace where your citizens buy and sell goods. How '
-                        'well citizens can trade depends heavily on how you manage the colony\'s '
-                        'foreign policy.\n\n'
-                        'A low reputation can severely reduce your citizens\' ability to sell '
-                        'goods. Increasing the visibility of your colony can improve your '
-                        'citizens\' ability to move goods.\n\n'
-                        'An item\'s displayed price is determined by the price set by the buyer '
-                        'or seller, plus the sales tax you set and any tariffs you or another '
-                        'colony has placed against you. High sales taxes or tariffs can '
-                        'significantly reduce commerce.',
-                  ),
-                ],
-              ),
-            ),
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              style: TextButton.styleFrom(foregroundColor: _activeDark),
-              child: const Text('Close'),
-            ),
+    _showMarketDialog<void>((context) {
+      return AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.info_outline, color: _activeDark),
+            const SizedBox(width: 10),
+            const Text('How the Market Works'),
           ],
-        );
-      },
-    );
+        ),
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHowItWorksSection(
+                  title: 'Overview',
+                  body:
+                      'The market is a semi-real-time, automatic marketplace '
+                      'where users and AI players can post listings to buy or sell items. '
+                      'When an order is placed to buy or sell an item, the system creates '
+                      'an Order that can be viewed on the Orders screen.\n\n'
+                      'If automatic order fulfillment is enabled, an order can be fulfilled '
+                      'automatically within 30 seconds of being placed, provided both sides '
+                      'of the deal can complete their part. If the seller has disabled '
+                      'automatic order fulfillment, they have 2 days to fulfill the order.',
+                ),
+                const SizedBox(height: 18),
+                _buildHowItWorksSection(
+                  title: 'For Users and AI Players',
+                  body:
+                      'Users and bots can set their prices however they choose, but prices '
+                      'should remain realistic for the item and current market conditions. '
+                      'Check the going rate for an item, then adjust your price based on '
+                      'how quickly you want to sell it.\n\n'
+                      'There is no guarantee that an item will sell. In general, setting a '
+                      'price below the market rate will cause an item to sell much faster '
+                      'than setting a price above the market rate.',
+                ),
+                const SizedBox(height: 18),
+                _buildHowItWorksSection(
+                  title: 'For Colony Owners',
+                  body:
+                      'This is the marketplace where your citizens buy and sell goods. How '
+                      'well citizens can trade depends heavily on how you manage the colony\'s '
+                      'foreign policy.\n\n'
+                      'A low reputation can severely reduce your citizens\' ability to sell '
+                      'goods. Increasing the visibility of your colony can improve your '
+                      'citizens\' ability to move goods.\n\n'
+                      'An item\'s displayed price is determined by the price set by the buyer '
+                      'or seller, plus the sales tax you set and any tariffs you or another '
+                      'colony has placed against you. High sales taxes or tariffs can '
+                      'significantly reduce commerce.',
+                ),
+              ],
+            ),
+          ),
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            style: TextButton.styleFrom(foregroundColor: _activeDark),
+            child: const Text('Close'),
+          ),
+        ],
+      );
+    });
   }
 
   Widget _buildHowItWorksSection({
@@ -305,22 +321,19 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
       return;
     }
 
-    final response = await showDialog<bool?>(
-      context: context,
-      builder: (context) {
-        if (product.isSell) {
-          return SellProductDialogWidget(
-            product: product,
-            userBalance: _userBalance,
-            userBalanceFuture: _balanceFuture,
-          );
-        }
-        return BuyProductDialogWidget(
+    final response = await _showMarketDialog<bool>((context) {
+      if (product.isSell) {
+        return SellProductDialogWidget(
           product: product,
-          userInventoryItem: inventoryByMarketItemId[product.marketItem.id],
+          userBalance: _userBalance,
+          userBalanceFuture: _balanceFuture,
         );
-      },
-    );
+      }
+      return BuyProductDialogWidget(
+        product: product,
+        userInventoryItem: inventoryByMarketItemId[product.marketItem.id],
+      );
+    });
 
     if (response == true) {
       // Refresh the market data and user balance after a successful transaction.
@@ -356,6 +369,7 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
       appBarBackgroundColor: _activeLight,
       appBarActions: [
         _buildHowItWorksAppBarButton(),
+        _buildMyListingsAppBarButton(),
         _buildNewListingAppBarButton(),
       ],
       child: ScreenCentralBody(
@@ -388,6 +402,24 @@ class _MarketScreenState extends State<MarketScreen> with SnackbarService {
         onPressed: _showHowItWorksDialog,
         icon: const Icon(Icons.info_outline, size: 18),
         label: const Text('How It Works'),
+        style: TextButton.styleFrom(
+          foregroundColor: _activeDark,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMyListingsAppBarButton() {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: TextButton.icon(
+        onPressed: () => context.go('/home/market/my_listings'),
+        icon: const Icon(Icons.list_alt, size: 18),
+        label: const Text('My Listings'),
         style: TextButton.styleFrom(
           foregroundColor: _activeDark,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

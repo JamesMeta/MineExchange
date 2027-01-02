@@ -99,18 +99,16 @@ class _OrderCardState extends State<OrderCard> {
 
   Widget _buildHeader(OrderStatus status) {
     final order = widget.order;
-    final product = order.product;
-
     return Row(
       children: [
-        OrderItemImage(imageUrl: product?.marketItem.avatarUrl),
+        OrderItemImage(imageUrl: order.marketItem.avatarUrl),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${order.quantity}× ${product?.name ?? 'Order #${order.id}'}',
+                '${order.quantity}× ${order.marketItem.name}',
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -138,11 +136,11 @@ class _OrderCardState extends State<OrderCard> {
 
   String _subtitle() {
     final order = widget.order;
-    final itemName = order.product?.marketItem.name;
+    final listingTitle = order.listingTitle;
     final counterpart = _counterpartLabel();
     final parts = [
       'Order #${order.id}',
-      if (itemName != null) itemName,
+      if (listingTitle != null) 'Listed as "$listingTitle"',
       if (counterpart != null) counterpart,
     ];
     return parts.join(' · ');

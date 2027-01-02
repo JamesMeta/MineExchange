@@ -164,13 +164,10 @@ class _OrderSelectionScreenState extends State<OrderSelectionScreen>
 
   // ── Order actions ─────────────────────────────────────────────────────────
 
-  String _itemName(Order order) =>
-      order.product?.marketItem.name ?? order.product?.name ?? 'items';
-
   /// Seller sends the ordered items to the buyer, which marks the order
   /// delivered. Inventory is re-checked first to say how many are missing.
   Future<void> _handleDeliver(Order order) async {
-    final itemName = _itemName(order);
+    final itemName = order.marketItem.name;
     final confirmed = await _confirm(
       title: 'Deliver order #${order.id}?',
       content:
@@ -235,7 +232,7 @@ class _OrderSelectionScreenState extends State<OrderSelectionScreen>
     final confirmed = await _confirm(
       title: 'Mark order #${order.id} as received?',
       content:
-          'Confirm you received ${order.quantity}× ${_itemName(order)}. '
+          'Confirm you received ${order.quantity}× ${order.marketItem.name}. '
           'This completes the order and cannot be undone.',
       confirmButtonText: 'Mark received',
     );
@@ -265,7 +262,7 @@ class _OrderSelectionScreenState extends State<OrderSelectionScreen>
     final confirmed = await _confirm(
       title: 'Cancel order #${order.id}?',
       content:
-          'This cancels the order for ${order.quantity}× ${_itemName(order)}. '
+          'This cancels the order for ${order.quantity}× ${order.marketItem.name}. '
           'This cannot be undone.',
       confirmButtonText: 'Cancel order',
       isDestructiveAction: true,

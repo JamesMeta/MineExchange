@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
+import 'package:economycraft/classes/order_placement_result.dart';
 import 'package:economycraft/classes/order_tax_rates.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
 import 'package:economycraft/screens/market/widgets/order_price_breakdown_card.dart';
@@ -58,25 +59,47 @@ class _BuyProductDialogWidgetState extends State<BuyProductDialogWidget>
     });
   }
 
-  /// Sells the selected quantity to the listing. Closes the dialog on
-  /// success; on failure it stays open so the player can try again.
+  Future<OrderPlacementResult> _sellToListing() {
+    return SupabaseHelper.order.placeOrder(
+      productId: widget.product.id,
+      quantity: _selectedQuantity,
+      expectedPrice: widget.product.price,
+    );
+  }
+
+  /// Sells the selected quantity to the listing. If the sale is refused the
+  /// dialog stays open so the player can try again. Otherwise it closes and
+  /// the market reloads.
   Future<void> _completeBuyOrder() async {
-    final sold = await SupabaseHelper.order.createProductSellOrder({
-      widget.product.id: _selectedQuantity,
-    });
+    final result = await _sellToListing();
     if (!mounted) return;
 
-    if (!sold) {
-      showErrorSnackbar(
-        context,
-        'The sale failed. The buyer may not be able to afford it, or the '
-        'listing may have changed.',
-        duration: const Duration(seconds: 5),
-      );
-      return;
+    switch (result) {
+      case OrderPlacementResult.placed:
+        showSuccessSnackbar(context, 'Successfully fulfilled the buy listing!');
+      case OrderPlacementResult.priceChanged:
+        showWarningSnackbar(
+          context,
+          'The price of this listing just changed, so nothing was sold. Open '
+          'it again to see the new price.',
+          duration: const Duration(seconds: 6),
+        );
+      case OrderPlacementResult.failed:
+        showErrorSnackbar(
+          context,
+          'The sale failed. The buyer may not be able to afford it, or the '
+          'listing may have changed.',
+          duration: const Duration(seconds: 5),
+        );
+        return;
+      case OrderPlacementResult.unconfirmed:
+        showErrorSnackbar(
+          context,
+          'We could not confirm the sale. Check your sales on the Orders '
+          'screen before trying again.',
+          duration: const Duration(seconds: 8),
+        );
     }
-
-    showSuccessSnackbar(context, 'Successfully fulfilled the buy listing!');
     context.pop(true);
   }
 
