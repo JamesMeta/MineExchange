@@ -10,6 +10,9 @@ import 'package:web/web.dart';
 class SupabaseLogin {
   static final _client = Supabase.instance.client;
 
+  /// How long the router waits for the setup check before giving up on it.
+  static const Duration _signupCheckTimeout = Duration(seconds: 8);
+
   //These are the names of all players that have joined the server, not just users that have logged into the web app.
   Future<List<String>?> getAllJoinedPlayerNames() async {
     try {
@@ -57,29 +60,27 @@ class SupabaseLogin {
     }
   }
 
-  Future<bool> isUserSignupComplete() async {
+  /// Whether the player finished account setup, or null if that could not be
+  /// checked. A player without a row has not finished it.
+  Future<bool?> isUserSignupComplete() async {
     try {
       final user = _client.auth.currentUser;
       if (user == null) {
         return false;
       }
 
-      final response =
-          await _client
-              .from('users')
-              .select('account_setup_complete')
-              .eq('user_id', user.id)
-              .limit(1)
-              .single();
+      final response = await _client
+          .from('users')
+          .select('account_setup_complete')
+          .eq('user_id', user.id)
+          .limit(1)
+          .maybeSingle()
+          .timeout(_signupCheckTimeout);
 
-      if (response.isEmpty) {
-        return false;
-      }
-
-      return response['account_setup_complete'] as bool? ?? false;
+      return response?['account_setup_complete'] as bool? ?? false;
     } catch (e) {
       developer.log('Error checking if user signup is complete: $e');
-      return false;
+      return null;
     }
   }
 
@@ -93,8 +94,9 @@ class SupabaseLogin {
 
   /// Only a cached `true` is trusted, since setup can't be undone once
   /// complete. Anything else is checked against Supabase so a user who
-  /// finished setup on another browser isn't sent through it again.
-  Future<bool> getCachedOrFetchSignupComplete() async {
+  /// finished setup on another browser isn't sent through it again. Returns
+  /// null if that check failed.
+  Future<bool?> getCachedOrFetchSignupComplete() async {
     final key = _signupCompleteKey();
     if (key == null) return false;
 
@@ -103,7 +105,7 @@ class SupabaseLogin {
     }
 
     final isComplete = await isUserSignupComplete();
-    if (isComplete) {
+    if (isComplete == true) {
       window.localStorage.setItem(key, 'true');
     }
     return isComplete;

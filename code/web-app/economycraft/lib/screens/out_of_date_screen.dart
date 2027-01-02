@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:economycraft/app_version.dart';
+import 'package:economycraft/common_widgets/reload_page_button.dart';
 import 'package:economycraft/services/supabase_helper.dart';
-
-const appVersion = '1.4';
 
 class OutOfDateScreen extends StatefulWidget {
   const OutOfDateScreen({super.key});
@@ -45,9 +45,13 @@ class _OutOfDateScreenState extends State<OutOfDateScreen> {
                   ),
                   const SizedBox(height: 20),
                   const Text(
-                    'Please hard reload this page to get the latest version.',
+                    'Reload this page to get the latest version. If that does not '
+                    'help, press Ctrl + Shift + R.',
+                    textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 16),
                   ),
+                  const SizedBox(height: 20),
+                  const SizedBox(width: 200, child: ReloadPageButton()),
                 ],
               ),
             ),
@@ -58,7 +62,7 @@ class _OutOfDateScreenState extends State<OutOfDateScreen> {
   }
 
   void isOutOfDate() async {
-    final String version = await SupabaseHelper.versioning.getCurrentVersion();
+    final String? version = await SupabaseHelper.versioning.getCurrentVersion();
     if (version == appVersion) {
       if (!mounted) return;
       context.go('/home');

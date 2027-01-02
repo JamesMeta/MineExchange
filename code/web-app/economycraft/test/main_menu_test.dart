@@ -8,6 +8,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:economycraft/app_version.dart';
 import 'package:economycraft/classes/menu_counters.dart';
 import 'package:economycraft/common_widgets/main_menu.dart';
 import 'package:economycraft/main.dart';

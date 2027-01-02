@@ -158,7 +158,7 @@ Smaller cases with the same cause: name checks answer "already taken" ([supabase
 
 **Fix:** treat "couldn't check" differently from "no", and only redirect on a real answer.
 
-**Seen.**
+**Seen.** Fixed in #159.
 
 #### 1.10 One incomplete row empties a whole screen
 
@@ -263,7 +263,7 @@ The market adds up rows for the same item, but Orders only looks at the first on
 - New players see no net worth until their first saved history point ([supabase_home.dart:18](lib/services/modules/supabase_home.dart#L18)). **Code**
 - Cancelling a colony picture upload shows an error, though nothing is lost ([colony_identity_card.dart:68](lib/screens/colony_management/widgets/settings/colony_identity_card.dart#L68)). **Seen**
 - Uploads keep the original file name, and Supabase may refuse characters such as `#` or accents ([supabase_storage.dart:25](lib/services/modules/supabase_storage.dart#L25)). **Code**, not tested
-- The version number is written in two files ([main.dart:28](lib/main.dart#L28), [out_of_date_screen.dart:5](lib/screens/out_of_date_screen.dart#L5)). If they differ, the out-of-date page can't send players back to the app. **Code**
+- The version number is written in two files ([main.dart:28](lib/main.dart#L28), [out_of_date_screen.dart:5](lib/screens/out_of_date_screen.dart#L5)). If they differ, the out-of-date page can't send players back to the app. **Code.** Fixed in #159.
 
 ---
 
