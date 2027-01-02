@@ -16,6 +16,7 @@ class InventoryItemGridTile extends StatelessWidget {
 
   static const Color _accentTealLight = Color.fromARGB(255, 229, 255, 252);
   static const Color _textDark = Color.fromARGB(255, 50, 50, 50);
+  static const double _notOwnedOpacity = 0.45;
 
   @override
   Widget build(BuildContext context) {
@@ -40,17 +41,21 @@ class InventoryItemGridTile extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.all(10),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _buildAvatar(),
-                const SizedBox(height: 8),
-                _buildName(),
-                const SizedBox(height: 2),
-                _buildMinecraftTag(),
-                const SizedBox(height: 6),
-                _buildQuantityBadge(),
-              ],
+            // Faded when the player owns none
+            child: Opacity(
+              opacity: inventoryItem.quantity > 0 ? 1 : _notOwnedOpacity,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _buildAvatar(),
+                  const SizedBox(height: 8),
+                  _buildName(),
+                  const SizedBox(height: 2),
+                  _buildMinecraftTag(),
+                  const SizedBox(height: 6),
+                  _buildQuantityBadge(),
+                ],
+              ),
             ),
           ),
         ),

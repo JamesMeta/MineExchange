@@ -58,6 +58,7 @@ void main() {
   var failing = <String>{};
   var tables = <String, List<Map<String, Object?>>>{};
   var requests = <String>[];
+  Object? addedItems;
 
   http.Response respond(http.Request request) {
     final table = request.url.pathSegments.last;
@@ -73,6 +74,10 @@ void main() {
 
     if (failing.contains(call)) return json({'message': 'Server error'}, 500);
     if (table == 'create_loan') return json(5);
+    if (table == 'add_inventory_items') {
+      addedItems = (jsonDecode(request.body) as Map)['p_items'];
+      return json(2);
+    }
 
     final rows = tables.putIfAbsent(table, () => []);
     var result = rows;
@@ -145,6 +150,7 @@ void main() {
     window.localStorage.clear();
     failing = {};
     requests = [];
+    addedItems = null;
     tables = {
       'users': [
         {
@@ -261,8 +267,11 @@ void main() {
     await openSetup(tester);
 
     expect(find.text('Home'), findsOneWidget);
-    // The basic loan's two huts, next to the empty row
-    expect(tables['inventory'], hasLength(3));
+    // The basic loan's two huts, found by tag and not by a hardcoded id
+    expect(addedItems, [
+      {'minecraft_tag': 'minecolonies:blockhuttownhall', 'quantity': 1},
+      {'minecraft_tag': 'minecolonies:blockhuttavern', 'quantity': 1},
+    ]);
     expect(tables['users']!.first['account_setup_complete'], true);
   });
 
@@ -277,7 +286,7 @@ void main() {
     await openSetup(tester);
 
     expect(find.text('Home'), findsOneWidget);
-    expect(requests, isNot(contains('POST inventory')));
+    expect(addedItems, isNull);
   });
 
   testWidgets('a saved "no loan" choice is kept', (tester) async {
@@ -287,7 +296,19 @@ void main() {
 
     expect(find.text('Home'), findsOneWidget);
     expect(requests, isNot(contains('POST create_loan')));
-    expect(requests, isNot(contains('POST inventory')));
+    expect(addedItems, isNull);
+  });
+
+  testWidgets('setup is not finished if the items could not be added', (
+    tester,
+  ) async {
+    setColonyDone();
+    saveProgress(AccountSetupPage.finalizing, loanKey: 'basic');
+    failing = {'POST add_inventory_items'};
+    await openSetup(tester);
+
+    expect(find.text('Try Again'), findsOneWidget);
+    expect(tables['users']!.first['account_setup_complete'], false);
   });
 
   testWidgets('a failed last save keeps the progress and can be retried', (
@@ -302,12 +323,17 @@ void main() {
     expect(hasSavedProgress(), isTrue);
 
     failing = {};
+    // The first try added the items
+    tables['inventory'] = [inventoryRow(1)];
     await tester.tap(find.text('Try Again'));
     await settle(tester);
 
     expect(find.text('Home'), findsOneWidget);
     expect(hasSavedProgress(), isFalse);
-    expect(requests.where((call) => call == 'POST inventory'), hasLength(1));
+    expect(
+      requests.where((call) => call == 'POST add_inventory_items'),
+      hasLength(1),
+    );
   });
 
   testWidgets('a player who finished setup goes home', (tester) async {

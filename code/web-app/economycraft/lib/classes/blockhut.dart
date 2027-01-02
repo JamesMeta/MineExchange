@@ -1,21 +1,14 @@
-import 'dart:convert';
-
-import 'package:flutter/services.dart';
-
 /// A MineColonies blockhut a colony owner can buy from the Buildings tab.
 ///
-/// The catalogue is hardcoded in `assets/data/blockhuts.json` because these
-/// rows never change. [id] is the hut's `valid_market_items` row id, so a
-/// bought hut lands in the buyer's inventory like any other market item.
+/// A hut is a `valid_market_items` row with a `hut_price`, so a bought hut
+/// lands in the buyer's inventory like any other market item.
 class Blockhut {
-  static const String _catalogAssetPath = 'assets/data/blockhuts.json';
-
   final int id;
   final String name;
   final String minecraftTag;
   final String avatarUrl;
 
-  /// The hut's price in the catalogue, before inflation.
+  /// The hut's price in the database, before inflation.
   final double basePrice;
 
   /// What the hut costs today: [basePrice] times the economy's cost
@@ -23,7 +16,7 @@ class Blockhut {
   final double price;
 
   /// How strongly the hut is recommended; higher sorts first under
-  /// "Most relevant". Assigned by hand in the catalogue.
+  /// "Most relevant". Assigned by hand in the database.
   final int relevance;
 
   const Blockhut({
@@ -42,8 +35,8 @@ class Blockhut {
       name: map['name'],
       minecraftTag: map['minecraft_tag'],
       avatarUrl: map['avatar_url'],
-      basePrice: (map['price'] as num).toDouble(),
-      relevance: map['relevance'] ?? 1,
+      basePrice: (map['hut_price'] as num).toDouble(),
+      relevance: map['hut_relevance'] ?? 1,
     );
   }
 
@@ -59,15 +52,5 @@ class Blockhut {
       relevance: relevance,
       price: basePrice * costMultiplier,
     );
-  }
-
-  /// Every blockhut in the catalogue, sorted by name.
-  static Future<List<Blockhut>> loadCatalog() async {
-    final json = await rootBundle.loadString(_catalogAssetPath);
-    final rows = jsonDecode(json) as List<dynamic>;
-    return rows
-        .map((row) => Blockhut.fromMap(row as Map<String, dynamic>))
-        .toList()
-      ..sort((a, b) => a.name.compareTo(b.name));
   }
 }

@@ -28,16 +28,8 @@ final startingLoans = {
     "durationWeeks": 4,
     "fixedRate": true,
     "startingItems": [
-      {
-        "minecraft_tag": "minecolonies:blockhuttownhall",
-        "quantity": 1,
-        "market_item_id": 1,
-      },
-      {
-        "minecraft_tag": "minecolonies:blockhuttavern",
-        "quantity": 1,
-        "market_item_id": 2,
-      },
+      {"minecraft_tag": "minecolonies:blockhuttownhall", "quantity": 1},
+      {"minecraft_tag": "minecolonies:blockhuttavern", "quantity": 1},
     ],
   },
   "intermediate": {
@@ -45,26 +37,10 @@ final startingLoans = {
     "durationWeeks": 4,
     "fixedRate": false,
     "startingItems": [
-      {
-        "minecraft_tag": "minecolonies:blockhuttownhall",
-        "quantity": 1,
-        "market_item_id": 1,
-      },
-      {
-        "minecraft_tag": "minecolonies:blockhuttavern",
-        "quantity": 1,
-        "market_item_id": 2,
-      },
-      {
-        "minecraft_tag": "minecolonies:blockhutbuilder",
-        "quantity": 1,
-        "market_item_id": 3,
-      },
-      {
-        "minecraft_tag": "minecolonies:blockhutguardtower",
-        "quantity": 1,
-        "market_item_id": 4,
-      },
+      {"minecraft_tag": "minecolonies:blockhuttownhall", "quantity": 1},
+      {"minecraft_tag": "minecolonies:blockhuttavern", "quantity": 1},
+      {"minecraft_tag": "minecolonies:blockhutbuilder", "quantity": 1},
+      {"minecraft_tag": "minecolonies:blockhutguardtower", "quantity": 1},
     ],
   },
   "advanced": {
@@ -72,41 +48,13 @@ final startingLoans = {
     "durationWeeks": 4,
     "fixedRate": false,
     "startingItems": [
-      {
-        "minecraft_tag": "minecolonies:blockhuttownhall",
-        "quantity": 1,
-        "market_item_id": 1,
-      },
-      {
-        "minecraft_tag": "minecolonies:blockhuttavern",
-        "quantity": 1,
-        "market_item_id": 2,
-      },
-      {
-        "minecraft_tag": "minecolonies:blockhutbuilder",
-        "quantity": 1,
-        "market_item_id": 3,
-      },
-      {
-        "minecraft_tag": "minecolonies:blockhutguardtower",
-        "quantity": 2,
-        "market_item_id": 4,
-      },
-      {
-        "minecraft_tag": "minecolonies:blockhutcitizen",
-        "quantity": 1,
-        "market_item_id": 5,
-      },
-      {
-        "minecraft_tag": "minecolonies:blockhutwarehouse",
-        "quantity": 1,
-        "market_item_id": 6,
-      },
-      {
-        "minecraft_tag": "minecolonies:blockhutdeliveryman",
-        "quantity": 2,
-        "market_item_id": 7,
-      },
+      {"minecraft_tag": "minecolonies:blockhuttownhall", "quantity": 1},
+      {"minecraft_tag": "minecolonies:blockhuttavern", "quantity": 1},
+      {"minecraft_tag": "minecolonies:blockhutbuilder", "quantity": 1},
+      {"minecraft_tag": "minecolonies:blockhutguardtower", "quantity": 2},
+      {"minecraft_tag": "minecolonies:blockhutcitizen", "quantity": 1},
+      {"minecraft_tag": "minecolonies:blockhutwarehouse", "quantity": 1},
+      {"minecraft_tag": "minecolonies:blockhutdeliveryman", "quantity": 2},
     ],
   },
 };
