@@ -3,6 +3,7 @@ import 'package:economycraft/classes/ad_campaign_tier.dart';
 /// A row of `ad_campaigns`: an advertisement campaign a colony bought.
 class AdCampaign {
   /// The most campaigns, of any size, a colony can have running at once.
+  /// Also enforced by `launch_ad_campaign` in the database.
   static const int maxOverlapping = 3;
 
   final int id;

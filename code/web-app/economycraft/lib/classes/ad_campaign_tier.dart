@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'package:economycraft/classes/modals/colony_policy_event.dart';
 import 'package:flutter/material.dart';
 
 /// The three advertisement campaign sizes a colony can buy, and how they are
@@ -15,6 +14,9 @@ import 'package:flutter/material.dart';
 /// `economy_metrics` and [populationFactor] adds 10% per citizen above 5.
 /// The UI never shows the multiplier on its own: tier cards show the full
 /// [dailyCost], and only the population surcharge is broken out.
+///
+/// `launch_ad_campaign` in `schema/functions/atomic_actions.sql` works out the
+/// same price before charging, so change both together.
 enum AdCampaignTier {
   minor(
     dbValue: 'minor',
@@ -26,7 +28,6 @@ enum AdCampaignTier {
     description:
         'Posters around town. AI buyers notice your colony\'s listings a '
         'little more often.',
-    policyEventType: PolicyEventType.adCampaignMinor,
   ),
   medium(
     dbValue: 'medium',
@@ -38,7 +39,6 @@ enum AdCampaignTier {
     description:
         'A steady push across the server. AI buyers pick your colony\'s '
         'listings noticeably more often.',
-    policyEventType: PolicyEventType.adCampaignMedium,
   ),
   major(
     dbValue: 'major',
@@ -50,7 +50,6 @@ enum AdCampaignTier {
     description:
         'Your colony is the talk of the server. AI buyers favour your '
         'colony\'s listings strongly while it runs.',
-    policyEventType: PolicyEventType.adCampaignMajor,
   );
 
   /// Citizens included in the base price; each one above this adds
@@ -79,9 +78,6 @@ enum AdCampaignTier {
   /// What the campaign does once it is running, shown on its card.
   final String description;
 
-  /// The policy history entry written when this campaign is bought.
-  final PolicyEventType policyEventType;
-
   const AdCampaignTier({
     required this.dbValue,
     required this.label,
@@ -90,7 +86,6 @@ enum AdCampaignTier {
     required this.visibilityFactor,
     required this.reputationBonus,
     required this.description,
-    required this.policyEventType,
   });
 
   /// The tier stored as [value], or null if the app doesn't know it.

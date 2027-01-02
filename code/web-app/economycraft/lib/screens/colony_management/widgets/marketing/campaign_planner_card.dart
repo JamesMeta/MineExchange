@@ -175,12 +175,19 @@ class _CampaignPlannerCardState extends State<CampaignPlannerCard>
               'of these days. Pick other dates.',
         CampaignLaunchResult.insufficientFunds =>
           'You don\'t have enough money for this campaign.',
+        CampaignLaunchResult.priceChanged =>
+          'The price has changed and you were not charged. Check the new '
+              'price and try again, or reload the page if it looks the same.',
         CampaignLaunchResult.failed =>
           'The campaign could not be launched and you were not charged. '
               'Please try again.',
+        CampaignLaunchResult.unconfirmed =>
+          'We could not confirm whether the campaign was launched. Check your '
+              'campaigns and balance before trying again.',
       };
       if (result == CampaignLaunchResult.launched) _dates = null;
     });
+    if (result == CampaignLaunchResult.priceChanged) _loadCostMultiplier();
     if (result == CampaignLaunchResult.launched) {
       showSuccessSnackbar(
         context,

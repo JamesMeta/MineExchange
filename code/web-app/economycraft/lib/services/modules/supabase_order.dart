@@ -1,5 +1,7 @@
 import 'package:economycraft/services/modules/supabase_player.dart';
 import 'package:economycraft/classes/modals/order.dart';
+import 'package:economycraft/classes/order_delivery_result.dart';
+import 'package:economycraft/services/rpc_rejection.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
@@ -93,6 +95,24 @@ class SupabaseOrder {
     }
   }
 
+  /// Moves the order's items from the current player, its seller, to the buyer
+  /// and marks it delivered, or changes nothing.
+  Future<OrderDeliveryResult> deliverOrder(int orderId) async {
+    try {
+      await _deliverOrderRpc(orderId);
+      return OrderDeliveryResult.delivered;
+    } catch (e) {
+      developer.log('Error delivering order $orderId: $e');
+      final rejection = RpcRejection.fromError(e);
+      if (!rejection.isConfirmed) return OrderDeliveryResult.unconfirmed;
+      return switch (rejection.reason) {
+        'not_enough_items' => OrderDeliveryResult.notEnoughItems,
+        'order_closed' => OrderDeliveryResult.orderClosed,
+        _ => OrderDeliveryResult.failed,
+      };
+    }
+  }
+
   /// Orders the current player placed (player is the buyer), or null
   /// if they could not be loaded.
   Future<List<Order>?> getOrdersUserIsBuyer() async {
@@ -178,6 +198,13 @@ class SupabaseOrder {
       params: {'p_product_id': productId, 'p_quantity': quantity},
     );
     return response as int?;
+  }
+
+  /// Calls `deliver_order`, which returns nothing and throws if it failed.
+  Future<void> _deliverOrderRpc(int orderId) async {
+    // TODO: Run schema/functions/atomic_actions.sql in Supabase before this
+    // version is deployed. Until then deliveries fail.
+    await _client.rpc('deliver_order', params: {'p_order_id': orderId});
   }
 
   /// Calls `refund_order`, which returns nothing and throws if it failed.

@@ -8,12 +8,21 @@ enum CampaignLaunchResult {
 
   /// Some of its days already have [AdCampaign.maxOverlapping] campaigns.
   tooManyOverlapping,
+
+  /// The price is no longer the one the owner was shown.
+  priceChanged,
+
+  /// Nothing was booked or charged.
   failed,
+
+  /// The reply was lost, so the campaign may or may not have been booked.
+  unconfirmed,
 }
 
 /// A campaign the owner has priced and is about to buy: the tier, the dates
-/// and every figure that went into the price, so the confirmation, the
-/// charge and the saved row all use the same numbers.
+/// and every figure that went into the price, so the planner and
+/// the confirmation show the same numbers. The database works out the price
+/// again and refuses if it differs.
 class AdCampaignOrder {
   final AdCampaignTier tier;
 

@@ -1,6 +1,7 @@
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/order.dart';
+import 'package:economycraft/classes/order_delivery_result.dart';
 import 'package:economycraft/classes/order_inventory_lookup.dart';
 import 'package:economycraft/classes/order_role.dart';
 import 'package:economycraft/common_widgets/base_screen_widget.dart';
@@ -166,9 +167,8 @@ class _OrderSelectionScreenState extends State<OrderSelectionScreen>
   String _itemName(Order order) =>
       order.product?.marketItem.name ?? order.product?.name ?? 'items';
 
-  /// Seller sends the ordered items to the buyer, then marks the order
-  /// delivered. Inventory is re-checked first so a stale view can't send
-  /// more than the seller holds.
+  /// Seller sends the ordered items to the buyer, which marks the order
+  /// delivered. Inventory is re-checked first to say how many are missing.
   Future<void> _handleDeliver(Order order) async {
     final itemName = _itemName(order);
     final confirmed = await _confirm(
@@ -187,9 +187,8 @@ class _OrderSelectionScreenState extends State<OrderSelectionScreen>
       return;
     }
 
-    final heldItem = inventory.itemForOrder(order);
-    final heldQuantity = heldItem?.quantity ?? 0;
-    if (heldItem == null || heldQuantity < order.quantity) {
+    final heldQuantity = inventory.quantityForOrder(order);
+    if (heldQuantity < order.quantity) {
       showErrorSnackbar(
         context,
         'You need ${order.quantity} $itemName but only have $heldQuantity.',
@@ -198,31 +197,35 @@ class _OrderSelectionScreenState extends State<OrderSelectionScreen>
       return;
     }
 
-    // Once items move, the order must be marked delivered even if the
-    // player leaves the screen, so no mounted checks between these two.
-    final transferred = await _transferInventoryItems(
-      recipientId: order.userId,
-      inventoryId: heldItem.id,
-      quantity: order.quantity,
-    );
-    final delivered =
-        transferred == true ? await _markOrderDelivered(order.id) : null;
+    final result = await _deliverOrder(order.id);
     if (!mounted) return;
 
-    if (transferred != true) {
-      showErrorSnackbar(
-        context,
-        'Could not send the items to the buyer. Nothing was delivered.',
-      );
-    } else if (delivered != true) {
-      showErrorSnackbar(
-        context,
-        'Items were sent, but the order could not be marked as delivered. '
-        'Do not deliver again; contact an admin.',
-        duration: const Duration(seconds: 8),
-      );
-    } else {
-      showSuccessSnackbar(context, 'Order #${order.id} delivered.');
+    switch (result) {
+      case OrderDeliveryResult.delivered:
+        showSuccessSnackbar(context, 'Order #${order.id} delivered.');
+      case OrderDeliveryResult.notEnoughItems:
+        showErrorSnackbar(
+          context,
+          'You no longer have ${order.quantity} $itemName. Nothing was '
+          'delivered.',
+        );
+      case OrderDeliveryResult.orderClosed:
+        showErrorSnackbar(
+          context,
+          'Order #${order.id} was already delivered or cancelled.',
+        );
+      case OrderDeliveryResult.failed:
+        showErrorSnackbar(
+          context,
+          'Could not send the items to the buyer. Nothing was delivered.',
+        );
+      case OrderDeliveryResult.unconfirmed:
+        showErrorSnackbar(
+          context,
+          'We could not confirm the delivery. Check whether order '
+          '#${order.id} is marked as delivered before trying again.',
+          duration: const Duration(seconds: 8),
+        );
     }
     _refresh();
   }
@@ -298,20 +301,8 @@ class _OrderSelectionScreenState extends State<OrderSelectionScreen>
     return SupabaseHelper.order.markOrderAsReceived(orderId);
   }
 
-  Future<bool?> _markOrderDelivered(int orderId) async {
-    return SupabaseHelper.order.markOrderAsComplete(orderId);
-  }
-
-  Future<bool?> _transferInventoryItems({
-    required int recipientId,
-    required int inventoryId,
-    required int quantity,
-  }) async {
-    return SupabaseHelper.inventory.transferItemsFromInventory(
-      inventoryId: inventoryId,
-      quantity: quantity,
-      recipientId: recipientId,
-    );
+  Future<OrderDeliveryResult> _deliverOrder(int orderId) async {
+    return SupabaseHelper.order.deliverOrder(orderId);
   }
 
   //Only allow if order has not been delivered yet. I.E still in processing

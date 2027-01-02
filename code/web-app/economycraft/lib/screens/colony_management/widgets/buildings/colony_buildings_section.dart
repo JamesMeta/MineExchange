@@ -1,4 +1,5 @@
 import 'package:economycraft/classes/blockhut.dart';
+import 'package:economycraft/classes/hut_purchase_result.dart';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/screens/colony_management/widgets/buildings/blockhut_grid_tile.dart';
@@ -214,6 +215,7 @@ class _ColonyBuildingsSectionState extends State<ColonyBuildingsSection>
 
   Future<void> _openPurchaseDialog(Blockhut hut, int ownedQuantity) async {
     int? purchasedQuantity;
+    var hasFailedAttempt = false;
     final purchased = await showDialog<bool>(
       context: context,
       builder:
@@ -222,13 +224,22 @@ class _ColonyBuildingsSectionState extends State<ColonyBuildingsSection>
             ownedQuantity: ownedQuantity,
             loadBalance: _fetchBalance,
             onPurchase: (quantity) async {
-              final succeeded = await _purchaseBlockhut(hut, quantity);
-              if (succeeded) purchasedQuantity = quantity;
-              return succeeded;
+              final result = await _purchaseBlockhut(hut, quantity);
+              if (result == HutPurchaseResult.purchased) {
+                purchasedQuantity = quantity;
+              } else {
+                hasFailedAttempt = true;
+              }
+              return result;
             },
           ),
     );
-    if (!mounted || purchased != true) return;
+    if (!mounted) return;
+    if (purchased != true) {
+      // The prices or owned huts may be out of date
+      if (hasFailedAttempt) _refresh();
+      return;
+    }
 
     showSuccessSnackbar(
       context,
@@ -239,39 +250,8 @@ class _ColonyBuildingsSectionState extends State<ColonyBuildingsSection>
     _refresh();
   }
 
-  /// Charges the owner for [quantity] of [hut], then adds them to their
-  /// inventory. Refunds the charge if the huts can't be added. Resolves to
-  /// true on success.
-  ///
-  /// Uses client-side table calls for now; to move to an RPC later so the
-  /// charge and the inventory update can't be half-applied.
-  Future<bool> _purchaseBlockhut(Blockhut hut, int quantity) async {
-    if (quantity <= 0) return false;
-
-    // Re-read the balance so a stale value from the dialog isn't written back.
-    final balance = await _fetchBalance();
-    final total = hut.price * quantity;
-    if (balance == null || balance < total) return false;
-
-    final charged = await SupabaseHelper.player.updatePlayerBalance(
-      balance - total,
-    );
-    if (charged != true) return false;
-
-    final delivered = await _addToInventory(hut, quantity);
-    if (!delivered) {
-      await SupabaseHelper.player.updatePlayerBalance(balance);
-      return false;
-    }
-    return true;
-  }
-
-  /// Adds [quantity] of [hut] to the owner's inventory.
-  Future<bool> _addToInventory(Blockhut hut, int quantity) async {
-    final added = await SupabaseHelper.inventory.forceAddItemToInventory([
-      {'minecraft_tag': hut.minecraftTag, 'quantity': quantity},
-    ]);
-    return added == true;
+  Future<HutPurchaseResult> _purchaseBlockhut(Blockhut hut, int quantity) {
+    return SupabaseHelper.inventory.buyHut(hut: hut, quantity: quantity);
   }
 
   // ── Data ───────────────────────────────────────────────────────────────────
