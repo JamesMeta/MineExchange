@@ -256,27 +256,33 @@ class LoanListTileWidget extends StatelessWidget {
           value: InterestRateFormat.weekly(loan.currentInterestRate),
         ),
         _buildCell(
-          icon: Icons.autorenew,
+          icon: loan.autoPay ? Icons.autorenew : Icons.sync_disabled,
           label: 'Auto-pay',
           value: loan.autoPay ? 'On' : 'Off',
+          colorTheme:
+              loan.autoPay ? AppColorThemes.emerald : AppColorThemes.warning,
         ),
       ],
     );
   }
 
+  /// A labelled value. [colorTheme] tints the whole cell so it stands out.
   Widget _buildCell({
     required IconData icon,
     required String label,
     required String value,
     Color? valueColor,
+    AppColorTheme? colorTheme,
   }) {
     return Container(
       constraints: const BoxConstraints(minWidth: 130),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.surfaceLight,
+        color: colorTheme?.light ?? AppColors.surfaceLight,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.borderSubtle),
+        border: Border.all(
+          color: colorTheme?.primary ?? AppColors.borderSubtle,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -285,7 +291,11 @@ class LoanListTileWidget extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 13, color: AppColors.textMuted),
+              Icon(
+                icon,
+                size: 13,
+                color: colorTheme?.dark ?? AppColors.textMuted,
+              ),
               const SizedBox(width: 4),
               Text(
                 label,
@@ -302,7 +312,7 @@ class LoanListTileWidget extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: valueColor ?? AppColors.textPrimary,
+              color: valueColor ?? colorTheme?.dark ?? AppColors.textPrimary,
             ),
           ),
         ],
