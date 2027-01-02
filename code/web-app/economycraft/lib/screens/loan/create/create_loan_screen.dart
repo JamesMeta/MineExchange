@@ -10,6 +10,7 @@ import 'package:economycraft/common_widgets/inline_error_message.dart';
 import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
 import 'package:economycraft/screens/loan/create/widgets/confirm_loan_creation_dialog_widget.dart';
 import 'package:economycraft/screens/loan/create/widgets/loading_view_widget.dart';
+import 'package:economycraft/screens/loan/create/widgets/terms_notice.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -52,6 +53,14 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
   double _loanAmount = 1.0;
   bool _fixedRate = false;
   bool _autoPay = false;
+  bool _hasStartingAmount = false;
+
+  /// Says how the terms the player picked were adjusted to fit their limit.
+  String? _termsNotice;
+
+  /// The terms when the current slider drag started. Each step of the drag
+  /// starts from these, so dragging back undoes any adjustment.
+  ({double amount, int weeks})? _termsBeforeDrag;
 
   final TextEditingController _loanAmountController = TextEditingController();
 
@@ -186,6 +195,10 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
                           _buildLoanAmountSlider(),
                           const SizedBox(height: 24),
                           _buildLoanDurationSlider(),
+                          if (_termsNotice != null) ...[
+                            const SizedBox(height: 12),
+                            TermsNotice(message: _termsNotice!),
+                          ],
                           const SizedBox(height: 24),
                           _buildLoanOptionsRow(),
                           const SizedBox(height: 24),
@@ -201,7 +214,9 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
                             InlineErrorMessage(message: _creationError!),
                             const SizedBox(height: 12),
                           ],
-                          _buildCreateLoanButton(),
+                          // Pressing the button is not a tap outside the
+                          // amount field: the button applies the amount itself
+                          TextFieldTapRegion(child: _buildCreateLoanButton()),
                         ],
                       ),
                     ),
@@ -351,7 +366,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: _accentGreen.withOpacity(0.12),
+              color: _accentGreen.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(
@@ -423,7 +438,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: _accentTeal.withOpacity(0.12),
+                  color: _accentTeal.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(
@@ -458,7 +473,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
               activeTrackColor: _accentTeal,
               inactiveTrackColor: _accentTealLight,
               thumbColor: _accentTeal,
-              overlayColor: _accentTeal.withOpacity(0.2),
+              overlayColor: _accentTeal.withValues(alpha: 0.2),
               valueIndicatorColor: _accentTeal,
               valueIndicatorTextStyle: const TextStyle(color: Colors.white),
             ),
@@ -467,14 +482,12 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
               min: 1.0,
               max: effectiveMax,
               label: _formatCurrency(_loanAmount),
-              onChanged: (value) {
-                setState(() {
-                  _loanAmount = double.parse(value.toStringAsFixed(2));
-                  _loanAmountController.text = _loanAmount.toStringAsFixed(2);
-                  // Check if the current duration allows this loan amount
-                  _adjustDurationForLoanAmount();
-                });
-              },
+              onChangeStart: (_) => _startDrag(),
+              onChangeEnd: (_) => _termsBeforeDrag = null,
+              onChanged:
+                  (value) => _changeTerms(
+                    amount: double.parse(value.toStringAsFixed(2)),
+                  ),
             ),
           ),
           const SizedBox(height: 8),
@@ -570,7 +583,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: Colors.deepPurple.withOpacity(0.12),
+                  color: Colors.deepPurple.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(
@@ -590,7 +603,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
               ),
               const Spacer(),
               Text(
-                '$_loanWeekDuration week${_loanWeekDuration != 1 ? 's' : ''}',
+                _formatWeeks(_loanWeekDuration),
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -603,9 +616,9 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
               activeTrackColor: Colors.deepPurple,
-              inactiveTrackColor: Colors.deepPurple.withOpacity(0.15),
+              inactiveTrackColor: Colors.deepPurple.withValues(alpha: 0.15),
               thumbColor: Colors.deepPurple,
-              overlayColor: Colors.deepPurple.withOpacity(0.2),
+              overlayColor: Colors.deepPurple.withValues(alpha: 0.2),
               valueIndicatorColor: Colors.deepPurple,
               valueIndicatorTextStyle: const TextStyle(color: Colors.white),
             ),
@@ -614,15 +627,10 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
               min: 1,
               max: 12,
               divisions: 11,
-              label:
-                  '$_loanWeekDuration week${_loanWeekDuration != 1 ? 's' : ''}',
-              onChanged: (value) {
-                setState(() {
-                  _loanWeekDuration = value.round();
-                  // Adjust loan amount if it exceeds the max for this duration
-                  _adjustLoanAmountForDuration();
-                });
-              },
+              label: _formatWeeks(_loanWeekDuration),
+              onChangeStart: (_) => _startDrag(),
+              onChangeEnd: (_) => _termsBeforeDrag = null,
+              onChanged: (value) => _changeTerms(weeks: value.round()),
             ),
           ),
           Row(
@@ -678,7 +686,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
             decoration: BoxDecoration(
               color:
                   _fixedRate
-                      ? _fixedRateText.withOpacity(0.12)
+                      ? _fixedRateText.withValues(alpha: 0.12)
                       : Colors.grey.shade100,
               borderRadius: BorderRadius.circular(10),
             ),
@@ -704,8 +712,10 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
                 const SizedBox(height: 2),
                 Text(
                   _fixedRate
-                      ? 'Rate locked at ${InterestRateFormat.weekly(_interestRate + LoanCalculator.fixedRatePremium)}'
-                      : 'Variable rate applies',
+                      ? 'Locked at ${InterestRateFormat.weekly(_effectiveRate)}, '
+                          '$_fixedRatePremiumLabel above the current rate.'
+                      : 'The rate can change. Fixing it adds '
+                          '$_fixedRatePremiumLabel to the weekly rate.',
                   style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                 ),
               ],
@@ -714,12 +724,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
           Switch(
             value: _fixedRate,
             activeColor: _fixedRateText,
-            onChanged:
-                (value) => setState(() {
-                  _fixedRate = value;
-                  // The fixed rate is higher, so the amount may no longer fit
-                  _adjustDurationForLoanAmount();
-                }),
+            onChanged: (value) => _changeTerms(fixedRate: value),
           ),
         ],
       ),
@@ -749,7 +754,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
             decoration: BoxDecoration(
               color:
                   _autoPay
-                      ? _accentGreen.withOpacity(0.12)
+                      ? _accentGreen.withValues(alpha: 0.12)
                       : Colors.grey.shade100,
               borderRadius: BorderRadius.circular(10),
             ),
@@ -836,7 +841,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
         _buildInfoTile(
           icon: Icons.calendar_today,
           label: 'Duration',
-          value: '$_loanWeekDuration week${_loanWeekDuration != 1 ? 's' : ''}',
+          value: _formatWeeks(_loanWeekDuration),
           accent: Colors.blueGrey,
         ),
       ],
@@ -992,7 +997,7 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: accent.withOpacity(0.12),
+              color: accent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, color: accent, size: 18),
@@ -1017,8 +1022,14 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
 
   Future<void> _confirmAndCreateLoan() async {
     // The button can be pressed with the keyboard while an amount is typed
-    _applyTypedAmount();
-    final weeklyPayment = _calculateWeeklyPayment();
+    if (_applyTypedAmount()) {
+      // Don't ask to confirm an amount the player hasn't seen yet
+      setState(() {
+        _creationError =
+            '$_termsNotice Check the new terms, then press Create Loan again.';
+      });
+      return;
+    }
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1028,10 +1039,8 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
             autoPay: _autoPay,
             loanAmount: _loanAmount,
             loanWeekDuration: _loanWeekDuration,
-            weeklyPayment: weeklyPayment,
-            warningAmber: _warningAmber,
-            accentGreen: _accentGreen,
-            textDark: _textDark,
+            weeklyRate: _effectiveRate,
+            weeklyPayment: _calculateWeeklyPayment(),
             formatCurrency: _formatCurrency,
           ),
     );
@@ -1082,10 +1091,14 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
           'before trying again, so you don\'t take out two.',
   };
 
-  // ── Dynamic Slider Adjustment Logic ────────────────────────────────────────
+  // ── Loan Terms ─────────────────────────────────────────────────────────────
 
   static const double _minLoanAmount = 1.0;
   static const int _maxWeeks = LoanCalculator.maxDurationWeeks;
+
+  static final String _fixedRatePremiumLabel =
+      '${(LoanCalculator.fixedRatePremium * 100).toStringAsFixed(0)} '
+      'percentage points';
 
   /// The weekly rate this loan would have, including the fixed rate premium.
   double get _effectiveRate =>
@@ -1109,34 +1122,80 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
     _loanAmountController.text = amount.toStringAsFixed(2);
   }
 
-  /// Uses the amount typed in the text field, kept within the player's limit.
-  /// Puts the current amount back if the text isn't a number.
-  void _applyTypedAmount() {
-    final typedAmount = double.tryParse(_loanAmountController.text);
-    final maxAmount = max(_minLoanAmount, _maxLoanFor(_maxWeeks));
+  void _startDrag() {
+    _termsBeforeDrag = (amount: _loanAmount, weeks: _loanWeekDuration);
+  }
 
+  /// Changes the given terms, and adjusts the others if the loan would be over
+  /// the player's limit.
+  void _changeTerms({double? amount, int? weeks, bool? fixedRate}) {
+    final current =
+        _termsBeforeDrag ?? (amount: _loanAmount, weeks: _loanWeekDuration);
     setState(() {
-      _setLoanAmount(
-        (typedAmount ?? _loanAmount).clamp(_minLoanAmount, maxAmount),
+      _fixedRate = fixedRate ?? _fixedRate;
+      _creationError = null;
+      _fitTerms(
+        amount: amount ?? current.amount,
+        weeks: weeks ?? current.weeks,
+        canExtend: weeks == null,
       );
-      _adjustDurationForLoanAmount();
     });
   }
 
-  /// Lengthens the loan until the weekly payment for the selected amount is
-  /// affordable. If the longest loan isn't enough, lowers the amount too.
-  void _adjustDurationForLoanAmount() {
-    while (_loanWeekDuration < _maxWeeks &&
-        _loanAmount > _maxLoanFor(_loanWeekDuration)) {
-      _loanWeekDuration++;
+  /// Sets the terms to [amount] over [weeks], or the closest the player can
+  /// afford: a longer loan if [canExtend], then a smaller one. Says what it
+  /// adjusted in [_termsNotice].
+  void _fitTerms({
+    required double amount,
+    required int weeks,
+    required bool canExtend,
+  }) {
+    var fittedWeeks = weeks;
+    while (canExtend &&
+        fittedWeeks < _maxWeeks &&
+        amount > _maxLoanFor(fittedWeeks)) {
+      fittedWeeks++;
     }
-    _adjustLoanAmountForDuration();
+    final maxAmount = max(_minLoanAmount, _maxLoanFor(fittedWeeks));
+    final fittedAmount = amount.clamp(_minLoanAmount, maxAmount);
+
+    _loanWeekDuration = fittedWeeks;
+    _setLoanAmount(fittedAmount);
+
+    final changes = [
+      if (fittedAmount < amount)
+        'Amount lowered to ${_formatCurrency(fittedAmount)}, the most you can '
+            'borrow over ${_formatWeeks(fittedWeeks)}.',
+      if (fittedAmount > amount)
+        'Amount raised to ${_formatCurrency(fittedAmount)}, the smallest loan.',
+      if (fittedWeeks > weeks)
+        'Duration extended to ${_formatWeeks(fittedWeeks)} to keep the weekly '
+            'payment affordable.',
+    ];
+    // Without a limit to borrow under, the form says so instead
+    _termsNotice = changes.isEmpty || !_canBorrow ? null : changes.join(' ');
   }
 
-  /// Lowers the loan amount if it is over the limit for the selected duration.
-  void _adjustLoanAmountForDuration() {
-    final maxAmount = max(_minLoanAmount, _maxLoanFor(_loanWeekDuration));
-    if (_loanAmount > maxAmount) _setLoanAmount(maxAmount);
+  /// Uses the amount typed in the text field. Returns whether the terms had to
+  /// be adjusted, which [_termsNotice] then explains.
+  bool _applyTypedAmount() {
+    final text = _loanAmountController.text;
+    // Nothing new was typed, so keep any notice about the current terms
+    if (text == _loanAmount.toStringAsFixed(2)) return false;
+
+    final typedAmount = double.tryParse(text);
+    if (typedAmount == null) {
+      setState(() {
+        _setLoanAmount(_loanAmount);
+        _termsNotice =
+            'No amount was entered, so it is still '
+            '${_formatCurrency(_loanAmount)}.';
+      });
+      return true;
+    }
+
+    _changeTerms(amount: typedAmount);
+    return _termsNotice != null;
   }
 
   /// The weekly payment for the current selections.
@@ -1186,8 +1245,23 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
         _inflation = metrics.inflation;
         _isLoading = false;
 
-        // Start at half of what the player can borrow over this duration
-        _setLoanAmount(max(_minLoanAmount, _maxLoanFor(_loanWeekDuration) / 2));
+        if (_hasStartingAmount) {
+          // Reloaded: keep the player's choices if they still fit
+          _fitTerms(
+            amount: _loanAmount,
+            weeks: _loanWeekDuration,
+            canExtend: true,
+          );
+          return;
+        }
+        // Start at about half of what the player can borrow over this duration
+        _hasStartingAmount = true;
+        _setLoanAmount(
+          max(
+            _minLoanAmount,
+            LoanCalculator.roundAmountBelow(_maxLoanFor(_loanWeekDuration) / 2),
+          ),
+        );
       });
     } catch (e) {
       if (mounted) {
@@ -1216,6 +1290,8 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
+
+  String _formatWeeks(int weeks) => '$weeks week${weeks != 1 ? 's' : ''}';
 
   String _formatCurrency(double value) => '\$${value.toStringAsFixed(2)}';
 }

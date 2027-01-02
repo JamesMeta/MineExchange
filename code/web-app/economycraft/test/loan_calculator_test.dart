@@ -49,6 +49,18 @@ void main() {
     }
   });
 
+  test('rounds down to a tidy amount', () {
+    for (final (amount, rounded) in [
+      (3172.30, 3100.0),
+      (634.9, 630.0),
+      (100.0, 100.0),
+      (57.8, 57.0),
+      (0.4, 0.0),
+    ]) {
+      expect(LoanCalculator.roundAmountBelow(amount), rounded);
+    }
+  });
+
   test('remaining principals run from the full amount to 0', () {
     final remaining = LoanCalculator.remainingPrincipals(
       principal: 1000,

@@ -174,7 +174,7 @@ class _MyHomePageState extends State<MyHomePage>
       onRetry: _retryLoans,
       onViewAllLoans: () => context.go('/home/loans'),
       onCreateLoan: () => context.go('/home/loans/create'),
-      onViewLoan: (loan) => context.go('/home/loans/view', extra: loan),
+      onViewLoan: (loan) => context.go('/home/loans/view/${loan.id}'),
     );
     final purchases = OrdersSummaryCard(
       title: 'My Purchases',

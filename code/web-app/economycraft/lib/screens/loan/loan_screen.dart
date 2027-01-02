@@ -168,17 +168,36 @@ class _LoanScreenState extends State<LoanScreen>
   }
 
   Widget _buildLoanListView(List<Loan> loans) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: ListView.builder(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        itemCount: loans.length,
-        itemBuilder:
-            (context, index) => LoanListTileWidget(
-              loan: loans[index],
-              onTap: () => _navigateToLoanDetail(loans[index]),
+    final currentLoans = loans.where((loan) => !loan.isPaidOff);
+    final paidOffLoans = loans.where((loan) => loan.isPaidOff);
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (currentLoans.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: _buildEmptyState(),
+          ),
+        ...currentLoans.map(_buildLoanTile),
+        if (paidOffLoans.isNotEmpty) ...[
+          const Padding(
+            padding: EdgeInsets.only(top: 12, bottom: 12),
+            child: Text(
+              'Paid Off',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-      ),
+          ),
+          ...paidOffLoans.map(_buildLoanTile),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildLoanTile(Loan loan) {
+    return LoanListTileWidget(
+      loan: loan,
+      onTap: () => _navigateToLoanDetail(loan),
     );
   }
 
@@ -278,7 +297,7 @@ class _LoanScreenState extends State<LoanScreen>
   // Both screens may change the loans, which [onReturn] reloads.
 
   void _navigateToLoanDetail(Loan loan) {
-    context.push("/home/loans/view", extra: loan);
+    context.go('/home/loans/view/${loan.id}');
   }
 
   void _navigateToNewLoan() {

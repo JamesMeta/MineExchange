@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:economycraft/classes/loan_calculator.dart';
 
 class Loan {
@@ -13,7 +15,6 @@ class Loan {
   final double currentPaymentAmount;
   final double totalPaid;
   final String nextPaymentDue;
-  final String gracePeriod;
   final int missedPayments;
 
   /// Installments left; only decreases on a successful full payment.
@@ -31,7 +32,6 @@ class Loan {
     required this.currentPaymentAmount,
     required this.totalPaid,
     required this.nextPaymentDue,
-    required this.gracePeriod,
     required this.missedPayments,
     required this.remainingInstallments,
     required this.fixedRate,
@@ -56,6 +56,14 @@ class Loan {
   }
 
   bool get isPaidOff => currentPrincipal <= 0;
+
+  /// What is left to pay. The stored principal can end up slightly below 0.
+  double get amountOwed => max(0, currentPrincipal);
+
+  /// All the interest added to the loan so far, whether or not it has been
+  /// paid yet.
+  double get interestCharged =>
+      max(0, totalPaid + currentPrincipal - startingPrincipal);
 
   /// The amount due at the next weekly installment.
   double get nextInstallmentDue => LoanCalculator.weeklyPayment(
@@ -115,10 +123,6 @@ class Loan {
       nextPaymentDue:
           map['next_payment_due']?.toString() ??
           map['nextPaymentDue']?.toString() ??
-          '',
-      gracePeriod:
-          map['grace_period']?.toString() ??
-          map['gracePeriod']?.toString() ??
           '',
       missedPayments:
           map['missed_payments'] is int

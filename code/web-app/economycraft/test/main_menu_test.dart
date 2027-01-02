@@ -36,7 +36,7 @@ void main() {
     '/home/inventory': 'Inventory',
     '/home/colony': 'My Colony',
     '/home/loans': 'Illager Loans',
-    '/home/loans/view': 'Illager Loans',
+    '/home/loans/view/12': 'Illager Loans',
     '/home/loans/create': 'Illager Loans',
     '/home/player_overview': 'Players',
     '/home/profile': 'Profile',
