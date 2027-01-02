@@ -1,11 +1,9 @@
 import 'package:economycraft/classes/loan_creation_result.dart';
 import 'package:economycraft/classes/modals/loan.dart';
-import 'package:economycraft/services/modules/supabase_player.dart';
 import 'package:economycraft/services/rpc_rejection.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
-import 'dart:math';
 
 class SupabaseLoan {
   static final _client = Supabase.instance.client;
@@ -246,54 +244,6 @@ class SupabaseLoan {
       return principalLeft != null;
     } catch (e) {
       developer.log('Error bailing out loan: $e');
-      return null;
-    }
-  }
-
-  /// Clears the loan's missed payments. Each cleared payment counts as a
-  /// completed one, so remaining installments drop by the same number.
-  Future<bool?> resetLoanMissedPayments(Loan loan) async {
-    try {
-      final remainingInstallments = max(
-        0,
-        loan.remainingInstallments - loan.missedPayments,
-      );
-
-      final response =
-          await _client
-              .from("loans")
-              .update({
-                "missed_payments": 0,
-                "remaining_installments": remainingInstallments,
-              })
-              .eq("id", loan.id)
-              .select("missed_payments")
-              .maybeSingle();
-
-      return response?['missed_payments'] == 0;
-    } catch (e) {
-      developer.log('Error resetting loan missed payments $e');
-      return null;
-    }
-  }
-
-  Future<bool?> decreaseLoanPrincipal(Loan loan, double amountDelta) async {
-    try {
-      final newPrincipal = loan.currentPrincipal - amountDelta;
-
-      final totalPaid = loan.totalPaid + amountDelta;
-
-      final response =
-          await _client
-              .from("loans")
-              .update({"principal": newPrincipal, "total_paid": totalPaid})
-              .eq("id", loan.id)
-              .select("id")
-              .maybeSingle();
-
-      return response?['id'] == loan.id;
-    } catch (e) {
-      developer.log('Error updating loan principal $e');
       return null;
     }
   }
