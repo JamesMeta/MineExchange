@@ -1,3 +1,4 @@
+import 'package:economycraft/common_widgets/app_bar_leading.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -34,25 +35,26 @@ class BaseScreenWidget extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          appBarTitle ??
-              const Text(
-                '',
-                style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
-              ),
+          // Shrinks when the buttons beside it leave too little room.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child:
+                  appBarTitle ??
+                  const Text(
+                    '',
+                    style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
+                  ),
+            ),
+          ),
         ],
       ),
       centerTitle: true,
       backgroundColor: appBarBackgroundColor ?? _accentTealLight,
       actions: appBarActions,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back),
-        onPressed: () {
-          if (onBackPressed != null) {
-            onBackPressed!();
-          } else {
-            context.pop();
-          }
-        },
+      leadingWidth: AppBarLeading.widthOf(context),
+      leading: AppBarLeading(
+        onBackPressed: onBackPressed ?? () => context.pop(),
       ),
     );
   }

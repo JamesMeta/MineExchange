@@ -1,5 +1,6 @@
 import 'package:economycraft/classes/mixins/reload_on_return.dart';
 import 'package:economycraft/classes/modals/loan.dart';
+import 'package:economycraft/common_widgets/app_bar_leading.dart';
 import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:economycraft/screens/loan/widgets/loan_list_tile_widget.dart';
@@ -65,6 +66,8 @@ class _LoanScreenState extends State<LoanScreen>
       ),
       centerTitle: true,
       backgroundColor: const Color.fromARGB(255, 229, 255, 252),
+      leadingWidth: AppBarLeading.widthOf(context),
+      leading: AppBarLeading(onBackPressed: () => context.pop()),
     );
   }
 

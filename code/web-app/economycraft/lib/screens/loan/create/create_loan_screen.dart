@@ -5,6 +5,7 @@ import 'package:economycraft/classes/loan_calculator.dart';
 import 'package:economycraft/classes/loan_creation_result.dart';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
+import 'package:economycraft/common_widgets/app_bar_leading.dart';
 import 'package:economycraft/common_widgets/inline_error_message.dart';
 import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
 import 'package:economycraft/screens/loan/create/widgets/confirm_loan_creation_dialog_widget.dart';
@@ -120,10 +121,8 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
       ),
       centerTitle: true,
       backgroundColor: _accentTealLight,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back),
-        onPressed: () => context.pop(),
-      ),
+      leadingWidth: AppBarLeading.widthOf(context),
+      leading: AppBarLeading(onBackPressed: () => context.pop()),
     );
   }
 
@@ -944,13 +943,19 @@ class _CreateLoanScreenState extends State<CreateLoanScreen>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            'Illager Bank — your trusted lender',
-            style: TextStyle(color: Colors.grey[600], fontSize: 14),
+          Flexible(
+            child: Text(
+              'Illager Bank — your trusted lender',
+              style: TextStyle(color: Colors.grey[600], fontSize: 14),
+            ),
           ),
-          Text(
-            'All loans subject to terms & conditions',
-            style: TextStyle(color: Colors.grey[500], fontSize: 13),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              'All loans subject to terms & conditions',
+              textAlign: TextAlign.end,
+              style: TextStyle(color: Colors.grey[500], fontSize: 13),
+            ),
           ),
         ],
       ),

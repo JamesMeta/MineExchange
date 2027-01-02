@@ -5,6 +5,7 @@ import 'package:economycraft/classes/loan_calculator.dart';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
+import 'package:economycraft/common_widgets/app_bar_leading.dart';
 import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
@@ -151,12 +152,8 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> with SnackbarService {
       ),
       centerTitle: true,
       backgroundColor: _accentTealLight,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back),
-        onPressed: () {
-          _handleBackPress();
-        },
-      ),
+      leadingWidth: AppBarLeading.widthOf(context),
+      leading: AppBarLeading(onBackPressed: _handleBackPress),
     );
   }
 
@@ -716,6 +713,8 @@ class _ViewLoanScreenState extends State<ViewLoanScreen> with SnackbarService {
       appBar: AppBar(
         title: const Text('Loan Details'),
         backgroundColor: _accentTealLight,
+        leadingWidth: AppBarLeading.widthOf(context),
+        leading: AppBarLeading(onBackPressed: () => context.pop()),
       ),
       body: const Center(
         child: Column(
