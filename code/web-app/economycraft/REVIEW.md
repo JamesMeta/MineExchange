@@ -216,7 +216,7 @@ Each order card shows the four newest open orders, so overdue ones drop off firs
 
 Searching "cooked beef" doesn't find a Cooked Beef listing titled "TestMiner steaks". Only the title and the tag (`cooked_beef`) are searched ([market_screen.dart:313](lib/screens/market/market_screen.dart#L313)).
 
-**Fix:** also match `product.marketItem.name`. **Seen.**
+**Fix:** also match `product.marketItem.name`. **Seen.** Fixed in #168.
 
 #### 1.18 Some screens don't update after a change
 
@@ -328,7 +328,7 @@ It shows the weekly payment but not the interest rate or the total to repay. It 
 
 #### 3.6 The market has four names for the same two modes
 
-"Buy Items / Sell Items", "Items For Sale / Items Wanted", "For Sale and Buying", and "Selling Listings (Emerald Green) / Buying Listings (Diamond Blue)" next to a dot of the other colour ([market_screen.dart:842](lib/screens/market/market_screen.dart#L842)). Pick one pair and drop the colour names.
+"Buy Items / Sell Items", "Items For Sale / Items Wanted", "For Sale and Buying", and "Selling Listings (Emerald Green) / Buying Listings (Diamond Blue)" next to a dot of the other colour ([market_screen.dart:842](lib/screens/market/market_screen.dart#L842)). Pick one pair and drop the colour names. Fixed in #168.
 
 #### 3.7 The loan page shows misleading amounts
 
@@ -395,7 +395,7 @@ Selling doesn't show how many you hold. Buying doesn't show the total cost or yo
 
 #### 4.7 Prices are hard to compare
 
-The market can't be sorted, the price with tax only shows after opening a listing, and the list jumps back to the top after every purchase ([market_screen.dart:665](lib/screens/market/market_screen.dart#L665)). Add sorting, show the final price in the list, and keep the old list on screen while it reloads, as `FutureContent` does.
+The market can't be sorted, the price with tax only shows after opening a listing, and the list jumps back to the top after every purchase ([market_screen.dart:665](lib/screens/market/market_screen.dart#L665)). Add sorting, show the final price in the list, and keep the old list on screen while it reloads, as `FutureContent` does. Fixed in #168.
 
 #### 4.9 In-game commands are never explained
 
@@ -434,7 +434,7 @@ The planner never shows your balance, and "You don't have enough money" only app
 1. **Counters in the menu** for orders to deliver and loans due. This is a cheap first step before real notifications.
 2. **A money history** listing sales, purchases, taxes and loan payments. Balances currently change with no explanation. The unused `transactions` table could be a starting point.
 3. **Sell from the inventory**, with the item and amount already filled in. The buttons are already there (1.13).
-4. **Show how a listing compares with the usual price**, such as "12% below average". You already store the sale history.
+4. **Show how a listing compares with the usual price**, such as "12% below average". You already store the sale history. Done in #168.
 
 ### For the code
 

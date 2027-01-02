@@ -293,7 +293,7 @@ void main() {
   Future<void> openBuyListing(WidgetTester tester) async {
     listings = [listing(owner: 8, quantity: 9, isSell: false)];
     await pump(tester, const MarketScreen());
-    await tester.tap(find.text('Sell Items'));
+    await tester.tap(find.text('Wanted'));
     await tester.pumpAndSettle();
   }
 

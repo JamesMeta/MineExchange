@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:economycraft/classes/market_listing.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
 import 'package:economycraft/common_widgets/inline_error_message.dart';
 import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
+import 'package:economycraft/screens/market/widgets/market_listing_price.dart';
+import 'package:economycraft/screens/market/widgets/usual_price_badge.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,12 +19,12 @@ import 'package:shimmer/shimmer.dart';
 class MarketTheme {
   MarketTheme._();
 
-  // Diamond Blue — used for Buy listings (isSell == false)
+  // Diamond Blue — used for For Sale listings (isSell == true)
   static const Color diamondBlue = Color.fromARGB(255, 74, 237, 217);
   static const Color diamondBlueLight = Color.fromARGB(255, 229, 255, 252);
   static const Color diamondBlueDark = Color.fromARGB(255, 0, 150, 136);
 
-  // Emerald Green — used for Sell listings (isSell == true)
+  // Emerald Green — used for Wanted listings (isSell == false)
   static const Color emeraldGreen = Color.fromARGB(255, 23, 221, 97);
   static const Color emeraldGreenLight = Color.fromARGB(255, 229, 255, 239);
   static const Color emeraldGreenDark = Color.fromARGB(255, 16, 150, 66);
@@ -254,7 +257,7 @@ class MarketPlayerChip extends StatelessWidget {
 
 /// Shared list-tile shell for buy and sell market product listings.
 class MarketProductListTileShell extends StatelessWidget {
-  final Product product;
+  final MarketListing listing;
   final String playerRoleLabel;
   final String quantityLabel;
   final Color accentColor;
@@ -263,12 +266,9 @@ class MarketProductListTileShell extends StatelessWidget {
   final VoidCallback onTap;
   final Widget? extraBadge;
 
-  /// Whether the listing was posted by the player looking at it.
-  final bool isOwnListing;
-
   const MarketProductListTileShell({
     super.key,
-    required this.product,
+    required this.listing,
     required this.playerRoleLabel,
     required this.quantityLabel,
     required this.accentColor,
@@ -276,8 +276,9 @@ class MarketProductListTileShell extends StatelessWidget {
     required this.darkAccentColor,
     required this.onTap,
     this.extraBadge,
-    this.isOwnListing = false,
   });
+
+  Product get product => listing.product;
 
   @override
   Widget build(BuildContext context) {
@@ -329,6 +330,8 @@ class MarketProductListTileShell extends StatelessWidget {
       product.isSoldOut ? Opacity(opacity: 0.45, child: child) : child;
 
   Widget _buildMiddleDetails() {
+    final usualPrice = listing.usualPrice;
+    final percentFromUsual = listing.percentFromUsual;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -346,7 +349,7 @@ class MarketProductListTileShell extends StatelessWidget {
                     product.isSoldOut ? Colors.grey[600] : MarketTheme.textDark,
               ),
             ),
-            if (isOwnListing)
+            if (listing.isOwn)
               MarketTagBadge(
                 tag: 'Your listing',
                 backgroundColor: darkAccentColor,
@@ -392,6 +395,12 @@ class MarketProductListTileShell extends StatelessWidget {
                 ),
               ],
             ),
+            if (usualPrice != null && percentFromUsual != null)
+              UsualPriceBadge(
+                usualPrice: usualPrice,
+                percentDifference: percentFromUsual,
+                isBuying: product.isSell,
+              ),
             if (extraBadge != null) extraBadge!,
           ],
         ),
@@ -404,18 +413,7 @@ class MarketProductListTileShell extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          formatMarketCurrency(product.price),
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: darkAccentColor,
-          ),
-        ),
-        Text(
-          'per item',
-          style: TextStyle(fontSize: 11, color: Colors.grey[500]),
-        ),
+        MarketListingPrice(listing: listing, color: darkAccentColor),
         const SizedBox(height: 6),
         Row(
           mainAxisSize: MainAxisSize.min,

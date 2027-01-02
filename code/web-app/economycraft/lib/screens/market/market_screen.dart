@@ -1,5 +1,8 @@
 import 'package:economycraft/classes/mixins/reload_on_return.dart';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
+import 'package:economycraft/classes/market_listing.dart';
+import 'package:economycraft/classes/market_sort.dart';
+import 'package:economycraft/classes/market_tax_rates.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/classes/player_stock.dart';
@@ -19,22 +22,13 @@ import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
 class _MarketData {
-  final List<Product> products;
+  /// Newest first.
+  final List<MarketListing> listings;
 
-  /// What the player can sell to buy listings.
+  /// What the player can sell to wanted listings.
   final PlayerStock stock;
 
-  /// The signed-in player, or 0 if that could not be loaded.
-  final int playerId;
-
-  const _MarketData({
-    required this.products,
-    required this.stock,
-    required this.playerId,
-  });
-
-  bool isOwnListing(Product product) =>
-      product.hasOwner && product.player.id == playerId;
+  const _MarketData({required this.listings, required this.stock});
 }
 
 class MarketScreen extends StatefulWidget {
@@ -51,10 +45,12 @@ class _MarketScreenState extends State<MarketScreen>
   late Future<List<MarketItem>?> _validMarketItemsFuture;
 
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   String _searchQuery = '';
+  MarketSort _sort = MarketSort.newest;
 
-  /// `true` = viewing items being sold (`isSell == true`, Emerald Green).
-  /// `false` = viewing items being bought (`isSell == false`, Diamond Blue).
+  /// `true` = For Sale listings (`isSell == true`, Diamond Blue).
+  /// `false` = Wanted listings (`isSell == false`, Emerald Green).
   bool _showSellListings = true;
   bool _isRefreshing = false;
   bool _isOpeningNewListing = false;
@@ -63,6 +59,7 @@ class _MarketScreenState extends State<MarketScreen>
   bool _isDialogOpen = false;
   double? _userBalance;
 
+  String get _modeName => _showSellListings ? 'For Sale' : 'Wanted';
   Color get _activePrimary => MarketTheme.primary(_showSellListings);
   Color get _activeLight => MarketTheme.light(_showSellListings);
   Color get _activeDark => MarketTheme.dark(_showSellListings);
@@ -87,23 +84,41 @@ class _MarketScreenState extends State<MarketScreen>
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
   // ── Data Loading ───────────────────────────────────────────────────────────
 
   /// Null if the listings or what the player can sell could not be loaded.
-  /// Without the latter, sellers would be told they own nothing.
+  /// Without the latter, sellers would be told they own nothing. Missing tax
+  /// rates or usual prices are only left out of the listings.
   Future<_MarketData?> _fetchMarketData() async {
-    final (products, stock, playerId) =
+    final (products, stock, playerId, taxRates, usualPrices) =
         await (
           SupabaseHelper.product.getAllProducts(),
           PlayerStock.load(countsListings: false),
           SupabaseHelper.player.getPlayerId(),
+          MarketTaxRates.load(),
+          SupabaseHelper.inventory.getUsualPrices(),
         ).wait;
     if (products == null || stock == null) return null;
 
-    return _MarketData(products: products, stock: stock, playerId: playerId);
+    MarketListing toListing(Product product) {
+      final isOwn = product.hasOwner && product.player.id == playerId;
+      final canOrder = product.canBeOrdered && !isOwn;
+      return MarketListing(
+        product: product,
+        isOwn: isOwn,
+        taxRates: canOrder ? taxRates?.forListing(product) : null,
+        usualPrice: usualPrices?[product.marketItem.id],
+      );
+    }
+
+    return _MarketData(
+      listings: products.map(toListing).toList(),
+      stock: stock,
+    );
   }
 
   Future<double?> _fetchUserBalance() async {
@@ -280,9 +295,22 @@ class _MarketScreenState extends State<MarketScreen>
   }
 
   void _onSearchChanged() {
-    setState(() {
-      _searchQuery = _searchController.text.trim().toLowerCase();
-    });
+    // Also called when only the cursor moves
+    final query = _searchController.text.trim().toLowerCase();
+    if (query == _searchQuery) return;
+    setState(() => _searchQuery = query);
+    _scrollToTop();
+  }
+
+  void _setSort(MarketSort sort) {
+    if (_sort == sort) return;
+    setState(() => _sort = sort);
+    _scrollToTop();
+  }
+
+  /// For when other listings are shown. A reload keeps the position.
+  void _scrollToTop() {
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
   }
 
   void _setListingMode(bool showSellListings) {
@@ -290,15 +318,17 @@ class _MarketScreenState extends State<MarketScreen>
     setState(() {
       _showSellListings = showSellListings;
     });
+    _scrollToTop();
   }
 
-  void _openListing(Product product, _MarketData marketData) {
-    if (marketData.isOwnListing(product)) {
+  void _openListing(MarketListing listing, PlayerStock stock) {
+    final product = listing.product;
+    if (listing.isOwn) {
       final view = product.isSell ? 'selling' : 'buying';
       context.go('/home/market/my_listings?view=$view');
       return;
     }
-    _openProductDialog(product, marketData.stock);
+    _openProductDialog(product, stock);
   }
 
   void _openProductDialog(Product product, PlayerStock stock) async {
@@ -334,17 +364,14 @@ class _MarketScreenState extends State<MarketScreen>
     }
   }
 
-  List<Product> _filterProducts(List<Product> allProducts) {
-    return allProducts.where((product) {
-      if (product.isSell != _showSellListings) return false;
-      if (_searchQuery.isEmpty) return true;
-
-      final matchesName = product.name.toLowerCase().contains(_searchQuery);
-      final matchesTag = product.marketItem.minecraftTag.toLowerCase().contains(
-        _searchQuery,
-      );
-      return matchesName || matchesTag;
-    }).toList();
+  /// The listings of the current mode that match the search, sorted.
+  List<MarketListing> _visibleListings(List<MarketListing> listings) {
+    final matching = listings.where(
+      (listing) =>
+          listing.product.isSell == _showSellListings &&
+          listing.matches(_searchQuery),
+    );
+    return _sort.apply(matching.toList());
   }
 
   // ── Build ──────────────────────────────────────────────────────────────────
@@ -468,7 +495,7 @@ class _MarketScreenState extends State<MarketScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _showSellListings ? 'Items For Sale' : 'Items Wanted',
+                      _modeName,
                       style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
@@ -489,15 +516,38 @@ class _MarketScreenState extends State<MarketScreen>
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(child: _buildSearchBar()),
-              const SizedBox(width: 14),
-              _buildModeSwitcher(),
-            ],
-          ),
+          _buildControls(),
         ],
       ),
+    );
+  }
+
+  /// The search bar, sorting and mode switch. The search bar gets its own row
+  /// when there is little room.
+  Widget _buildControls() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 720;
+        final sortField = _buildSortField();
+        return Column(
+          children: [
+            if (isNarrow) ...[_buildSearchBar(), const SizedBox(height: 12)],
+            Row(
+              children: [
+                if (isNarrow)
+                  Expanded(child: sortField)
+                else ...[
+                  Expanded(child: _buildSearchBar()),
+                  const SizedBox(width: 14),
+                  SizedBox(width: 190, child: sortField),
+                ],
+                const SizedBox(width: 14),
+                _buildModeSwitcher(),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -594,9 +644,8 @@ class _MarketScreenState extends State<MarketScreen>
   Widget _buildSearchBar() {
     return TextField(
       controller: _searchController,
-      decoration: InputDecoration(
-        hintText: 'Search by product name or Minecraft tag...',
-        prefixIcon: Icon(Icons.search, color: _activeDark),
+      decoration: _inputDecoration(icon: Icons.search).copyWith(
+        hintText: 'Search by title, item name or Minecraft tag...',
         suffixIcon:
             _searchQuery.isNotEmpty
                 ? IconButton(
@@ -604,25 +653,43 @@ class _MarketScreenState extends State<MarketScreen>
                   onPressed: () => _searchController.clear(),
                 )
                 : null,
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 12,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: MarketTheme.borderColor),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: MarketTheme.borderColor),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: _activePrimary, width: 2),
-        ),
       ),
+    );
+  }
+
+  Widget _buildSortField() {
+    return DropdownButtonFormField<MarketSort>(
+      value: _sort,
+      isExpanded: true,
+      decoration: _inputDecoration(icon: Icons.sort),
+      items: [
+        for (final sort in MarketSort.values)
+          DropdownMenuItem(
+            value: sort,
+            child: Text(sort.label, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: (sort) {
+        if (sort != null) _setSort(sort);
+      },
+    );
+  }
+
+  InputDecoration _inputDecoration({required IconData icon}) {
+    OutlineInputBorder border(Color color, {double width = 1}) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: color, width: width),
+        );
+
+    return InputDecoration(
+      prefixIcon: Icon(icon, color: _activeDark),
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: border(MarketTheme.borderColor),
+      enabledBorder: border(MarketTheme.borderColor),
+      focusedBorder: border(_activePrimary, width: 2),
     );
   }
 
@@ -638,7 +705,7 @@ class _MarketScreenState extends State<MarketScreen>
         mainAxisSize: MainAxisSize.min,
         children: [
           _buildModeSegmentButton(
-            label: 'Buy Items',
+            label: 'For Sale',
             icon: Icons.sell_outlined,
             selected: _showSellListings,
             activeColor: MarketTheme.diamondBlueDark,
@@ -647,7 +714,7 @@ class _MarketScreenState extends State<MarketScreen>
           ),
           const SizedBox(width: 4),
           _buildModeSegmentButton(
-            label: 'Sell Items',
+            label: 'Wanted',
             icon: Icons.shopping_bag_outlined,
             selected: !_showSellListings,
             activeColor: MarketTheme.emeraldGreenDark,
@@ -714,32 +781,28 @@ class _MarketScreenState extends State<MarketScreen>
         ),
       ),
       builder: (context, marketData) {
-        if (marketData.products.isEmpty) {
-          return _buildEmptyState(hasSearch: false);
-        }
-
-        final filteredProducts = _filterProducts(marketData.products);
-        if (filteredProducts.isEmpty) {
+        final listings = _visibleListings(marketData.listings);
+        if (listings.isEmpty) {
           return _buildEmptyState(hasSearch: _searchQuery.isNotEmpty);
         }
 
+        final stock = marketData.stock;
         return ListView.builder(
+          controller: _scrollController,
           padding: const EdgeInsets.all(16),
-          itemCount: filteredProducts.length,
+          itemCount: listings.length,
           itemBuilder: (context, index) {
-            final product = filteredProducts[index];
-            if (product.isSell) {
+            final listing = listings[index];
+            if (listing.product.isSell) {
               return SellProductListTileWidget(
-                product: product,
-                isOwnListing: marketData.isOwnListing(product),
-                onTap: () => _openListing(product, marketData),
+                listing: listing,
+                onTap: () => _openListing(listing, stock),
               );
             }
             return BuyProductListTileWidget(
-              product: product,
-              stock: marketData.stock.forItem(product.marketItem.id),
-              isOwnListing: marketData.isOwnListing(product),
-              onTap: () => _openListing(product, marketData),
+              listing: listing,
+              stock: stock.forItem(listing.product.marketItem.id),
+              onTap: () => _openListing(listing, stock),
             );
           },
         );
@@ -805,14 +868,14 @@ class _MarketScreenState extends State<MarketScreen>
                 ? 'No listings match "$_searchQuery"'
                 : (_showSellListings
                     ? 'No items currently for sale'
-                    : 'No active buy listings'),
+                    : 'No items currently wanted'),
             style: const TextStyle(fontSize: 17, color: Colors.grey),
           ),
           const SizedBox(height: 6),
           Text(
             hasSearch
-                ? 'Try a different product name or Minecraft tag.'
-                : 'Check back soon or switch between For Sale and Buying.',
+                ? 'Try a different title, item name or Minecraft tag.'
+                : 'Check back soon or switch between For Sale and Wanted.',
             style: TextStyle(fontSize: 13, color: Colors.grey[500]),
           ),
         ],
@@ -844,9 +907,7 @@ class _MarketScreenState extends State<MarketScreen>
               ),
               const SizedBox(width: 8),
               Text(
-                _showSellListings
-                    ? 'Selling Listings (Emerald Green)'
-                    : 'Buying Listings (Diamond Blue)',
+                '$_modeName listings',
                 style: TextStyle(
                   color: Colors.grey[700],
                   fontSize: 13,

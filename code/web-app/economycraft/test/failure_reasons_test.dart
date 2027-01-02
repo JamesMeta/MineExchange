@@ -300,7 +300,7 @@ void main() {
   testWidgets('a refused sale says why in the window', (tester) async {
     reply = _rejected('insufficient_funds');
     await pumpApp(tester, '/home/market');
-    await tester.tap(find.text('Sell Items'));
+    await tester.tap(find.text('Wanted'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dirt wanted'));
     await tester.pumpAndSettle();
@@ -315,7 +315,7 @@ void main() {
     expect(find.text('Your listing'), findsOneWidget);
     expect(find.text('Sold out'), findsOneWidget);
 
-    await tester.tap(find.text('Sell Items'));
+    await tester.tap(find.text('Wanted'));
     await tester.pumpAndSettle();
     expect(find.text('Your listing'), findsOneWidget);
     expect(find.text('Fulfilled'), findsOneWidget);

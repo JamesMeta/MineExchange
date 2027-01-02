@@ -1,38 +1,39 @@
+import 'package:economycraft/classes/market_listing.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/classes/sellable_stock.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
 import 'package:flutter/material.dart';
 
-/// List tile for a buy-order listing (`product.isSell == false`), styled in Diamond Blue.
+/// List tile for a Wanted listing (`product.isSell == false`), styled in
+/// Emerald Green.
 /// Displays whether the player's inventory can fulfill any of the requested quantity.
 class BuyProductListTileWidget extends StatelessWidget {
-  final Product product;
+  final MarketListing listing;
   final SellableStock stock;
   final VoidCallback onTap;
-  final bool isOwnListing;
 
   const BuyProductListTileWidget({
     super.key,
-    required this.product,
+    required this.listing,
     required this.stock,
     required this.onTap,
-    this.isOwnListing = false,
   });
+
+  Product get product => listing.product;
 
   @override
   Widget build(BuildContext context) {
     return MarketProductListTileShell(
-      product: product,
+      listing: listing,
       playerRoleLabel: 'Buyer',
       quantityLabel: 'Requested',
       accentColor: MarketTheme.emeraldGreen,
       lightTintColor: MarketTheme.emeraldGreenLight,
       darkAccentColor: MarketTheme.emeraldGreenDark,
       onTap: onTap,
-      isOwnListing: isOwnListing,
       // Only useful when the player can sell to this listing
       extraBadge:
-          isOwnListing || product.isSoldOut
+          listing.isOwn || product.isSoldOut
               ? null
               : _buildInventoryFulfillmentBadge(),
     );

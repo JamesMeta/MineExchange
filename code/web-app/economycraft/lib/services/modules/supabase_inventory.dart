@@ -3,6 +3,7 @@ import 'package:economycraft/classes/hut_purchase_result.dart';
 import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
+import 'package:economycraft/classes/usual_price.dart';
 import 'package:economycraft/services/rpc_rejection.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -87,6 +88,21 @@ class SupabaseInventory {
       developer.log(
         'Error fetching price history for market item $marketItemId: $e',
       );
+      return null;
+    }
+  }
+
+  /// What each item usually sells for, by market item id. Items without recent
+  /// sales are left out. Null if it could not be loaded.
+  Future<Map<int, UsualPrice>?> getUsualPrices() async {
+    try {
+      final response = await _getUsualPricesRpc(days: UsualPrice.days);
+      return {
+        for (final row in response)
+          row['market_item_id'] as int: UsualPrice.fromMap(row),
+      };
+    } catch (e) {
+      developer.log('Error fetching usual prices: $e');
       return null;
     }
   }
@@ -177,6 +193,20 @@ class SupabaseInventory {
       params: {'p_items': items},
     );
     return response as int;
+  }
+
+  /// Calls `get_usual_prices`, which returns one entry per item sold in the
+  /// last [days] days.
+  Future<List<Map<String, dynamic>>> _getUsualPricesRpc({
+    required int days,
+  }) async {
+    // TODO: Run schema/functions/market_prices.sql in Supabase. Until then
+    // listings aren't compared with the usual price.
+    final response = await _client.rpc(
+      'get_usual_prices',
+      params: {'p_days': days},
+    );
+    return (response as List).cast<Map<String, dynamic>>();
   }
 
   /// Calls `buy_hut`, which returns nothing and throws if it failed.
