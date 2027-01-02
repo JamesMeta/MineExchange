@@ -1,3 +1,4 @@
+import 'package:economycraft/classes/inventory_display_order.dart';
 import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/common_widgets/base_screen_widget.dart';
 import 'package:economycraft/common_widgets/future_content.dart';
@@ -160,7 +161,7 @@ class _ViewInventoryScreenState extends State<ViewInventoryScreen> {
         final filteredItems = _filterItems(items);
         if (filteredItems.isEmpty) return _buildNoResultsState();
 
-        return _buildGridView(filteredItems);
+        return _buildGridView(filteredItems.inDisplayOrder());
       },
     );
   }

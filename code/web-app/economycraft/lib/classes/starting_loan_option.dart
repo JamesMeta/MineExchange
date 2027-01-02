@@ -1,8 +1,8 @@
 /// A single item granted to a player when they pick a starting loan.
 class StartingLoanItem {
+  /// Must be the tag of a `valid_market_items` row.
   final String minecraftTag;
   final int quantity;
-  final int marketItemId;
 
   /// Optional friendly name. When absent, one is derived from [minecraftTag].
   final String? name;
@@ -10,7 +10,6 @@ class StartingLoanItem {
   const StartingLoanItem({
     required this.minecraftTag,
     required this.quantity,
-    required this.marketItemId,
     this.name,
   });
 
@@ -18,7 +17,6 @@ class StartingLoanItem {
     return StartingLoanItem(
       minecraftTag: map['minecraft_tag'] as String,
       quantity: map['quantity'] as int,
-      marketItemId: map['market_item_id'] as int,
       name: map['name'] as String?,
     );
   }
@@ -42,11 +40,7 @@ class StartingLoanItem {
   }
 
   Map<String, dynamic> toMap() {
-    return {
-      'minecraft_tag': minecraftTag,
-      'quantity': quantity,
-      'market_item_id': marketItemId,
-    };
+    return {'minecraft_tag': minecraftTag, 'quantity': quantity};
   }
 }
 

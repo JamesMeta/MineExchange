@@ -16,6 +16,13 @@
 --   get_max_weekly_payment              What the player can still pay weekly on a new loan.
 --                                       Uses loan_payment_room and loan_weekly_payment.
 --                                       Source: create_loan.sql
+--   add_inventory_items                 Adds items to the signed-in player's inventory, found
+--                                       by minecraft_tag. Written 2027-01-01, after this
+--                                       export. Source: inventory_rows.sql
+--   create_inventory_for_player,        Triggers that give every player a row for every market
+--   create_inventory_for_market_item    item. Source: inventory_rows.sql
+--   clean_market_item                   Trigger that trims new market items. Source:
+--                                       inventory_rows.sql
 --   record_company_history              Daily colony snapshot, scheduled 00:05 UTC. Source:
 --                                       company_history_cron.sql
 --   get_colony_trade                    Trade totals for the Economy tab, owner only. Written

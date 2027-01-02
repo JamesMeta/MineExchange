@@ -266,41 +266,27 @@ class _ColonyBuildingsSectionState extends State<ColonyBuildingsSection>
     return true;
   }
 
-  /// Adds [quantity] of [hut] to the owner's inventory row for it, creating
-  /// the row if they hold none yet.
+  /// Adds [quantity] of [hut] to the owner's inventory.
   Future<bool> _addToInventory(Blockhut hut, int quantity) async {
-    final playerId = await SupabaseHelper.player.getPlayerId();
-    if (playerId == 0) return false;
-
-    final existing = await SupabaseHelper.inventory
-        .getUserInventoryItemByMarketItemId(hut.id, playerId);
-    if (existing != null) {
-      final updated = await SupabaseHelper.inventory.updateInventoryQuantity(
-        existing.id,
-        existing.quantity + quantity,
-      );
-      return updated == true;
-    }
-
-    final inserted = await SupabaseHelper.inventory.forceAddItemToInventory([
-      {'market_item_id': hut.id, 'quantity': quantity},
+    final added = await SupabaseHelper.inventory.forceAddItemToInventory([
+      {'minecraft_tag': hut.minecraftTag, 'quantity': quantity},
     ]);
-    return inserted == true;
+    return added == true;
   }
 
   // ── Data ───────────────────────────────────────────────────────────────────
 
-  /// Loads the catalogue priced for today's economy, and how many of each
+  /// Loads the huts priced for today's economy, and how many of each
   /// hut the owner holds. Fails if the cost multiplier can't be loaded, so
   /// huts are never sold at an out-of-date price.
   Future<_BuildingsData?> _fetchBuildings() async {
     final (blockhuts, inventory, metrics) =
         await (
-          Blockhut.loadCatalog(),
+          SupabaseHelper.inventory.getBlockhuts(),
           SupabaseHelper.inventory.getUserInventory(),
           SupabaseHelper.loan.getEconomyMetrics(),
         ).wait;
-    if (inventory == null || metrics == null) return null;
+    if (blockhuts == null || inventory == null || metrics == null) return null;
 
     return _BuildingsData(
       blockhuts: [

@@ -13,6 +13,7 @@ import 'package:economycraft/classes/colony_rename_result.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/classes/picture_upload_result.dart';
+import 'package:economycraft/screens/colony_management/widgets/buildings/colony_buildings_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/colony_policy_section.dart';
 import 'package:economycraft/screens/colony_management/widgets/policy/tariff_editor_dialog.dart';
 import 'package:economycraft/screens/colony_management/widgets/settings/colony_identity_card.dart';
@@ -62,6 +63,8 @@ void main() {
   var failingTables = <String>{};
   var rows = <String, Object>{};
   var requests = <http.Request>[];
+  // Whether changes to `users` are kept, for tests that spend money
+  var keepsPlayerChanges = false;
 
   http.Response respond(http.Request request) {
     requests.add(request);
@@ -72,6 +75,12 @@ void main() {
         request.url.queryParameters.keys.any(
           (column) => failingTables.contains('$table.$column'),
         );
+    if (keepsPlayerChanges && request.method == 'PATCH' && table == 'users') {
+      rows['users'] = {
+        ...rows['users']! as Map<String, Object?>,
+        ...jsonDecode(request.body) as Map<String, dynamic>,
+      };
+    }
     final Object body =
         isFailing
             ? {'message': 'Server error'}
@@ -130,6 +139,7 @@ void main() {
     failingTables = {};
     rows = {'users': player};
     requests = [];
+    keepsPlayerChanges = false;
   });
 
   final playerQueries = <String, Future<Object?> Function()>{
@@ -415,6 +425,85 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(find.text(noColonies), findsOneWidget);
+    });
+  });
+
+  group('huts', () {
+    const townhall = {
+      'id': 2,
+      'name': 'Townhall',
+      'minecraft_tag': 'minecolonies:blockhuttownhall',
+      'avatar_url': '',
+      'hut_price': 100,
+      'hut_relevance': 5,
+    };
+    final bakery = <String, Object>{
+      ...townhall,
+      'id': 38,
+      'name': 'Bakery',
+      'minecraft_tag': 'minecolonies:blockhutbaker',
+      'hut_relevance': 1,
+    };
+
+    test('only items with a hut price are asked for', () async {
+      rows['valid_market_items'] = [townhall, bakery];
+      final huts = await SupabaseHelper.inventory.getBlockhuts();
+
+      expect(huts?.map((hut) => hut.name), ['Bakery', 'Townhall']);
+      expect(huts?.last.price, 100);
+      expect(huts?.last.relevance, 5);
+      expect(requests.last.url.queryParameters['hut_price'], 'not.is.null');
+
+      failingTables = {'valid_market_items'};
+      expect(await SupabaseHelper.inventory.getBlockhuts(), isNull);
+    });
+
+    Future<void> buyTownhall(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1600, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      keepsPlayerChanges = true;
+      rows = {
+        'users': {...player, 'money': 500},
+        'valid_market_items': [townhall],
+        'economy_metrics': [
+          {'interest_rate': 0.05, 'inflation': 0.01, 'cost_multiplier': 1},
+        ],
+        'add_inventory_items': 1,
+      };
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: ColonyBuildingsSection())),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Townhall'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Buy'));
+      await tester.pumpAndSettle();
+    }
+
+    num? balance() => (rows['users']! as Map)['money'] as num?;
+
+    testWidgets('a bought hut is added by its tag', (tester) async {
+      await buyTownhall(tester);
+
+      final added = requests.singleWhere(
+        (request) => request.url.path.endsWith('/add_inventory_items'),
+      );
+      expect(jsonDecode(added.body), {
+        'p_items': [
+          {'minecraft_tag': 'minecolonies:blockhuttownhall', 'quantity': 1},
+        ],
+      });
+      expect(balance(), 400);
+    });
+
+    testWidgets('a hut that can not be added is refunded', (tester) async {
+      failingTables = {'add_inventory_items'};
+      await buyTownhall(tester);
+
+      expect(find.textContaining('you were not charged'), findsOneWidget);
+      expect(balance(), 500);
     });
   });
 }

@@ -1,3 +1,4 @@
+import 'package:economycraft/classes/blockhut.dart';
 import 'package:economycraft/classes/modals/inventory_item.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
@@ -101,38 +102,31 @@ class SupabaseInventory {
     }
   }
 
-  // This function should only be used during the account setup phase
-  // List<Map<minecraft_tag:String, quantity:Int, market_item_id:Int>> items should be a list of maps with the keys "minecraft_tag" and "quantity"
+  /// Every hut sold in the Buildings tab, sorted by name: the market items
+  /// with a hut price. Null if they could not be loaded.
+  Future<List<Blockhut>?> getBlockhuts() async {
+    try {
+      final response = await _client
+          .from("valid_market_items")
+          .select()
+          .not("hut_price", "is", null);
+
+      return response.map(Blockhut.fromMap).toList()
+        ..sort((a, b) => a.name.compareTo(b.name));
+    } catch (e) {
+      developer.log('Error fetching blockhuts: $e');
+      return null;
+    }
+  }
+
+  /// Adds [items] to the signed-in player's inventory, without charging for
+  /// them: starting loan items and bought huts. Each map needs a
+  /// `minecraft_tag` and a `quantity`. Either all are added or none are.
   Future<bool?> forceAddItemToInventory(
     List<Map<String, dynamic>> items,
   ) async {
     try {
-      final userRowId = await SupabaseHelper.player.getPlayerId();
-
-      final rows = [
-        for (final item in items)
-          {
-            "user_id": userRowId,
-            "quantity": item["quantity"],
-            "market_item_id": item["market_item_id"],
-          },
-      ];
-
-      // Single insert so either every item is added or none are. `.select()`
-      // is required, otherwise Supabase returns null instead of the rows.
-      final response = await _client
-          .from("inventory")
-          .insert(rows)
-          .select('id');
-
-      if (response.length != items.length) {
-        developer.log(
-          'Error adding items to inventory: expected ${items.length}, '
-          'inserted ${response.length}',
-        );
-        return false;
-      }
-
+      await _addInventoryItemsRpc(items: items);
       return true;
     } catch (e) {
       developer.log('Error adding items to inventory: $e');
@@ -297,5 +291,22 @@ class SupabaseInventory {
       developer.log("Error transferring Items from inventory: $e");
       return null;
     }
+  }
+
+  // ── Database functions (RPC) ───────────────────────────────────────────────
+
+  /// Calls `add_inventory_items`, which finds each item by its tag. Throws if
+  /// one is unknown. Returns how many inventory rows changed.
+  Future<int> _addInventoryItemsRpc({
+    required List<Map<String, dynamic>> items,
+  }) async {
+    // TODO: Run schema/functions/inventory_rows.sql in Supabase when this
+    // version is deployed. Until then starting loan items, hut purchases and
+    // the Buildings tab fail.
+    final response = await _client.rpc(
+      'add_inventory_items',
+      params: {'p_items': items},
+    );
+    return response as int;
   }
 }
