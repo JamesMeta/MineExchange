@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 /// Medium block summarising the player's colony: avatar, name, population,
-/// reputation and evaluation.
+/// reputation and GDP.
 class ColonySummaryCard extends StatelessWidget {
   final Future<OwnedColony?> colonyFuture;
   final VoidCallback onRetry;
@@ -80,7 +80,8 @@ class ColonySummaryCard extends StatelessWidget {
         ),
         _ColonyStatRow(
           icon: Icons.paid,
-          label: 'Evaluation',
+          // `evaluation` holds the goods sold over the last 7 days.
+          label: 'GDP (7d)',
           value: _currencyFormat.format(colony.evaluation),
         ),
       ],

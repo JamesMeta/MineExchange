@@ -134,7 +134,6 @@ void main() {
 
   final playerQueries = <String, Future<Object?> Function()>{
     'orders': SupabaseHelper.order.getOrdersUserIsBuyer,
-    'networth_history': SupabaseHelper.home.getNetworthvsTime,
     'inventory': SupabaseHelper.inventory.getUserInventory,
     'loans': SupabaseHelper.loan.getUsersLoans,
   };
@@ -151,6 +150,40 @@ void main() {
       expect(await load(), isNull);
     });
   }
+
+  test('a new player\'s net worth is their current one', () async {
+    rows['users'] = {
+      'id': 7,
+      'money': 500,
+      'loans': [
+        {'principal': 200},
+        {'principal': 0},
+      ],
+    };
+    final ownHistory = await SupabaseHelper.home.getNetworthvsTime();
+    expect(ownHistory?.map((point) => point.price), [300]);
+    final history = await SupabaseHelper.player.getNetworthvsTimeForUserRowId(
+      7,
+    );
+    expect(history.map((point) => point.price), [300]);
+
+    failingTables = {'networth_history'};
+    expect(await SupabaseHelper.home.getNetworthvsTime(), isNull);
+
+    failingTables = {'users'};
+    expect(await SupabaseHelper.home.getNetworthvsTime(), isNull);
+  });
+
+  test('net worth is null without history or a current value', () async {
+    // The player is found, but their loans are missing from the answer.
+    expect(await SupabaseHelper.home.getNetworthvsTime(), isNull);
+
+    rows['networth_history'] = [
+      {'networth': 120, 'created_at': '2026-01-01T00:00:00Z'},
+    ];
+    final history = await SupabaseHelper.home.getNetworthvsTime();
+    expect(history?.map((point) => point.price), [120]);
+  });
 
   test('sales, listings and balance are null when they fail', () async {
     expect(await SupabaseHelper.order.getOrdersUserIsSeller(), isEmpty);

@@ -41,7 +41,7 @@ class EconomyMetricsCard extends StatelessWidget {
                 child: _MetricTile(
                   label: 'Inflation',
                   value: metrics.inflation,
-                  icon: Icons.trending_up,
+                  icon: _inflationIcon(metrics.inflation),
                   colorTheme: AppColorThemes.warning,
                 ),
               ),
@@ -59,6 +59,15 @@ class EconomyMetricsCard extends StatelessWidget {
         },
       ),
     );
+  }
+
+  /// Which way prices are moving.
+  IconData _inflationIcon(double inflation) {
+    return switch (inflation) {
+      > 0 => Icons.trending_up,
+      < 0 => Icons.trending_down,
+      _ => Icons.trending_flat,
+    };
   }
 }
 

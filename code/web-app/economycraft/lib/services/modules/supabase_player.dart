@@ -284,10 +284,6 @@ class SupabasePlayer {
           .not('networth', 'is', null)
           .order('created_at', ascending: false)
           .limit(60);
-      if (response.isEmpty) {
-        developer.log('No net worth history found for user ID: $userRowId');
-        return [];
-      }
       final List<PriceVsTime> networthHistory =
           response.map<PriceVsTime>((entry) {
             return PriceVsTime(

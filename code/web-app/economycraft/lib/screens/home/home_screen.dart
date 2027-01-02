@@ -12,6 +12,7 @@ import 'package:economycraft/screens/home/widgets/loans_summary_card.dart';
 import 'package:economycraft/screens/home/widgets/networth_graph_card.dart';
 import 'package:economycraft/screens/home/widgets/orders_summary_card.dart';
 import 'package:economycraft/screens/home/widgets/player_summary_card.dart';
+import 'package:economycraft/screens/order/widgets/order_details_dialog.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -186,6 +187,7 @@ class _MyHomePageState extends State<MyHomePage>
       emptyMessage: 'You have not placed any orders yet.',
       onViewAll:
           () => context.go('/home/orders?view=${OrderRole.buyer.queryValue}'),
+      onViewOrder: (order) => _showOrderDetails(order, OrderRole.buyer),
     );
     final sales = OrdersSummaryCard(
       title: 'Orders To Fulfil',
@@ -197,6 +199,7 @@ class _MyHomePageState extends State<MyHomePage>
       emptyMessage: 'No one has ordered your products yet.',
       onViewAll:
           () => context.go('/home/orders?view=${OrderRole.seller.queryValue}'),
+      onViewOrder: (order) => _showOrderDetails(order, OrderRole.seller),
     );
 
     if (columns == 1) {
@@ -250,6 +253,13 @@ class _MyHomePageState extends State<MyHomePage>
   }
 
   // ── Actions ───────────────────────────────────────────────────────────────
+
+  void _showOrderDetails(Order order, OrderRole role) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => OrderDetailsDialog(order: order, role: role),
+    );
+  }
 
   void _reloadDashboard() {
     setState(_loadDashboard);

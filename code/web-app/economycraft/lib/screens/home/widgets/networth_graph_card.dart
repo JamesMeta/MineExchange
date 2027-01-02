@@ -117,25 +117,27 @@ class _NetworthGraphCardState extends State<NetworthGraphCard> {
             color: AppColors.textPrimary,
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                isPositive ? Icons.arrow_upward : Icons.arrow_downward,
-                size: 14,
-                color: changeColor,
-              ),
-              Text(
-                '${_currencyFormat.format(change.abs())} '
-                '(${changePercent.abs().toStringAsFixed(2)}%) '
-                '${_selectedRange == _NetworthTimeRange.allTime ? 'all time' : 'past ${_selectedRange.label}'}',
-                style: TextStyle(fontSize: 13, color: changeColor),
-              ),
-            ],
+        // A single point has nothing to compare with.
+        if (data.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isPositive ? Icons.arrow_upward : Icons.arrow_downward,
+                  size: 14,
+                  color: changeColor,
+                ),
+                Text(
+                  '${_currencyFormat.format(change.abs())} '
+                  '(${changePercent.abs().toStringAsFixed(2)}%) '
+                  '${_selectedRange == _NetworthTimeRange.allTime ? 'all time' : 'past ${_selectedRange.label}'}',
+                  style: TextStyle(fontSize: 13, color: changeColor),
+                ),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }
