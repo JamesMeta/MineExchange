@@ -300,7 +300,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save Changes'));
       await tester.pumpAndSettle();
-      expect(find.text('Could not save your changes.'), findsOneWidget);
+      expect(
+        find.textContaining('Could not save your changes'),
+        findsOneWidget,
+      );
       expect(find.text('Edit Listing'), findsOneWidget);
     });
 

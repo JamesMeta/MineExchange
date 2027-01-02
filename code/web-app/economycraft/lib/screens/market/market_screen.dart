@@ -22,10 +22,17 @@ class _MarketData {
   final List<Product> products;
   final Map<int, InventoryItem> inventoryByMarketItemId;
 
+  /// The signed-in player, or 0 if that could not be loaded.
+  final int playerId;
+
   const _MarketData({
     required this.products,
     required this.inventoryByMarketItemId,
+    required this.playerId,
   });
+
+  bool isOwnListing(Product product) =>
+      product.hasOwner && product.player.id == playerId;
 }
 
 class MarketScreen extends StatefulWidget {
@@ -86,16 +93,18 @@ class _MarketScreenState extends State<MarketScreen>
   /// Null if the listings or the player's inventory could not be loaded.
   /// Without the inventory, sellers would be told they own nothing.
   Future<_MarketData?> _fetchMarketData() async {
-    final (products, inventory) =
+    final (products, inventory, playerId) =
         await (
           SupabaseHelper.product.getAllProducts(),
           SupabaseHelper.inventory.getUserInventory(),
+          SupabaseHelper.player.getPlayerId(),
         ).wait;
     if (products == null || inventory == null) return null;
 
     return _MarketData(
       products: products,
       inventoryByMarketItemId: _indexInventoryByMarketItemId(inventory),
+      playerId: playerId,
     );
   }
 
@@ -307,6 +316,15 @@ class _MarketScreenState extends State<MarketScreen>
     });
   }
 
+  void _openListing(Product product, _MarketData marketData) {
+    if (marketData.isOwnListing(product)) {
+      final view = product.isSell ? 'selling' : 'buying';
+      context.go('/home/market/my_listings?view=$view');
+      return;
+    }
+    _openProductDialog(product, marketData.inventoryByMarketItemId);
+  }
+
   void _openProductDialog(
     Product product,
     Map<int, InventoryItem> inventoryByMarketItemId,
@@ -327,11 +345,13 @@ class _MarketScreenState extends State<MarketScreen>
           product: product,
           userBalance: _userBalance,
           userBalanceFuture: _balanceFuture,
+          onOutdated: _refreshData,
         );
       }
       return BuyProductDialogWidget(
         product: product,
         userInventoryItem: inventoryByMarketItemId[product.marketItem.id],
+        onOutdated: _refreshData,
       );
     });
 
@@ -738,22 +758,16 @@ class _MarketScreenState extends State<MarketScreen>
             if (product.isSell) {
               return SellProductListTileWidget(
                 product: product,
-                onTap:
-                    () => _openProductDialog(
-                      product,
-                      marketData.inventoryByMarketItemId,
-                    ),
+                isOwnListing: marketData.isOwnListing(product),
+                onTap: () => _openListing(product, marketData),
               );
             }
             return BuyProductListTileWidget(
               product: product,
               userInventoryItem:
                   marketData.inventoryByMarketItemId[product.marketItem.id],
-              onTap:
-                  () => _openProductDialog(
-                    product,
-                    marketData.inventoryByMarketItemId,
-                  ),
+              isOwnListing: marketData.isOwnListing(product),
+              onTap: () => _openListing(product, marketData),
             );
           },
         );

@@ -114,7 +114,11 @@ final GoRouter _router = GoRouter(
           routes: [
             GoRoute(
               path: 'my_listings',
-              builder: (context, state) => const MyListingsScreen(),
+              builder:
+                  (context, state) => MyListingsScreen(
+                    initialShowSelling:
+                        state.uri.queryParameters['view'] != 'buying',
+                  ),
             ),
           ],
         ),

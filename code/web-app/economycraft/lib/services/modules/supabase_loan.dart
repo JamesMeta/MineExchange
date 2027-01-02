@@ -1,5 +1,7 @@
+import 'package:economycraft/classes/loan_creation_result.dart';
 import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/services/modules/supabase_player.dart';
+import 'package:economycraft/services/rpc_rejection.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:developer' as developer;
@@ -134,8 +136,7 @@ class SupabaseLoan {
   /// Takes out a loan and pays the principal into the player's balance, in one
   /// transaction. The database sets the interest rate, and refuses the loan if
   /// there is no current rate or it is over the player's borrowing limit.
-  /// Returns null if it failed.
-  Future<bool?> createLoan(
+  Future<LoanCreationResult> createLoan(
     double principal,
     int durationWeeks,
     bool fixedRate,
@@ -143,7 +144,7 @@ class SupabaseLoan {
   ) async {
     final user = _client.auth.currentUser;
     if (user == null) {
-      return null;
+      return LoanCreationResult.failed;
     }
     try {
       final loanId = await _createLoanRpc(
@@ -152,10 +153,18 @@ class SupabaseLoan {
         fixedRate: fixedRate,
         autoPay: autoPay,
       );
-      return loanId != null;
+      return loanId == null
+          ? LoanCreationResult.failed
+          : LoanCreationResult.created;
     } catch (e) {
       developer.log('Error creating loan: $e');
-      return null;
+      final rejection = RpcRejection.fromError(e);
+      if (!rejection.isConfirmed) return LoanCreationResult.unconfirmed;
+      return switch (rejection.reason) {
+        'over_limit' => LoanCreationResult.overLimit,
+        'rate_unavailable' => LoanCreationResult.rateUnavailable,
+        _ => LoanCreationResult.failed,
+      };
     }
   }
 
@@ -249,8 +258,6 @@ class SupabaseLoan {
 
   /// Calls `get_max_weekly_payment` for the signed-in player.
   Future<double?> _getMaxWeeklyPaymentRpc() async {
-    // TODO: Rerun schema/functions/create_loan.sql in Supabase, which now
-    // adds get_max_weekly_payment. Until then the New Loan screen can't load.
     final response = await _client.rpc('get_max_weekly_payment');
     return (response as num?)?.toDouble();
   }
@@ -262,6 +269,9 @@ class SupabaseLoan {
     required bool fixedRate,
     required bool autoPay,
   }) async {
+    // TODO: Rerun schema/functions/create_loan.sql in Supabase, which now gives
+    // the reason a loan was refused. Until then players only see a general
+    // message.
     final response = await _client.rpc(
       'create_loan',
       params: {

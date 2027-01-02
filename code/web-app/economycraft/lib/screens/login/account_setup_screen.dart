@@ -1,5 +1,6 @@
 import 'package:economycraft/classes/account_setup_progress.dart';
 import 'package:economycraft/classes/account_setup_status.dart';
+import 'package:economycraft/classes/loan_creation_result.dart';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/owned_colony.dart';
 import 'package:economycraft/classes/server_rules_info.dart';
@@ -370,7 +371,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
         loan.fixedRate,
         startingLoanAutoPay,
       );
-      if (isLoanCreated != true) return false;
+      if (!isLoanCreated) return false;
     }
 
     if (loan.startingItems.isNotEmpty) {
@@ -452,18 +453,19 @@ class _AccountSetupScreenState extends State<AccountSetupScreen>
     return await SupabaseHelper.login.setMinecraftUsername(username);
   }
 
-  Future<bool?> _setStartingLoan(
+  Future<bool> _setStartingLoan(
     double principal,
     int durationWeeks,
     bool fixedRate,
     bool autoPayment,
   ) async {
-    return await SupabaseHelper.loan.createLoan(
+    final result = await SupabaseHelper.loan.createLoan(
       principal,
       durationWeeks,
       fixedRate,
       autoPayment,
     );
+    return result == LoanCreationResult.created;
   }
 
   Future<bool?> _setStartingItems(List<Map<String, dynamic>> items) async {

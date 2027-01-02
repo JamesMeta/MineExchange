@@ -13,6 +13,10 @@
 -- Borrowing limit: the weekly payments on all of a player's loans, including
 -- the new one, can't be more than half their average weekly income after
 -- inflation. Starting loans are exempt, because new players have no income.
+--
+-- Errors the app has its own message for carry a reason in their hint. Keep
+-- these in step with lib/classes/loan_creation_result.dart:
+--   over_limit, rate_unavailable
 
 begin;
 
@@ -185,7 +189,8 @@ begin
   limit 1;
 
   if v_interest_rate is null then
-    raise exception 'The current interest rate is not available';
+    raise exception 'The current interest rate is not available'
+      using hint = 'rate_unavailable';
   end if;
   if coalesce(p_fixed_rate, false) then
     v_interest_rate := v_interest_rate + c_fixed_rate_premium;
@@ -196,7 +201,8 @@ begin
     if public.loan_weekly_payment(v_principal, v_interest_rate, p_duration_weeks)
       > public.loan_payment_room(v_user_id) + 0.01
     then
-      raise exception 'This loan is over your borrowing limit';
+      raise exception 'This loan is over your borrowing limit'
+        using hint = 'over_limit';
     end if;
   else
     -- Account setup: one starting loan. If setup is retried after the loan was

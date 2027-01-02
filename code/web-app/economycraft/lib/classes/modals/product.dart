@@ -29,6 +29,9 @@ class Product {
   /// False when the listing's owner could not be recovered.
   bool get hasOwner => player.id != 0;
 
+  /// Nothing left to buy from it, or to sell to it.
+  bool get isSoldOut => quantity <= 0;
+
   /// An order needs someone to trade with and an item to deliver.
   bool get canBeOrdered => hasOwner && !marketItem.isUnknown;
 

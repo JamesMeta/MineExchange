@@ -13,7 +13,10 @@ import 'package:flutter/material.dart';
 
 /// The player's own buy and sell listings, where they can edit and remove them.
 class MyListingsScreen extends StatefulWidget {
-  const MyListingsScreen({super.key});
+  /// Whether to open on the sell listings or the buy listings.
+  final bool initialShowSelling;
+
+  const MyListingsScreen({super.key, this.initialShowSelling = true});
 
   @override
   State<MyListingsScreen> createState() => _MyListingsScreenState();
@@ -22,11 +25,12 @@ class MyListingsScreen extends StatefulWidget {
 class _MyListingsScreenState extends State<MyListingsScreen>
     with SnackbarService {
   late Future<List<MyListing>?> _listingsFuture;
-  bool _showSelling = true;
+  late bool _showSelling;
 
   @override
   void initState() {
     super.initState();
+    _showSelling = widget.initialShowSelling;
     _listingsFuture = _fetchListings();
   }
 
@@ -45,7 +49,9 @@ class _MyListingsScreenState extends State<MyListingsScreen>
   Future<void> _handleEdit(MyListing listing) async {
     final shouldReload = await showDialog<bool>(
       context: context,
-      builder: (context) => EditListingDialog(listing: listing),
+      builder:
+          (context) =>
+              EditListingDialog(listing: listing, onOutdated: _refresh),
     );
     if (shouldReload == true && mounted) _refresh();
   }

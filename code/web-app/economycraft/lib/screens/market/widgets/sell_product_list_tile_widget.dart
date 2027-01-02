@@ -6,11 +6,13 @@ import 'package:flutter/material.dart';
 class SellProductListTileWidget extends StatelessWidget {
   final Product product;
   final VoidCallback onTap;
+  final bool isOwnListing;
 
   const SellProductListTileWidget({
     super.key,
     required this.product,
     required this.onTap,
+    this.isOwnListing = false,
   });
 
   @override
@@ -23,6 +25,7 @@ class SellProductListTileWidget extends StatelessWidget {
       lightTintColor: MarketTheme.diamondBlueLight,
       darkAccentColor: MarketTheme.diamondBlueDark,
       onTap: onTap,
+      isOwnListing: isOwnListing,
     );
   }
 }

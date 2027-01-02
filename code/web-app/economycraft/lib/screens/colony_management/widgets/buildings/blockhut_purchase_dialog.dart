@@ -132,6 +132,7 @@ class _BlockhutPurchaseDialogState extends State<BlockhutPurchaseDialog> {
       actionIcon: Icons.shopping_cart_checkout,
       isActionEnabled: _canPurchase,
       onCompleteAction: _purchase,
+      errorMessage: _purchaseError,
       bodyChildren: [
         _buildSummary(),
         const SizedBox(height: 16),
@@ -149,13 +150,6 @@ class _BlockhutPurchaseDialogState extends State<BlockhutPurchaseDialog> {
           disabledMessage: _disabledMessage,
           onQuantityChanged: (value) => setState(() => _quantity = value),
         ),
-        if (_purchaseError != null) ...[
-          const SizedBox(height: 12),
-          Text(
-            _purchaseError!,
-            style: const TextStyle(fontSize: 13, color: AppColors.errorRedDark),
-          ),
-        ],
       ],
     );
   }
