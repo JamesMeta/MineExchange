@@ -1,5 +1,4 @@
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
-import 'package:economycraft/classes/owned_colony.dart';
 import 'package:economycraft/common_widgets/confirmation_dialog_widget.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:economycraft/themes/app_colors.dart';
@@ -7,100 +6,121 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 /// One destination in the navigation bar.
-class _NavDestination {
+class _MenuDestination {
   final String title;
   final IconData icon;
   final String route;
 
-  const _NavDestination({
+  const _MenuDestination({
     required this.title,
     required this.icon,
     required this.route,
   });
 }
 
-/// Side navigation for the dashboard, linking to every child route of `/home`.
+/// The player's choice to expand (true) or collapse (false) the menu, shared
+/// by every screen's menu. Null until they choose.
+final ValueNotifier<bool?> menuExpandedChoice = ValueNotifier(null);
+
+/// The menu shown around every screen by `MenuFrame`, linking to the main
+/// child routes of `/home`.
 ///
-/// When [isCollapsible] is true it can shrink to an icon rail; when used inside
-/// a [Drawer] on narrow screens it is always shown expanded.
-class HomeNavigationBar extends StatefulWidget {
-  final Future<OwnedColony?> colonyFuture;
+/// When [isCollapsible] is true it can shrink to an icon rail; inside a
+/// [Drawer] on narrow screens it is always shown expanded.
+class MainMenu extends StatefulWidget {
+  /// The current route, whose destination is highlighted.
+  final String location;
   final bool isCollapsible;
 
-  const HomeNavigationBar({
+  /// Whether to show the icon rail until the player chooses otherwise.
+  final bool startsCollapsed;
+
+  const MainMenu({
     super.key,
-    required this.colonyFuture,
+    required this.location,
     this.isCollapsible = true,
+    this.startsCollapsed = false,
   });
 
   @override
-  State<HomeNavigationBar> createState() => _HomeNavigationBarState();
+  State<MainMenu> createState() => _MainMenuState();
 }
 
-class _HomeNavigationBarState extends State<HomeNavigationBar>
-    with SnackbarService {
+class _MainMenuState extends State<MainMenu> with SnackbarService {
   static const String _dashboardRoute = '/home';
-  static const String _colonyRoute = '/home/colony';
   static const double _expandedWidth = 220;
   static const double _collapsedWidth = 72;
+  static const double _minWidthForLabels = 140;
 
-  static const List<_NavDestination> _destinations = [
-    _NavDestination(
+  static const List<_MenuDestination> _destinations = [
+    _MenuDestination(
       title: 'Dashboard',
       icon: Icons.dashboard,
       route: _dashboardRoute,
     ),
-    _NavDestination(
+    _MenuDestination(
+      title: 'My Colony',
+      icon: Icons.castle,
+      route: '/home/colony',
+    ),
+    _MenuDestination(
       title: 'Market',
       icon: Icons.storefront,
       route: '/home/market',
     ),
-    _NavDestination(
+    _MenuDestination(
       title: 'Orders',
       icon: Icons.receipt_long,
       route: '/home/orders',
     ),
-    _NavDestination(
+    _MenuDestination(
       title: 'Inventory',
       icon: Icons.inventory_2,
       route: '/home/inventory',
     ),
-    _NavDestination(
-      title: 'My Colony',
-      icon: Icons.castle,
-      route: _colonyRoute,
-    ),
-    _NavDestination(
+    _MenuDestination(
       title: 'Illager Loans',
       icon: Icons.local_atm_rounded,
       route: '/home/loans',
     ),
-    _NavDestination(
+    _MenuDestination(
       title: 'Players',
       icon: Icons.groups,
       route: '/home/player_overview',
     ),
-    _NavDestination(
+    _MenuDestination(
       title: 'Profile',
       icon: Icons.person,
       route: '/home/profile',
     ),
-    _NavDestination(
+    _MenuDestination(
       title: 'Server Info',
       icon: Icons.info_outline,
       route: '/home/server_info',
     ),
   ];
 
-  bool _isExpanded = true;
+  bool get _isExpanded =>
+      !widget.isCollapsible ||
+      (menuExpandedChoice.value ?? !widget.startsCollapsed);
 
-  bool get _showLabels => !widget.isCollapsible || _isExpanded;
+  @override
+  void initState() {
+    super.initState();
+    menuExpandedChoice.addListener(_onExpandedChoiceChanged);
+  }
+
+  @override
+  void dispose() {
+    menuExpandedChoice.removeListener(_onExpandedChoiceChanged);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      width: _showLabels ? _expandedWidth : _collapsedWidth,
+      width: _isExpanded ? _expandedWidth : _collapsedWidth,
       decoration: const BoxDecoration(
         color: AppColors.surfaceWhite,
         border: Border(right: BorderSide(color: AppColors.border)),
@@ -112,32 +132,42 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildHeader(),
-          const Divider(height: 1),
-          Expanded(child: _buildDestinationList()),
-          const Divider(height: 1),
-          _buildLogoutItem(),
-          const SizedBox(height: 8),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // While the menu widens, labels wait until there is room for them.
+          final showLabels =
+              _isExpanded && constraints.maxWidth >= _minWidthForLabels;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildHeader(showLabels),
+              const Divider(height: 1),
+              Expanded(child: _buildDestinationList(showLabels)),
+              const Divider(height: 1),
+              _buildLogoutItem(showLabels),
+              const SizedBox(height: 8),
+            ],
+          );
+        },
       ),
     );
   }
 
   // ── Header ────────────────────────────────────────────────────────────────
 
-  Widget _buildHeader() {
+  Widget _buildHeader(bool showLabels) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      padding: EdgeInsets.symmetric(
+        horizontal: showLabels ? 12 : 8,
+        vertical: 14,
+      ),
       child: Row(
         mainAxisAlignment:
-            _showLabels
+            showLabels
                 ? MainAxisAlignment.spaceBetween
                 : MainAxisAlignment.center,
         children: [
-          if (_showLabels)
+          if (showLabels)
             const Flexible(
               child: Text(
                 'MineExchange',
@@ -165,17 +195,17 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
 
   // ── Destinations ──────────────────────────────────────────────────────────
 
-  Widget _buildDestinationList() {
+  Widget _buildDestinationList(bool showLabels) {
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       children:
           _destinations
               .map(
-                (destination) => _NavItem(
+                (destination) => _MenuItem(
                   title: destination.title,
                   icon: destination.icon,
-                  showLabel: _showLabels,
-                  isActive: destination.route == _dashboardRoute,
+                  showLabel: showLabels,
+                  isActive: _isActive(destination),
                   onTap: () => _onDestinationTapped(destination),
                 ),
               )
@@ -183,11 +213,19 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
     );
   }
 
-  Widget _buildLogoutItem() {
-    return _NavItem(
+  /// Pages below a destination, such as a loan's details, highlight it too.
+  bool _isActive(_MenuDestination destination) {
+    final route = destination.route;
+    if (widget.location == route) return true;
+    // Every route is below the dashboard's.
+    return route != _dashboardRoute && widget.location.startsWith('$route/');
+  }
+
+  Widget _buildLogoutItem(bool showLabels) {
+    return _MenuItem(
       title: 'Logout',
       icon: Icons.logout,
-      showLabel: _showLabels,
+      showLabel: showLabels,
       isActive: false,
       colorTheme: AppColorThemes.error,
       onTap: _onLogoutTapped,
@@ -196,35 +234,17 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
+  void _onExpandedChoiceChanged() => setState(() {});
+
   void _toggleExpanded() {
-    setState(() {
-      _isExpanded = !_isExpanded;
-    });
+    menuExpandedChoice.value = !_isExpanded;
   }
 
-  Future<void> _onDestinationTapped(_NavDestination destination) async {
-    if (destination.route != _colonyRoute) {
-      context.go(destination.route);
-      return;
-    }
-
-    // The colony route needs the player's colony passed as `extra`.
-    final owned = await widget.colonyFuture;
-    if (!mounted) return;
-
-    if (owned == null) {
-      showErrorSnackbar(
-        context,
-        'Could not load your colony. Refresh the dashboard and try again.',
-      );
-      return;
-    }
-    final colony = owned.colony;
-    if (colony == null) {
-      showInfoSnackbar(context, 'You do not own a colony yet.');
-      return;
-    }
-    context.go(_colonyRoute, extra: colony);
+  void _onDestinationTapped(_MenuDestination destination) {
+    // This screen may stay loaded under the next one, so it would still have
+    // its drawer open when the player returns. Does nothing without a drawer.
+    Scaffold.of(context).closeDrawer();
+    context.go(destination.route);
   }
 
   Future<void> _onLogoutTapped() async {
@@ -252,7 +272,7 @@ class _HomeNavigationBarState extends State<HomeNavigationBar>
 }
 
 /// A single tappable row in the navigation bar.
-class _NavItem extends StatelessWidget {
+class _MenuItem extends StatelessWidget {
   final String title;
   final IconData icon;
   final bool showLabel;
@@ -260,7 +280,7 @@ class _NavItem extends StatelessWidget {
   final AppColorTheme colorTheme;
   final VoidCallback onTap;
 
-  const _NavItem({
+  const _MenuItem({
     required this.title,
     required this.icon,
     required this.showLabel,

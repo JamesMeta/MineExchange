@@ -1,6 +1,7 @@
 import 'package:economycraft/classes/mixins/reload_on_return.dart';
 import 'package:economycraft/classes/modals/company.dart';
 import 'package:economycraft/classes/modals/loan.dart';
+import 'package:economycraft/common_widgets/menu_frame.dart';
 import 'package:economycraft/screens/inventory/view_inventory_screen.dart';
 import 'package:economycraft/screens/loan/create/create_loan_screen.dart';
 import 'package:economycraft/screens/loan/loan_screen.dart';
@@ -41,95 +42,99 @@ Future<void> main() async {
   runApp(MyApp());
 }
 
+/// A page for a `/home` route: [screen] with the main menu around it. It opens
+/// without an animation, so the menu stays still when moving between screens.
+Page<void> _menuPage(GoRouterState state, Widget screen) {
+  return NoTransitionPage<void>(
+    key: state.pageKey,
+    child: MenuFrame(location: state.matchedLocation, child: screen),
+  );
+}
+
 final GoRouter _router = GoRouter(
   observers: [appRouteObserver],
   routes: <RouteBase>[
     GoRoute(path: '/', redirect: (_, __) => '/home'),
     GoRoute(
       path: '/home',
-      builder: (BuildContext context, GoRouterState state) {
-        return const MyHomePage();
-      },
+      pageBuilder: (_, state) => _menuPage(state, const MyHomePage()),
       routes: [
         GoRoute(
           path: 'colony',
-          builder: (BuildContext context, GoRouterState state) {
+          pageBuilder: (_, state) {
             final colony = state.extra;
-            return ColonyManagementScreen(
-              initialColony: colony is Company ? colony : null,
+            return _menuPage(
+              state,
+              ColonyManagementScreen(
+                initialColony: colony is Company ? colony : null,
+              ),
             );
           },
         ),
         GoRoute(
           path: 'player_overview',
-          builder: (BuildContext context, GoRouterState state) {
-            return const PlayerOverviewScreen();
-          },
+          pageBuilder:
+              (_, state) => _menuPage(state, const PlayerOverviewScreen()),
         ),
         GoRoute(
           path: 'loans',
-          builder: (BuildContext context, GoRouterState state) {
-            return const LoanScreen();
-          },
+          pageBuilder: (_, state) => _menuPage(state, const LoanScreen()),
           routes: [
             GoRoute(
               path: 'view',
-              builder: (context, state) {
-                final extra = state.extra;
-
-                if (extra is Loan) {
-                  return ViewLoanScreen(loan: extra);
-                } else {
-                  return ViewLoanScreen(loan: null);
-                }
+              pageBuilder: (_, state) {
+                final loan = state.extra;
+                return _menuPage(
+                  state,
+                  ViewLoanScreen(loan: loan is Loan ? loan : null),
+                );
               },
             ),
             GoRoute(
               path: 'create',
-              builder: (context, state) => const CreateLoanScreen(),
+              pageBuilder:
+                  (_, state) => _menuPage(state, const CreateLoanScreen()),
             ),
           ],
         ),
         GoRoute(
           path: 'inventory',
-          builder: (BuildContext context, GoRouterState state) {
-            return const ViewInventoryScreen();
-          },
+          pageBuilder:
+              (_, state) => _menuPage(state, const ViewInventoryScreen()),
         ),
         GoRoute(
           path: 'orders',
-          builder: (BuildContext context, GoRouterState state) {
-            return OrderSelectionScreen(
-              initialRole: OrderRole.fromQueryValue(
-                state.uri.queryParameters['view'],
+          pageBuilder: (_, state) {
+            return _menuPage(
+              state,
+              OrderSelectionScreen(
+                initialRole: OrderRole.fromQueryValue(
+                  state.uri.queryParameters['view'],
+                ),
               ),
             );
           },
         ),
         GoRoute(
           path: 'market',
-          builder: (BuildContext context, GoRouterState state) {
-            return const MarketScreen();
-          },
+          pageBuilder: (_, state) => _menuPage(state, const MarketScreen()),
           routes: [
             GoRoute(
               path: 'my_listings',
-              builder: (context, state) => const MyListingsScreen(),
+              pageBuilder:
+                  (_, state) => _menuPage(state, const MyListingsScreen()),
             ),
           ],
         ),
 
         GoRoute(
           path: 'profile',
-          builder: (BuildContext context, GoRouterState state) {
-            return const PlayerProfileScreen();
-          },
+          pageBuilder:
+              (_, state) => _menuPage(state, const PlayerProfileScreen()),
         ),
         GoRoute(
           path: 'server_info',
-          builder: (BuildContext context, GoRouterState state) {
-            return const ServerInfoScreen();
-          },
+          pageBuilder: (_, state) => _menuPage(state, const ServerInfoScreen()),
         ),
       ],
       redirect: (context, state) async {

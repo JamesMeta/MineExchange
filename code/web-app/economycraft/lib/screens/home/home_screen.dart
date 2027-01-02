@@ -4,9 +4,10 @@ import 'package:economycraft/classes/modals/loan.dart';
 import 'package:economycraft/classes/modals/order.dart';
 import 'package:economycraft/classes/owned_colony.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
+import 'package:economycraft/common_widgets/app_bar_leading.dart';
+import 'package:economycraft/common_widgets/menu_frame.dart';
 import 'package:economycraft/screens/home/widgets/colony_summary_card.dart';
 import 'package:economycraft/screens/home/widgets/economy_metrics_card.dart';
-import 'package:economycraft/screens/home/widgets/home_navigation_bar.dart';
 import 'package:economycraft/screens/home/widgets/loans_summary_card.dart';
 import 'package:economycraft/screens/home/widgets/networth_graph_card.dart';
 import 'package:economycraft/screens/home/widgets/orders_summary_card.dart';
@@ -16,8 +17,8 @@ import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// The dashboard: a side navigation bar to every `/home` sub-route and a grid
-/// of blocks with quick insights from each part of the app.
+/// The dashboard: a grid of blocks with quick insights from each part of the
+/// app.
 class MyHomePage extends StatefulWidget {
   const MyHomePage({super.key});
 
@@ -27,9 +28,6 @@ class MyHomePage extends StatefulWidget {
 
 class _MyHomePageState extends State<MyHomePage>
     with ReloadOnReturn<MyHomePage> {
-  /// Below this width the navigation bar moves into a drawer.
-  static const double _sideNavBreakpoint = 900;
-
   /// Content widths at which the grid switches from 1 → 2 → 3 columns.
   static const double _twoColumnBreakpoint = 700;
   static const double _threeColumnBreakpoint = 1100;
@@ -57,40 +55,20 @@ class _MyHomePageState extends State<MyHomePage>
 
   @override
   Widget build(BuildContext context) {
-    final useSideNav = MediaQuery.sizeOf(context).width >= _sideNavBreakpoint;
+    final openMenu = MenuFrame.openMenuOf(context);
 
     return Scaffold(
-      appBar: useSideNav ? null : _buildCompactAppBar(),
-      drawer:
-          useSideNav
-              ? null
-              : Drawer(
-                child: SafeArea(
-                  child: HomeNavigationBar(
-                    colonyFuture: _colonyFuture,
-                    isCollapsible: false,
-                  ),
-                ),
-              ),
-      body: Stack(
-        children: [
-          _buildBackground(),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (useSideNav) HomeNavigationBar(colonyFuture: _colonyFuture),
-              Expanded(child: _buildDashboard()),
-            ],
-          ),
-        ],
-      ),
+      appBar: openMenu == null ? null : _buildCompactAppBar(openMenu),
+      body: Stack(children: [_buildBackground(), _buildDashboard()]),
     );
   }
 
   // ── Layout ────────────────────────────────────────────────────────────────
 
-  AppBar _buildCompactAppBar() {
+  /// Only shown when it is needed for the menu button.
+  AppBar _buildCompactAppBar(VoidCallback openMenu) {
     return AppBar(
+      leading: MenuButton(onPressed: openMenu),
       backgroundColor: AppColors.diamondBlueLight,
       title: const Text('MineExchange'),
       centerTitle: true,
