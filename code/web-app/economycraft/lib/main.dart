@@ -122,7 +122,13 @@ final GoRouter _router = GoRouter(
             GoRoute(
               path: 'my_listings',
               pageBuilder:
-                  (_, state) => _menuPage(state, const MyListingsScreen()),
+                  (_, state) => _menuPage(
+                    state,
+                    MyListingsScreen(
+                      initialShowSelling:
+                          state.uri.queryParameters['view'] != 'buying',
+                    ),
+                  ),
             ),
           ],
         ),

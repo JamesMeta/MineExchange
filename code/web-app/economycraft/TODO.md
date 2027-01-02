@@ -56,6 +56,7 @@ Until this is done, no tax is charged and orders don't record a colony, so the E
 - [x] James: check players who already took a starting loan, with the query at the end of `inventory_rows.sql`
 - [x] James: rerun `schema/functions/atomic_actions.sql` and then `schema/functions/order_payments.sql` in Supabase before deploying My Listings. Buying and selling fail until then
 - [ ] James: check in Supabase that players can't change `market_item_id` on `orders`, and can only update and delete their own `products`
+- [x] James: rerun `schema/functions/order_payments.sql` and `schema/functions/create_loan.sql` in Supabase. Until then players only see a general message when an order or loan is refused
 - [ ] James: upload a picture for Mystical Site, which uses the Mine's
 - [ ] Building huts: set real prices and relevance (`hut_price` and `hut_relevance` in `valid_market_items`)
 

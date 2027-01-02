@@ -23,11 +23,15 @@ class SellProductDialogWidget extends StatefulWidget {
   /// The latest balance. Resolves to null if it could not be loaded.
   final Future<double?> userBalanceFuture;
 
+  /// Called when an order shows that the market's data is out of date.
+  final VoidCallback onOutdated;
+
   const SellProductDialogWidget({
     super.key,
     required this.product,
     required this.userBalance,
     required this.userBalanceFuture,
+    required this.onOutdated,
   });
 
   @override
@@ -43,6 +47,11 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget>
   late int _selectedQuantity;
   OrderTaxRates? _taxRates;
   bool _taxRatesFailed = false;
+  String? _orderError;
+
+  /// The listing is no longer as shown here, so ordering again can't work or
+  /// isn't safe.
+  bool _isOutdated = false;
 
   /// What [quantity] items cost with taxes, or without them until the rates
   /// have loaded.
@@ -82,7 +91,7 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget>
     super.initState();
     _userBalance = widget.userBalance;
     _selectedQuantity = _maxBuyQuantity > 0 ? 1 : 0;
-    _syncBalance();
+    _syncBalance(widget.userBalanceFuture);
     _loadTaxRates();
   }
 
@@ -107,8 +116,8 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget>
         maxQty <= 0 ? 0 : _selectedQuantity.clamp(1, maxQty).toInt();
   }
 
-  Future<void> _syncBalance() async {
-    final latestBalance = await widget.userBalanceFuture;
+  Future<void> _syncBalance(Future<double?> balance) async {
+    final latestBalance = await balance;
     if (!mounted) return;
     setState(() {
       _userBalance = latestBalance;
@@ -129,36 +138,51 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget>
     return 'Your balance is too low to purchase 1 of this item.';
   }
 
-  /// Buys the selected quantity. If the purchase is refused the dialog stays
-  /// open so the player can try again. Otherwise it closes and the market
-  /// reloads.
+  /// Buys the selected quantity. Closes the dialog on success; otherwise it
+  /// stays open and says why.
   Future<void> _completeSellOrder() async {
+    setState(() => _orderError = null);
+
     final result = await _purchaseProduct();
     if (!mounted) return;
 
-    switch (result) {
-      case OrderPlacementResult.placed:
-        showSuccessSnackbar(context, 'Order Placed Successfully!');
-      case OrderPlacementResult.priceChanged:
-        showWarningSnackbar(
-          context,
-          'The price of this listing just changed, so you were not charged. '
-          'Open it again to see the new price.',
-          duration: const Duration(seconds: 6),
-        );
-      case OrderPlacementResult.failed:
-        showErrorSnackbar(context, 'Purchase failed. Please try again.');
-        return;
-      case OrderPlacementResult.unconfirmed:
-        showErrorSnackbar(
-          context,
-          'We could not confirm the purchase. Check your purchases on the '
-          'Orders screen before trying again.',
-          duration: const Duration(seconds: 8),
-        );
+    if (result == OrderPlacementResult.placed) {
+      showSuccessSnackbar(context, 'Order Placed Successfully!');
+      context.pop(true);
+      return;
     }
-    context.pop(true);
+
+    setState(() {
+      _orderError = _errorMessage(result);
+      _isOutdated = result.blocksRetry;
+    });
+    if (result.needsReload) widget.onOutdated();
+    if (result == OrderPlacementResult.insufficientFunds) {
+      await _syncBalance(_fetchBalance());
+    }
   }
+
+  String? _errorMessage(OrderPlacementResult result) => switch (result) {
+    OrderPlacementResult.placed => null,
+    OrderPlacementResult.ownListing =>
+      'This is your own listing, so you can\'t buy from it.',
+    OrderPlacementResult.listingRemoved =>
+      'The seller has removed this listing. You were not charged.',
+    OrderPlacementResult.priceChanged =>
+      'The price has changed and you were not charged. Close this window and '
+          'open the listing again to see the new price.',
+    OrderPlacementResult.notEnoughLeft =>
+      'There are no longer this many left and you were not charged. Close this '
+          'window and open the listing again to see how many there are.',
+    OrderPlacementResult.insufficientFunds =>
+      'You don\'t have enough money for this order. You were not charged.',
+    OrderPlacementResult.failed =>
+      'The purchase did not go through and you were not charged. Please try '
+          'again.',
+    OrderPlacementResult.unconfirmed =>
+      'We could not confirm the purchase. Check your purchases on the Orders '
+          'screen before trying again.',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -172,8 +196,13 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget>
       darkAccentColor: MarketTheme.diamondBlueDark,
       actionLabel: 'Buy Item',
       actionIcon: Icons.shopping_cart_checkout,
-      isActionEnabled: maxQty > 0 && _userBalance != null && _taxRates != null,
+      isActionEnabled:
+          maxQty > 0 &&
+          _userBalance != null &&
+          _taxRates != null &&
+          !_isOutdated,
       onCompleteAction: _completeSellOrder,
+      errorMessage: _orderError,
       bodyChildren: [
         MarketDialogProductSummary(
           product: widget.product,
@@ -298,6 +327,8 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget>
       ),
     );
   }
+
+  Future<double?> _fetchBalance() => SupabaseHelper.player.getUserBalance();
 
   Future<OrderPlacementResult> _purchaseProduct() {
     return SupabaseHelper.order.placeOrder(

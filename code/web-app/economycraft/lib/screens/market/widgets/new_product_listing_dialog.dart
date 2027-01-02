@@ -1,11 +1,14 @@
 import 'package:economycraft/classes/listing_details_controller.dart';
+import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
+import 'package:economycraft/common_widgets/inline_error_message.dart';
 import 'package:economycraft/screens/market/widgets/listing_details_fields.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
 class _MarketItemInsights {
@@ -38,7 +41,8 @@ class NewProductListingDialog extends StatefulWidget {
       _NewProductListingDialogState();
 }
 
-class _NewProductListingDialogState extends State<NewProductListingDialog> {
+class _NewProductListingDialogState extends State<NewProductListingDialog>
+    with SnackbarService {
   final TextEditingController _itemSearchController = TextEditingController();
   final ListingDetailsController _details = ListingDetailsController();
 
@@ -52,6 +56,7 @@ class _NewProductListingDialogState extends State<NewProductListingDialog> {
   bool _isSubmitting = false;
 
   String? _marketItemError;
+  String? _submitError;
 
   Color get _activePrimary => MarketTheme.primary(_isSell);
   Color get _activeLight => MarketTheme.light(_isSell);
@@ -160,53 +165,33 @@ class _NewProductListingDialogState extends State<NewProductListingDialog> {
     final price = _details.price!;
     final quantity = _details.quantity!;
 
-    setState(() => _isSubmitting = true);
+    setState(() {
+      _isSubmitting = true;
+      _submitError = null;
+    });
 
-    try {
-      final success = await _createNewProductListing(
-        name,
-        description,
-        price,
-        quantity,
-        selectedItem.id,
-        _isSell,
+    final isCreated = await _createNewProductListing(
+      name,
+      description,
+      price,
+      quantity,
+      selectedItem.id,
+      _isSell,
+    );
+    if (!mounted) return;
+
+    if (isCreated) {
+      showSuccessSnackbar(
+        context,
+        'Created ${_isSell ? 'sell' : 'buy'} listing for "$name"!',
       );
-
-      if (!mounted) return;
-
-      if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _isSell
-                  ? 'Created sell listing for "$name"!'
-                  : 'Created buy listing for "$name"!',
-            ),
-            backgroundColor: _activeDark,
-          ),
-        );
-        Navigator.of(context).pop(true);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to create listing. Please try again.'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error creating listing: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
+      context.pop(true);
+      return;
     }
+    setState(() {
+      _isSubmitting = false;
+      _submitError = 'Could not create the listing. Please try again.';
+    });
   }
 
   Future<bool> _createNewProductListing(
@@ -261,6 +246,11 @@ class _NewProductListingDialogState extends State<NewProductListingDialog> {
                   ),
                 ),
               ),
+              if (_submitError != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                  child: InlineErrorMessage(message: _submitError!),
+                ),
               _buildFooter(context),
             ],
           ),

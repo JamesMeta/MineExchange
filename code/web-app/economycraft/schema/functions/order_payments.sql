@@ -50,9 +50,13 @@ drop function if exists public.set_order_trade_details();
 -- player. Players are always identified by their login.
 --
 -- p_expected_price is the price of one item the player was shown. If the
--- listing has a different price by now, nothing is ordered and the error's hint
--- is price_changed (see lib/classes/order_placement_result.dart). Left out, the
--- price is not checked.
+-- listing has a different price by now, nothing is ordered. Left out, the price
+-- is not checked.
+--
+-- Errors the app has its own message for carry a reason in their hint. Keep
+-- these in step with lib/classes/order_placement_result.dart:
+--   own_listing, listing_removed, price_changed, not_enough_left,
+--   insufficient_funds
 --
 -- Returns the new order's id.
 
@@ -115,13 +119,15 @@ begin
   for update;
 
   if not found then
-    raise exception 'Listing % does not exist', p_product_id;
+    raise exception 'Listing % does not exist', p_product_id
+      using hint = 'listing_removed';
   end if;
   if v_product.user_id is null then
     raise exception 'Listing % has no owner', p_product_id;
   end if;
   if v_product.user_id = v_actor_id then
-    raise exception 'You cannot order from your own listing';
+    raise exception 'You cannot order from your own listing'
+      using hint = 'own_listing';
   end if;
   if p_expected_price is not null
     and v_product.price is distinct from p_expected_price
@@ -131,7 +137,8 @@ begin
       using hint = 'price_changed';
   end if;
   if v_product.quantity < p_quantity then
-    raise exception 'Only % left on this listing', v_product.quantity;
+    raise exception 'Only % left on this listing', v_product.quantity
+      using hint = 'not_enough_left';
   end if;
   if v_product.price < 0 or v_product.price = 'NaN'::double precision then
     raise exception 'Listing % has an invalid price', p_product_id;
@@ -199,7 +206,8 @@ begin
 
   if v_buyer_money < v_payment + v_sales_tax + v_tariff_tax then
     raise exception 'The buyer cannot afford this order (% needed)',
-      v_payment + v_sales_tax + v_tariff_tax;
+      v_payment + v_sales_tax + v_tariff_tax
+      using hint = 'insufficient_funds';
   end if;
 
   -- Move the money. Separate updates, because one player can have several

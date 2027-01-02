@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
+import 'package:economycraft/common_widgets/inline_error_message.dart';
 import 'package:economycraft/common_widgets/linegraph_1_widget.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
@@ -177,6 +178,22 @@ class MarketTagBadge extends StatelessWidget {
   }
 }
 
+/// Marks a listing that has nothing left to buy or sell.
+class MarketSoldOutBadge extends StatelessWidget {
+  final bool isSell;
+
+  const MarketSoldOutBadge({super.key, required this.isSell});
+
+  @override
+  Widget build(BuildContext context) {
+    return MarketTagBadge(
+      tag: isSell ? 'Sold out' : 'Fulfilled',
+      backgroundColor: MarketTheme.warningAmberLight,
+      textColor: MarketTheme.warningAmber,
+    );
+  }
+}
+
 /// Small player avatar + name chip used on tiles and dialogs.
 class MarketPlayerChip extends StatelessWidget {
   final String roleLabel;
@@ -246,6 +263,9 @@ class MarketProductListTileShell extends StatelessWidget {
   final VoidCallback onTap;
   final Widget? extraBadge;
 
+  /// Whether the listing was posted by the player looking at it.
+  final bool isOwnListing;
+
   const MarketProductListTileShell({
     super.key,
     required this.product,
@@ -256,6 +276,7 @@ class MarketProductListTileShell extends StatelessWidget {
     required this.darkAccentColor,
     required this.onTap,
     this.extraBadge,
+    this.isOwnListing = false,
   });
 
   @override
@@ -285,15 +306,17 @@ class MarketProductListTileShell extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                MarketProductAvatar(
-                  imageUrl: product.marketItem.avatarUrl,
-                  backgroundColor: lightTintColor,
-                  size: 64,
+                _fadeIfSoldOut(
+                  MarketProductAvatar(
+                    imageUrl: product.marketItem.avatarUrl,
+                    backgroundColor: lightTintColor,
+                    size: 64,
+                  ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(child: _buildMiddleDetails()),
                 const SizedBox(width: 16),
-                _buildTrailingSummary(),
+                _fadeIfSoldOut(_buildTrailingSummary()),
               ],
             ),
           ),
@@ -301,6 +324,9 @@ class MarketProductListTileShell extends StatelessWidget {
       ),
     );
   }
+
+  Widget _fadeIfSoldOut(Widget child) =>
+      product.isSoldOut ? Opacity(opacity: 0.45, child: child) : child;
 
   Widget _buildMiddleDetails() {
     return Column(
@@ -313,12 +339,20 @@ class MarketProductListTileShell extends StatelessWidget {
           children: [
             Text(
               product.name,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: MarketTheme.textDark,
+                color:
+                    product.isSoldOut ? Colors.grey[600] : MarketTheme.textDark,
               ),
             ),
+            if (isOwnListing)
+              MarketTagBadge(
+                tag: 'Your listing',
+                backgroundColor: darkAccentColor,
+                textColor: Colors.white,
+              ),
+            if (product.isSoldOut) MarketSoldOutBadge(isSell: product.isSell),
             if (product.marketItem.minecraftTag.isNotEmpty)
               MarketTagBadge(
                 tag: product.marketItem.minecraftTag,
@@ -834,6 +868,10 @@ class MarketDialogFrame extends StatefulWidget {
   final bool isActionEnabled;
   final Future<void> Function() onCompleteAction;
 
+  /// Why the action failed. Shown above the buttons, so it is never scrolled
+  /// out of view.
+  final String? errorMessage;
+
   const MarketDialogFrame({
     super.key,
     required this.title,
@@ -846,6 +884,7 @@ class MarketDialogFrame extends StatefulWidget {
     required this.actionIcon,
     this.isActionEnabled = true,
     required this.onCompleteAction,
+    this.errorMessage,
   });
 
   @override
@@ -889,6 +928,11 @@ class _MarketDialogFrameState extends State<MarketDialogFrame> {
                   ),
                 ),
               ),
+              if (widget.errorMessage != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                  child: InlineErrorMessage(message: widget.errorMessage!),
+                ),
               _buildFooter(context),
             ],
           ),

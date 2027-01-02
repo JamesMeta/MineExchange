@@ -9,12 +9,14 @@ class BuyProductListTileWidget extends StatelessWidget {
   final Product product;
   final InventoryItem? userInventoryItem;
   final VoidCallback onTap;
+  final bool isOwnListing;
 
   const BuyProductListTileWidget({
     super.key,
     required this.product,
     required this.userInventoryItem,
     required this.onTap,
+    this.isOwnListing = false,
   });
 
   @override
@@ -27,7 +29,12 @@ class BuyProductListTileWidget extends StatelessWidget {
       lightTintColor: MarketTheme.emeraldGreenLight,
       darkAccentColor: MarketTheme.emeraldGreenDark,
       onTap: onTap,
-      extraBadge: _buildInventoryFulfillmentBadge(),
+      isOwnListing: isOwnListing,
+      // Only useful when the player can sell to this listing
+      extraBadge:
+          isOwnListing || product.isSoldOut
+              ? null
+              : _buildInventoryFulfillmentBadge(),
     );
   }
 

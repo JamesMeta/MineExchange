@@ -9,12 +9,18 @@ import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// Edits one of the player's own listings. Closes with true when the listings
-/// should be loaded again.
+/// Edits one of the player's own listings. Closes with true once it is saved.
 class EditListingDialog extends StatefulWidget {
   final MyListing listing;
 
-  const EditListingDialog({super.key, required this.listing});
+  /// Called when saving shows that [listing] is out of date.
+  final VoidCallback onOutdated;
+
+  const EditListingDialog({
+    super.key,
+    required this.listing,
+    required this.onOutdated,
+  });
 
   @override
   State<EditListingDialog> createState() => _EditListingDialogState();
@@ -24,6 +30,8 @@ class _EditListingDialogState extends State<EditListingDialog>
     with SnackbarService {
   late final ListingDetailsController _details;
   bool _isSaving = false;
+  bool _isOutdated = false;
+  String? _saveError;
 
   @override
   void initState() {
@@ -54,28 +62,30 @@ class _EditListingDialogState extends State<EditListingDialog>
     setState(() {
       isValid = _details.validate();
       _isSaving = isValid;
+      _saveError = null;
     });
     if (!isValid) return;
 
     final result = await _updateListing();
     if (!mounted) return;
-    setState(() => _isSaving = false);
 
-    switch (result) {
-      case ListingUpdateResult.saved:
-        showSuccessSnackbar(context, 'Listing updated.');
-      case ListingUpdateResult.listingChanged:
-        showWarningSnackbar(
-          context,
-          'Someone ordered from this listing or it changed while you were '
-          'editing, so nothing was saved. Check it and try again.',
-          duration: const Duration(seconds: 6),
-        );
-      case ListingUpdateResult.failed:
-        showErrorSnackbar(context, 'Could not save your changes.');
-        return;
+    if (result == ListingUpdateResult.saved) {
+      showSuccessSnackbar(context, 'Listing updated.');
+      context.pop(true);
+      return;
     }
-    context.pop(true);
+
+    setState(() {
+      _isSaving = false;
+      _isOutdated = result == ListingUpdateResult.listingChanged;
+      _saveError =
+          _isOutdated
+              ? 'Someone ordered from this listing or it changed while you '
+                  'were editing, so nothing was saved. Close this window and '
+                  'edit it again.'
+              : 'Could not save your changes. Please try again.';
+    });
+    if (_isOutdated) widget.onOutdated();
   }
 
   @override
@@ -95,6 +105,8 @@ class _EditListingDialogState extends State<EditListingDialog>
       actionLabel: 'Save Changes',
       actionIcon: Icons.save_outlined,
       onCompleteAction: _handleSave,
+      isActionEnabled: !_isOutdated,
+      errorMessage: _saveError,
       bodyChildren: [
         ListingDetailsFields(
           controller: _details,

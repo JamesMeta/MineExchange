@@ -10,8 +10,6 @@ class MyListing {
 
   const MyListing({required this.product, required this.openOrderQuantity});
 
-  bool get hasNoneLeft => product.quantity <= 0;
-
   factory MyListing.fromMap(Map<String, dynamic> map) {
     final openOrders = map['open_orders'] as List? ?? const [];
     return MyListing(
