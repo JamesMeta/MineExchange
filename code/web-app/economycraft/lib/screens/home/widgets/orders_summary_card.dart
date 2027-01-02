@@ -1,6 +1,7 @@
 import 'package:economycraft/classes/modals/order.dart';
 import 'package:economycraft/classes/order_role.dart';
 import 'package:economycraft/classes/order_status.dart';
+import 'package:economycraft/classes/orders_needing_attention.dart';
 import 'package:economycraft/common_widgets/dashboard_card.dart';
 import 'package:economycraft/common_widgets/future_content.dart';
 import 'package:economycraft/common_widgets/load_error_message.dart';
@@ -10,7 +11,7 @@ import 'package:economycraft/themes/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-/// Block summarising a list of orders by status, followed by the most recent
+/// Block summarising a list of orders by status, followed by the most urgent
 /// orders that still need attention. Used for both purchases and sales.
 class OrdersSummaryCard extends StatelessWidget {
   final String title;
@@ -23,6 +24,7 @@ class OrdersSummaryCard extends StatelessWidget {
   final String emptyMessage;
   final VoidCallback onRetry;
   final VoidCallback onViewAll;
+  final ValueChanged<Order> onViewOrder;
 
   /// Theme for the overdue tag. Sellers see the strong error theme because an
   /// overdue order is on them; buyers get a softer one since it's informational.
@@ -37,11 +39,12 @@ class OrdersSummaryCard extends StatelessWidget {
     required this.emptyMessage,
     required this.onRetry,
     required this.onViewAll,
+    required this.onViewOrder,
     this.colorTheme = AppColorThemes.diamond,
     this.overdueColorTheme = AppColorThemes.error,
   });
 
-  static const int _maxRecentOrders = 4;
+  static const int _maxUrgentOrders = 4;
 
   @override
   Widget build(BuildContext context) {
@@ -72,11 +75,8 @@ class OrdersSummaryCard extends StatelessWidget {
     }
 
     final statusCounts = _countByStatus(orders);
-    final recentActiveOrders =
-        orders
-            .where((order) => OrderStatus.fromOrder(order).isActive)
-            .take(_maxRecentOrders)
-            .toList();
+    final urgentOrders =
+        orders.needingAttention(role).take(_maxUrgentOrders).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,19 +96,23 @@ class OrdersSummaryCard extends StatelessWidget {
                   .toList(),
         ),
         const SizedBox(height: 12),
-        if (recentActiveOrders.isEmpty)
-          const DashboardEmptyState(
+        if (urgentOrders.isEmpty)
+          DashboardEmptyState(
             icon: Icons.check_circle_outline,
-            message: 'All caught up — no open orders.',
+            message:
+                role == OrderRole.buyer
+                    ? 'All caught up — no open orders.'
+                    : 'All caught up — nothing to deliver.',
           )
         else
-          ...recentActiveOrders.map((order) {
+          ...urgentOrders.map((order) {
             final status = OrderStatus.fromOrder(order);
             return _OrderRow(
               order: order,
               role: role,
               status: status,
               statusTheme: _colorThemeForStatus(status),
+              onTap: () => onViewOrder(order),
             );
           }),
       ],
@@ -174,12 +178,14 @@ class _OrderRow extends StatelessWidget {
   final OrderRole role;
   final OrderStatus status;
   final AppColorTheme statusTheme;
+  final VoidCallback onTap;
 
   const _OrderRow({
     required this.order,
     required this.role,
     required this.status,
     required this.statusTheme,
+    required this.onTap,
   });
 
   static final _currencyFormat = NumberFormat.currency(
@@ -197,61 +203,75 @@ class _OrderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(10);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: AppColors.surfaceLight,
+        shape: RoundedRectangleBorder(
+          borderRadius: borderRadius,
+          side: const BorderSide(color: AppColors.borderSubtle),
+        ),
+        child: InkWell(
+          borderRadius: borderRadius,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: _buildContent(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContent() {
     final theme = statusTheme;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceLight,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${order.quantity}× ${order.marketItem.name}',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                  overflow: TextOverflow.ellipsis,
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${order.quantity}× ${order.marketItem.name}',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '$_amountText'
-                  ' · due ${_dateFormat.format(order.orderTimeout.toLocal())}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: theme.light,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              status.label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: theme.dark,
+                overflow: TextOverflow.ellipsis,
               ),
+              const SizedBox(height: 2),
+              Text(
+                '$_amountText'
+                ' · due ${_dateFormat.format(order.orderTimeout.toLocal())}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: theme.light,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            status.label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: theme.dark,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

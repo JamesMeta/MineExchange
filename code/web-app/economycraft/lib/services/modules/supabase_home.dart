@@ -7,8 +7,8 @@ import 'package:economycraft/classes/modals/order.dart';
 class SupabaseHome {
   static final _client = Supabase.instance.client;
 
-  /// The player's net worth history, oldest first, or null if it could not be
-  /// loaded.
+  /// The player's net worth history, oldest first, ending with their current
+  /// net worth. New players have only that. Null if it could not be loaded.
   Future<List<PriceVsTime>?> getNetworthvsTime() async {
     try {
       final userRowId = await SupabaseHelper.player.getPlayerId();
@@ -19,10 +19,6 @@ class SupabaseHome {
           .eq('user_id', userRowId)
           .not('networth', 'is', null)
           .order('created_at', ascending: false);
-      if (response.isEmpty) {
-        developer.log('No net worth history found for user ID: $userRowId');
-        return [];
-      }
       final List<PriceVsTime> networthHistory =
           response.map<PriceVsTime>((entry) {
             final String rounded = entry['networth'].toStringAsFixed(2);
@@ -36,7 +32,10 @@ class SupabaseHome {
       // add the current net worth to the history
       final currentNetworth = await SupabaseHelper.player
           .getCurrentNetworthForUserRowId(userRowId);
-      if (currentNetworth != null) {
+      if (currentNetworth == null) {
+        // Without any history there is nothing left to show.
+        if (networthHistory.isEmpty) return null;
+      } else {
         networthHistory.add(
           PriceVsTime(time: DateTime.now(), price: currentNetworth),
         );
