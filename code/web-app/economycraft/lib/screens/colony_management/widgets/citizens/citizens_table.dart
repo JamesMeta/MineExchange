@@ -189,7 +189,7 @@ class _CitizensTableState extends State<CitizensTable> {
           ),
         ),
         DataCell(_buildMissedCell(citizen.missedPayments)),
-        DataCell(Text(citizen.activeListings.toString())),
+        DataCell(Text(citizen.activeListings.length.toString())),
       ],
     );
   }
@@ -246,11 +246,21 @@ class _CitizensTableState extends State<CitizensTable> {
   // ── Sorting ────────────────────────────────────────────────────────────────
 
   List<ColonyCitizen> _sortedCitizens() {
-    final sorted = [...widget.citizens]..sort(_compare);
-    return _sortAscending ? sorted : sorted.reversed.toList();
+    return [...widget.citizens]..sort(_compare);
   }
 
+  /// Compares in the chosen direction. Citizens with no payment due come last
+  /// in both directions.
   int _compare(ColonyCitizen a, ColonyCitizen b) {
+    if (_sortColumn == _CitizenColumn.nextPayment) {
+      final aHasPayment = a.nextPaymentDue != null;
+      final bHasPayment = b.nextPaymentDue != null;
+      if (aHasPayment != bHasPayment) return aHasPayment ? -1 : 1;
+    }
+    return _sortAscending ? _compareValues(a, b) : _compareValues(b, a);
+  }
+
+  int _compareValues(ColonyCitizen a, ColonyCitizen b) {
     return switch (_sortColumn) {
       _CitizenColumn.name => a.player.name.toLowerCase().compareTo(
         b.player.name.toLowerCase(),
@@ -262,15 +272,14 @@ class _CitizensTableState extends State<CitizensTable> {
         b.nextPaymentDue,
       ),
       _CitizenColumn.missed => a.missedPayments.compareTo(b.missedPayments),
-      _CitizenColumn.listings => a.activeListings.compareTo(b.activeListings),
+      _CitizenColumn.listings => a.activeListings.length.compareTo(
+        b.activeListings.length,
+      ),
     };
   }
 
-  /// Citizens with no payment due sort after everyone who has one.
   int _compareDates(DateTime? a, DateTime? b) {
-    if (a == null && b == null) return 0;
-    if (a == null) return 1;
-    if (b == null) return -1;
+    if (a == null || b == null) return 0;
     return a.compareTo(b);
   }
 

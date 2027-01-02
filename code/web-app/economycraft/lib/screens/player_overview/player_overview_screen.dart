@@ -131,17 +131,29 @@ class _PlayerOverviewScreenState extends State<PlayerOverviewScreen> {
     return combineGdpByDay(loadedHistories);
   }
 
-  /// What each player linked to [colony] owes on loans, by player id. Null if
-  /// it could not be loaded.
+  /// What each player linked to [colony] owes on loans, by player id. With no
+  /// colony, what the players without one owe. Null if it could not be loaded.
   Future<Map<int, double>?> _fetchDebts(Company? colony) async {
-    // Debts are only loaded for players in a colony.
-    if (colony == null) return null;
+    if (colony == null) return _fetchDebtsWithoutColony();
 
     final citizens = await SupabaseHelper.company.getColonyCitizens(colony.id);
     if (citizens == null) return null;
     return {
       for (final citizen in citizens) citizen.player.id: citizen.totalDebt,
     };
+  }
+
+  /// Uses the loaded rosters rather than the cards on show, because a search
+  /// may be hiding some of the players.
+  Future<Map<int, double>?> _fetchDebtsWithoutColony() async {
+    final rosters = await _rostersFuture;
+    if (rosters == null) return null;
+
+    return SupabaseHelper.loan.getPlayerDebts([
+      for (final roster in rosters)
+        if (roster.colony == null)
+          for (final player in roster.players) player.id,
+    ]);
   }
 
   Future<List<PriceVsTime>> _fetchNetworthHistory(int playerId) {

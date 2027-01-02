@@ -20,7 +20,7 @@ enum ColonyRosterSort {
       return switch (this) {
         highestGdp => b.gdp.compareTo(a.gdp),
         lowestGdp => a.gdp.compareTo(b.gdp),
-        mostPlayers => b.players.length.compareTo(a.players.length),
+        mostPlayers => b.playerCount.compareTo(a.playerCount),
         alphabetical => _nameOf(a).compareTo(_nameOf(b)),
         reverseAlphabetical => _nameOf(b).compareTo(_nameOf(a)),
       };

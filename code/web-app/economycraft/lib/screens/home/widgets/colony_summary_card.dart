@@ -70,7 +70,7 @@ class ColonySummaryCard extends StatelessWidget {
         const SizedBox(height: 16),
         _ColonyStatRow(
           icon: Icons.groups,
-          label: 'Population',
+          label: 'AI citizens',
           value: _numberFormat.format(colony.population),
         ),
         _ColonyStatRow(

@@ -71,9 +71,12 @@ class CitizenDetailPanel extends StatelessWidget {
                     const SizedBox(height: 8),
                     ..._buildLoans(citizen),
                     const SizedBox(height: 20),
-                    _buildSectionTitle('Listings', citizen.products.length),
+                    _buildSectionTitle(
+                      'Listings',
+                      citizen.activeListings.length,
+                    ),
                     const SizedBox(height: 8),
-                    ..._buildProducts(citizen.products),
+                    ..._buildProducts(citizen.activeListings),
                     const SizedBox(height: 20),
                     const Text(
                       'Reputation impact',

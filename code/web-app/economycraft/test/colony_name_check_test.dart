@@ -76,7 +76,7 @@ void main() {
       await tester.tap(find.text('Farmer').last);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, 'Steve Miner');
-      await tester.tap(find.widgetWithText(FilledButton, 'Add citizen'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Add AI citizen'));
       await tester.pumpAndSettle();
 
       expect(find.text(message), findsOneWidget);

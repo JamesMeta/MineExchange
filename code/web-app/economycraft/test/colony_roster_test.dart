@@ -18,13 +18,19 @@ Company _colony(int id, String name, {required int ownerId, double gdp = 0}) =>
       'evaluation': gdp,
     });
 
-Player _player(int id, String name, {int? colonyId, double money = 0}) =>
-    Player.fromMap({
-      'id': id,
-      'minecraft_username': name,
-      'linked_colony': colonyId,
-      'money': money,
-    });
+Player _player(
+  int id,
+  String name, {
+  int? colonyId,
+  double money = 0,
+  bool ai = false,
+}) => Player.fromMap({
+  'id': id,
+  'minecraft_username': name,
+  'linked_colony': colonyId,
+  'money': money,
+  'ai': ai,
+});
 
 ColonyHistoryEntry _history(DateTime recordedAt, double gdp) =>
     ColonyHistoryEntry(recordedAt: recordedAt, gdp: gdp, taxRevenue: 0);
@@ -74,6 +80,80 @@ void main() {
       ColonyRosterSort.highestGdp.apply(_rosters()).first.colony?.name,
       'Brookside',
     );
+  });
+
+  test('counts players and AI citizens separately', () {
+    final rosters = ColonyRoster.group(
+      colonies: [
+        _colony(1, 'Bots', ownerId: 10),
+        _colony(2, 'People', ownerId: 20),
+      ],
+      players: [
+        _player(10, 'Alex', colonyId: 1),
+        _player(11, 'Farmer 1', colonyId: 1, ai: true),
+        _player(12, 'Farmer 2', colonyId: 1, ai: true),
+        _player(20, 'Bea', colonyId: 2),
+        _player(21, 'Cal', colonyId: 2),
+      ],
+    );
+
+    expect(rosters.first.playerCount, 1);
+    expect(rosters.first.aiCitizenCount, 2);
+    expect(
+      ColonyRosterSort.mostPlayers.apply(rosters).first.colony?.name,
+      'People',
+    );
+  });
+
+  testWidgets('labels AI citizens and reloads debts after a refresh', (
+    tester,
+  ) async {
+    var drifterDebt = 300.0;
+    var loads = 0;
+    Widget buildList(List<ColonyRoster> rosters) => MaterialApp(
+      home: Scaffold(
+        body: ColonyRosterList(
+          rosters: rosters,
+          combinedGdpFuture: Future.value(const []),
+          loadDebts: (_) async {
+            loads++;
+            return {30: drifterDebt};
+          },
+          loadNetworthHistory: (_) async => [],
+        ),
+      ),
+    );
+    List<ColonyRoster> loadRosters() => ColonyRoster.group(
+      colonies: [_colony(1, 'Ashford', ownerId: 10)],
+      players: [
+        _player(10, 'Alex', colonyId: 1),
+        _player(11, 'Farmer 1', colonyId: 1, ai: true),
+        _player(30, 'Drifter', money: 1000),
+      ],
+    );
+
+    await tester.pumpWidget(buildList(loadRosters()));
+    await tester.pumpAndSettle();
+    expect(find.text('1 player · 1 AI citizen'), findsOneWidget);
+    expect(find.text('Players: 2'), findsOneWidget);
+    expect(find.text('AI citizens: 1'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('No colony'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No colony'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'$300'), findsOneWidget);
+    expect(find.text(r'$700'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'drift');
+    await tester.pumpAndSettle();
+    expect(loads, 1);
+
+    drifterDebt = 100;
+    await tester.pumpWidget(buildList(loadRosters()));
+    await tester.pumpAndSettle();
+    expect(loads, 2);
+    expect(find.text(r'$900'), findsOneWidget);
   });
 
   test('search keeps only matching players unless the colony matches', () {

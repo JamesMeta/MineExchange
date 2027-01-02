@@ -39,7 +39,8 @@ class ColonyCitizen {
     return dueDates.isEmpty ? null : dueDates.first;
   }
 
-  /// Listings the citizen currently has on the market.
-  int get activeListings =>
-      products.where((product) => product.quantity > 0).length;
+  /// Listings the citizen currently has on the market. Sold-out ones are left
+  /// out.
+  List<Product> get activeListings =>
+      products.where((product) => !product.isSoldOut).toList();
 }
