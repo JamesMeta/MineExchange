@@ -56,7 +56,7 @@ drop function if exists public.set_order_trade_details();
 -- Errors the app has its own message for carry a reason in their hint. Keep
 -- these in step with lib/classes/order_placement_result.dart:
 --   own_listing, listing_removed, price_changed, not_enough_left,
---   insufficient_funds
+--   insufficient_funds, not_enough_items
 --
 -- Returns the new order's id.
 
@@ -84,6 +84,7 @@ declare
   v_buyer_owner_id smallint;
   v_seller_owner_id smallint;
   v_buyer_money double precision;
+  v_unsold bigint;
   v_tax_rate numeric := 0;
   v_tariff_rate numeric := 0;
   v_listing_total numeric;
@@ -158,6 +159,38 @@ begin
   where u.id in (v_buyer_id, v_seller_id)
   order by u.id
   for update;
+
+  -- Items stay in the seller's inventory until they are delivered, so a player
+  -- selling to a buy listing can't sell them again. The lock above makes their
+  -- other sales wait for this one. One query, so that a delivery finishing
+  -- meanwhile is either counted in both sums or in neither. Bots are not
+  -- checked.
+  if not coalesce(v_product.is_sell, false)
+    and (auth.jwt() ->> 'role') is distinct from 'service_role'
+  then
+    select
+      coalesce((
+        select sum(i.quantity)
+        from public.inventory i
+        where i.user_id = v_seller_id
+          and i.market_item_id = v_product.market_item_id
+      ), 0)
+      - coalesce((
+        select sum(o.quantity)
+        from public.orders o
+        where o.seller_id = v_seller_id
+          and o.market_item_id = v_product.market_item_id
+          and not o.complete
+          and not coalesce(o.received, false)
+      ), 0)
+    into v_unsold;
+
+    if v_unsold < p_quantity then
+      raise exception 'The seller only has % of this item left to sell',
+        greatest(v_unsold, 0)
+        using hint = 'not_enough_items';
+    end if;
+  end if;
 
   select u.linked_colony, coalesce(u.money, 0)
   into v_buyer_company_id, v_buyer_money

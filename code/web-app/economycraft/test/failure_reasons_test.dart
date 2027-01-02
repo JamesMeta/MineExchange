@@ -162,6 +162,7 @@ void main() {
       (_rejected('listing_removed'), OrderPlacementResult.listingRemoved),
       (_rejected('price_changed'), OrderPlacementResult.priceChanged),
       (_rejected('not_enough_left'), OrderPlacementResult.notEnoughLeft),
+      (_rejected('not_enough_items'), OrderPlacementResult.notEnoughItems),
       (_rejected('insufficient_funds'), OrderPlacementResult.insufficientFunds),
       (_rejected('other'), OrderPlacementResult.failed),
       (_rejected(), OrderPlacementResult.failed),

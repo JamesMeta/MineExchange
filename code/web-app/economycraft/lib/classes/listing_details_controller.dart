@@ -38,7 +38,9 @@ class ListingDetailsController {
   int? get quantity => int.tryParse(quantityField.text.trim());
 
   /// Sets the error of each field and returns whether there are none.
-  bool validate() {
+  /// [availableQuantity] is how many the player has to sell, if that limits
+  /// the listing.
+  bool validate({int? availableQuantity}) {
     final price = this.price;
     final quantity = this.quantity;
 
@@ -47,12 +49,22 @@ class ListingDetailsController {
         price == null || !price.isFinite || price <= 0
             ? 'Enter a valid price greater than 0.'
             : null;
-    quantityError =
-        quantity == null || quantity < minQuantity
-            ? 'Enter a whole number of at least $minQuantity.'
-            : null;
+    quantityError = _quantityProblem(quantity, availableQuantity);
 
     return nameError == null && priceError == null && quantityError == null;
+  }
+
+  String? _quantityProblem(int? quantity, int? availableQuantity) {
+    if (availableQuantity != null && availableQuantity <= 0) {
+      return 'You have none available to sell.';
+    }
+    if (quantity == null || quantity < minQuantity) {
+      return 'Enter a whole number of at least $minQuantity.';
+    }
+    if (availableQuantity != null && quantity > availableQuantity) {
+      return 'You only have $availableQuantity available to sell.';
+    }
+    return null;
   }
 
   void dispose() {

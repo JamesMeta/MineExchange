@@ -1,11 +1,14 @@
 import 'package:economycraft/classes/listing_details_controller.dart';
 import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
-import 'package:economycraft/classes/modals/product.dart';
+import 'package:economycraft/classes/player_stock.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
+import 'package:economycraft/classes/sellable_stock.dart';
 import 'package:economycraft/common_widgets/inline_error_message.dart';
+import 'package:economycraft/screens/market/widgets/buy_listing_cost_card.dart';
 import 'package:economycraft/screens/market/widgets/listing_details_fields.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
+import 'package:economycraft/screens/market/widgets/sellable_stock_card.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -15,13 +18,13 @@ class _MarketItemInsights {
   final double? lastSoldPrice;
   final double? lowestListedPrice;
 
-  /// Whether the listings to find [lowestListedPrice] in failed to load.
-  final bool listingsFailed;
+  /// Whether [lowestListedPrice] failed to load.
+  final bool lowestPriceFailed;
 
   const _MarketItemInsights({
     required this.lastSoldPrice,
     required this.lowestListedPrice,
-    required this.listingsFailed,
+    required this.lowestPriceFailed,
   });
 }
 
@@ -32,6 +35,8 @@ class NewProductListingDialog extends StatefulWidget {
 
   /// Filled in when the form opens. The player can still change them.
   final MarketItem? initialMarketItem;
+
+  /// Lowered to what the player can still sell once that is loaded.
   final int? initialQuantity;
 
   const NewProductListingDialog({
@@ -52,12 +57,19 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
   final TextEditingController _itemSearchController = TextEditingController();
   final ListingDetailsController _details = ListingDetailsController();
 
+  /// The items to pick from, sorted by name.
+  late final Future<List<MarketItem>?> _marketItemsFuture;
+
   late bool _isSell;
   String _itemSearchQuery = '';
   MarketItem? _selectedMarketItem;
   bool _isSearchingItems = true;
   Future<List<PriceVsTime>>? _priceHistoryFuture;
   Future<_MarketItemInsights>? _itemInsightsFuture;
+
+  /// What the player can sell. Null while loading, or if that failed.
+  PlayerStock? _stock;
+  bool _stockFailed = false;
 
   bool _isSubmitting = false;
 
@@ -68,10 +80,20 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
   Color get _activeLight => MarketTheme.light(_isSell);
   Color get _activeDark => MarketTheme.dark(_isSell);
 
+  /// What the player can sell of the selected item, if both are known.
+  SellableStock? get _selectedStock {
+    final item = _selectedMarketItem;
+    return item == null ? null : _stock?.forItem(item.id);
+  }
+
+  /// A sell listing can't be checked until the player's stock is loaded.
+  bool get _canSubmit => !_isSubmitting && (!_isSell || _stock != null);
+
   @override
   void initState() {
     super.initState();
     _isSell = widget.initialIsSell;
+    _marketItemsFuture = _loadSortedMarketItems();
     final initialMarketItem = widget.initialMarketItem;
     if (initialMarketItem != null) _setMarketItem(initialMarketItem);
     final initialQuantity = widget.initialQuantity;
@@ -79,6 +101,7 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
       _details.quantityField.text = '$initialQuantity';
     }
     _itemSearchController.addListener(_onItemSearchChanged);
+    _loadStock();
   }
 
   @override
@@ -89,6 +112,37 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
   }
 
   // ── Data Queries ───────────────────────────────────────────────────────────
+
+  Future<List<MarketItem>?> _loadSortedMarketItems() async {
+    final items = await widget.validMarketItems;
+    if (items == null) return null;
+    return [...items]
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+
+  Future<void> _loadStock() async {
+    if (_stockFailed) setState(() => _stockFailed = false);
+    final stock = await PlayerStock.load(countsListings: true);
+    if (!mounted) return;
+    setState(() {
+      _stock = stock;
+      _stockFailed = stock == null;
+      _limitInitialQuantity();
+    });
+  }
+
+  /// Lowers the quantity the form was opened with to what can still be sold,
+  /// unless the player has changed it.
+  void _limitInitialQuantity() {
+    final initialQuantity = widget.initialQuantity;
+    final stock = _selectedStock;
+    if (initialQuantity == null || stock == null || !_isSell) return;
+    if (_selectedMarketItem?.id != widget.initialMarketItem?.id) return;
+    if (_details.quantityField.text != '$initialQuantity') return;
+    if (stock.available >= initialQuantity) return;
+    _details.quantityField.text =
+        stock.available > 0 ? '${stock.available}' : '';
+  }
 
   Future<List<PriceVsTime>> _fetchMarketItemPriceHistory(
     int marketItemId,
@@ -103,33 +157,16 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
     MarketItem item,
     Future<List<PriceVsTime>> priceHistoryFuture,
   ) async {
-    final results = await Future.wait([
-      priceHistoryFuture,
-      SupabaseHelper.product.getAllProducts(),
-    ]);
-
-    final history = results[0] as List<PriceVsTime>;
-    final allProducts = results[1] as List<Product>?;
-
-    final double? lastSoldPrice =
-        history.isNotEmpty ? history.last.price : null;
-
-    double? lowestListedPrice;
-    for (final product in allProducts ?? const <Product>[]) {
-      if (product.marketItem.id == item.id &&
-          product.canBeOrdered &&
-          product.isSell &&
-          product.quantity > 0) {
-        if (lowestListedPrice == null || product.price < lowestListedPrice) {
-          lowestListedPrice = product.price;
-        }
-      }
-    }
+    final (history, lowest) =
+        await (
+          priceHistoryFuture,
+          SupabaseHelper.product.getLowestSellPrice(item.id),
+        ).wait;
 
     return _MarketItemInsights(
-      lastSoldPrice: lastSoldPrice,
-      lowestListedPrice: lowestListedPrice,
-      listingsFailed: allProducts == null,
+      lastSoldPrice: history.isNotEmpty ? history.last.price : null,
+      lowestListedPrice: lowest?.price,
+      lowestPriceFailed: lowest == null,
     );
   }
 
@@ -145,12 +182,21 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
     setState(() => _setMarketItem(item));
   }
 
+  void _setListingType({required bool isSell}) {
+    setState(() {
+      _isSell = isSell;
+      // Only selling is limited by what the player has
+      _details.quantityError = null;
+    });
+  }
+
   /// Selects [item] and starts loading its prices.
   void _setMarketItem(MarketItem item) {
     final priceHistoryFuture = _fetchMarketItemPriceHistory(item.id);
     _selectedMarketItem = item;
     _isSearchingItems = false;
     _marketItemError = null;
+    _details.quantityError = null;
     _priceHistoryFuture = priceHistoryFuture;
     _itemInsightsFuture = _fetchItemInsights(item, priceHistoryFuture);
     if (_details.name.isEmpty) {
@@ -164,14 +210,16 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
     setState(() {
       _marketItemError =
           _selectedMarketItem == null ? 'Please select a market item.' : null;
-      hasValidDetails = _details.validate();
+      hasValidDetails = _details.validate(
+        availableQuantity: _isSell ? _selectedStock?.available : null,
+      );
     });
 
     return _marketItemError == null && hasValidDetails;
   }
 
   Future<void> _handleSubmit() async {
-    if (_isSubmitting) return;
+    if (!_canSubmit) return;
     if (!_validateInputs()) return;
 
     final selectedItem = _selectedMarketItem!;
@@ -370,7 +418,7 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
           ),
           const SizedBox(width: 10),
           ElevatedButton.icon(
-            onPressed: _isSubmitting ? null : _handleSubmit,
+            onPressed: _canSubmit ? _handleSubmit : null,
             icon:
                 _isSubmitting
                     ? const SizedBox(
@@ -435,8 +483,7 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
                 primaryColor: MarketTheme.diamondBlue,
                 lightColor: MarketTheme.diamondBlueLight,
                 darkColor: MarketTheme.diamondBlueDark,
-
-                onTap: () => setState(() => _isSell = true),
+                onTap: () => _setListingType(isSell: true),
               ),
             ),
             const SizedBox(width: 12),
@@ -449,7 +496,7 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
                 primaryColor: MarketTheme.emeraldGreen,
                 lightColor: MarketTheme.emeraldGreenLight,
                 darkColor: MarketTheme.emeraldGreenDark,
-                onTap: () => setState(() => _isSell = false),
+                onTap: () => _setListingType(isSell: false),
               ),
             ),
           ],
@@ -669,7 +716,7 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
           SizedBox(
             height: 180,
             child: FutureBuilder<List<MarketItem>?>(
-              future: widget.validMarketItems,
+              future: _marketItemsFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return _buildMarketItemsShimmer();
@@ -849,7 +896,7 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
                     isLoading: isLoading,
                     price: insights?.lowestListedPrice,
                     emptyText:
-                        insights?.listingsFailed == true
+                        insights?.lowestPriceFailed == true
                             ? 'Could not load'
                             : 'No active listings',
                   ),
@@ -950,11 +997,26 @@ class _NewProductListingDialogState extends State<NewProductListingDialog>
           ),
         ),
         const SizedBox(height: 10),
+        if (_isSell && (_selectedMarketItem != null || _stockFailed)) ...[
+          SellableStockCard(
+            stock: _selectedStock,
+            hasError: _stockFailed,
+            onRetry: _loadStock,
+          ),
+          const SizedBox(height: 14),
+        ],
         ListingDetailsFields(
           controller: _details,
           accentColor: _activePrimary,
           isEnabled: !_isSubmitting,
         ),
+        if (!_isSell) ...[
+          const SizedBox(height: 14),
+          BuyListingCostCard(
+            details: _details,
+            loadBalance: SupabaseHelper.player.getUserBalance,
+          ),
+        ],
       ],
     );
   }

@@ -180,7 +180,7 @@ Selling to a buy listing says "Successfully fulfilled the buy listing!", but the
 
 **Fix:** subtract undelivered sales from the amount shown, and change the message to "Sold. Deliver it from the Orders screen."
 
-**Seen** for buy listings, **Code** for new listings.
+**Seen** for buy listings, **Code** for new listings. Fixed in #161.
 
 #### 1.12 You can try to buy your own listing, and failures give no reason
 
@@ -391,7 +391,7 @@ Going from Market to Orders means going back to the dashboard first. Put the men
 
 #### 4.6 Posting a listing doesn't help you fill it in
 
-Selling doesn't show how many you hold. Buying doesn't show the total cost or your balance. The item list isn't sorted and starts with colony huts. Each item you pick downloads the whole market again ([new_product_listing_dialog.dart:94](lib/screens/market/widgets/new_product_listing_dialog.dart#L94)).
+Selling doesn't show how many you hold. Buying doesn't show the total cost or your balance. The item list isn't sorted and starts with colony huts. Each item you pick downloads the whole market again ([new_product_listing_dialog.dart:94](lib/screens/market/widgets/new_product_listing_dialog.dart#L94)). Fixed in #161.
 
 #### 4.7 Prices are hard to compare
 
