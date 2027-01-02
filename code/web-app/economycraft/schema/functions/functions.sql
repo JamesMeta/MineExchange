@@ -94,7 +94,7 @@
 
 -- ── Current ─────────────────────────────────────────────────────────────────────
 
--- process_order: see order_payments.sql (changed 2026-12-28: rerun that file to update the live version)
+-- process_order: see order_payments.sql (changed 2027-01-01: rerun that file to update the live version)
 
 -- refund_order: see order_payments.sql (identical to the live version)
 

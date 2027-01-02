@@ -1,3 +1,4 @@
+import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/player.dart';
 import 'package:economycraft/classes/modals/product.dart';
 
@@ -22,6 +23,11 @@ class Order {
   bool complete;
   bool received;
 
+  /// What was ordered. Saved on the order, so it stays right when the listing
+  /// is edited or removed.
+  final MarketItem marketItem;
+
+  /// The listing as it is now. Null once it has been removed.
   Product? product;
   Player? seller;
   Player? buyer;
@@ -41,6 +47,7 @@ class Order {
     required this.createdAt,
     required this.complete,
     required this.received,
+    this.marketItem = const MarketItem.unknown(),
     this.product,
     this.seller,
     this.buyer,
@@ -48,6 +55,12 @@ class Order {
 
   /// What the buyer pays: the payment plus both taxes.
   double get totalPayment => payment + salesTax + tariffTax;
+
+  /// The listing's title, or null if it was removed or is only the item's name.
+  String? get listingTitle {
+    final title = product?.name;
+    return title == marketItem.name ? null : title;
+  }
 
   bool get hasTaxes => salesTax > 0 || tariffTax > 0;
 
@@ -96,6 +109,7 @@ class Order {
           map['received'] is bool
               ? map['received'] as bool
               : (map['received']?.toString().toLowerCase() == 'true'),
+      marketItem: MarketItem.fromMap(map['item'] as Map<String, dynamic>?),
       product:
           map['product'] is Map<String, dynamic>
               ? Product.fromMap(map['product'] as Map<String, dynamic>)

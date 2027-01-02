@@ -158,14 +158,9 @@ void main() {
               DateTime.now().add(const Duration(days: 7)).toIso8601String(),
           'complete': false,
           'received': false,
-          'product': {
-            'id': 3,
-            'created_at': createdAt,
-            'price': 2,
-            'quantity': 0,
-            'valid_market_items': dirt,
-            'is_sell': true,
-          },
+          'item': dirt,
+          // The seller removed the listing after it was ordered from
+          'product': null,
         },
       ],
     };

@@ -49,12 +49,21 @@ drop function if exists public.set_order_trade_details();
 -- p_actor_id is only for the cron jobs (service role), to act for an AI
 -- player. Players are always identified by their login.
 --
+-- p_expected_price is the price of one item the player was shown. If the
+-- listing has a different price by now, nothing is ordered and the error's hint
+-- is price_changed (see lib/classes/order_placement_result.dart). Left out, the
+-- price is not checked.
+--
 -- Returns the new order's id.
+
+-- The version without p_expected_price. Keeping both would make calls ambiguous.
+drop function if exists public.process_order(bigint, bigint, smallint);
 
 create or replace function public.process_order(
   p_product_id bigint,
   p_quantity bigint,
-  p_actor_id smallint default null
+  p_actor_id smallint default null,
+  p_expected_price double precision default null
 )
 returns bigint
 language plpgsql
@@ -113,6 +122,13 @@ begin
   end if;
   if v_product.user_id = v_actor_id then
     raise exception 'You cannot order from your own listing';
+  end if;
+  if p_expected_price is not null
+    and v_product.price is distinct from p_expected_price
+  then
+    raise exception 'The price of listing % is now %',
+      p_product_id, v_product.price
+      using hint = 'price_changed';
   end if;
   if v_product.quantity < p_quantity then
     raise exception 'Only % left on this listing', v_product.quantity;
@@ -328,9 +344,11 @@ $$;
 
 -- ── Permissions ─────────────────────────────────────────────────────────────
 
-revoke execute on function public.process_order(bigint, bigint, smallint)
+revoke execute on function
+  public.process_order(bigint, bigint, smallint, double precision)
   from public, anon;
-grant execute on function public.process_order(bigint, bigint, smallint)
+grant execute on function
+  public.process_order(bigint, bigint, smallint, double precision)
   to authenticated, service_role;
 
 revoke execute on function public.refund_order(bigint) from public, anon;

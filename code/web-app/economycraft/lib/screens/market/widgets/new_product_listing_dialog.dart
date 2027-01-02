@@ -1,10 +1,11 @@
+import 'package:economycraft/classes/listing_details_controller.dart';
 import 'package:economycraft/classes/modals/market_item.dart';
 import 'package:economycraft/classes/modals/product.dart';
 import 'package:economycraft/classes/price_vs_time.dart';
+import 'package:economycraft/screens/market/widgets/listing_details_fields.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shimmer/shimmer.dart';
 
 class _MarketItemInsights {
@@ -39,10 +40,7 @@ class NewProductListingDialog extends StatefulWidget {
 
 class _NewProductListingDialogState extends State<NewProductListingDialog> {
   final TextEditingController _itemSearchController = TextEditingController();
-  final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _descriptionController = TextEditingController();
-  final TextEditingController _priceController = TextEditingController();
-  final TextEditingController _quantityController = TextEditingController();
+  final ListingDetailsController _details = ListingDetailsController();
 
   late bool _isSell;
   String _itemSearchQuery = '';
@@ -54,9 +52,6 @@ class _NewProductListingDialogState extends State<NewProductListingDialog> {
   bool _isSubmitting = false;
 
   String? _marketItemError;
-  String? _nameError;
-  String? _priceError;
-  String? _quantityError;
 
   Color get _activePrimary => MarketTheme.primary(_isSell);
   Color get _activeLight => MarketTheme.light(_isSell);
@@ -72,10 +67,7 @@ class _NewProductListingDialogState extends State<NewProductListingDialog> {
   @override
   void dispose() {
     _itemSearchController.dispose();
-    _nameController.dispose();
-    _descriptionController.dispose();
-    _priceController.dispose();
-    _quantityController.dispose();
+    _details.dispose();
     super.dispose();
   }
 
@@ -140,36 +132,22 @@ class _NewProductListingDialogState extends State<NewProductListingDialog> {
       _marketItemError = null;
       _priceHistoryFuture = priceHistoryFuture;
       _itemInsightsFuture = _fetchItemInsights(item, priceHistoryFuture);
-      if (_nameController.text.trim().isEmpty) {
-        _nameController.text = item.name;
-        _nameError = null;
+      if (_details.name.isEmpty) {
+        _details.nameField.text = item.name;
+        _details.nameError = null;
       }
     });
   }
 
   bool _validateInputs() {
-    final name = _nameController.text.trim();
-    final price = double.tryParse(_priceController.text.trim());
-    final quantity = int.tryParse(_quantityController.text.trim());
-
+    var hasValidDetails = false;
     setState(() {
       _marketItemError =
           _selectedMarketItem == null ? 'Please select a market item.' : null;
-      _nameError = name.isEmpty ? 'Listing name is required.' : null;
-      _priceError =
-          (price == null || !price.isFinite || price <= 0)
-              ? 'Enter a valid price greater than 0.'
-              : null;
-      _quantityError =
-          (quantity == null || quantity <= 0)
-              ? 'Enter a valid whole quantity greater than 0.'
-              : null;
+      hasValidDetails = _details.validate();
     });
 
-    return _marketItemError == null &&
-        _nameError == null &&
-        _priceError == null &&
-        _quantityError == null;
+    return _marketItemError == null && hasValidDetails;
   }
 
   Future<void> _handleSubmit() async {
@@ -177,10 +155,10 @@ class _NewProductListingDialogState extends State<NewProductListingDialog> {
     if (!_validateInputs()) return;
 
     final selectedItem = _selectedMarketItem!;
-    final name = _nameController.text.trim();
-    final description = _descriptionController.text.trim();
-    final price = double.parse(_priceController.text.trim());
-    final quantity = int.parse(_quantityController.text.trim());
+    final name = _details.name;
+    final description = _details.description;
+    final price = _details.price!;
+    final quantity = _details.quantity!;
 
     setState(() => _isSubmitting = true);
 
@@ -967,109 +945,12 @@ class _NewProductListingDialogState extends State<NewProductListingDialog> {
           ),
         ),
         const SizedBox(height: 10),
-        TextField(
-          controller: _nameController,
-          enabled: !_isSubmitting,
-          onChanged: (_) {
-            if (_nameError != null) {
-              setState(() => _nameError = null);
-            }
-          },
-          decoration: _inputDecoration(
-            labelText: 'Listing Name *',
-            hintText: 'e.g. Stack of Diamonds',
-            errorText: _nameError,
-          ),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _descriptionController,
-          enabled: !_isSubmitting,
-          maxLines: 3,
-          decoration: _inputDecoration(
-            labelText: 'Description',
-            hintText: 'Add details about your listing (optional)',
-          ),
-        ),
-        const SizedBox(height: 14),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _priceController,
-                enabled: !_isSubmitting,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-                ],
-                onChanged: (_) {
-                  if (_priceError != null) {
-                    setState(() => _priceError = null);
-                  }
-                },
-                decoration: _inputDecoration(
-                  labelText: 'Unit Price *',
-                  hintText: '0.00',
-                  prefixText: '\$ ',
-                  errorText: _priceError,
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: TextField(
-                controller: _quantityController,
-                enabled: !_isSubmitting,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                onChanged: (_) {
-                  if (_quantityError != null) {
-                    setState(() => _quantityError = null);
-                  }
-                },
-                decoration: _inputDecoration(
-                  labelText: 'Quantity *',
-                  hintText: '1',
-                  prefixText: 'x',
-                  errorText: _quantityError,
-                ),
-              ),
-            ),
-          ],
+        ListingDetailsFields(
+          controller: _details,
+          accentColor: _activePrimary,
+          isEnabled: !_isSubmitting,
         ),
       ],
-    );
-  }
-
-  InputDecoration _inputDecoration({
-    required String labelText,
-    required String hintText,
-    String? prefixText,
-    String? errorText,
-  }) {
-    return InputDecoration(
-      labelText: labelText,
-      hintText: hintText,
-      prefixText: prefixText,
-      errorText: errorText,
-      filled: true,
-      fillColor: const Color.fromARGB(255, 248, 248, 248),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: MarketTheme.borderColor),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: MarketTheme.borderColor),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: _activePrimary, width: 2),
-      ),
     );
   }
 }

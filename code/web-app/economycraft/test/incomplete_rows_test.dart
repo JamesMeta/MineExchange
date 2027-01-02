@@ -79,6 +79,21 @@ void main() {
     expect([held].itemForOrder(order), isNull);
   });
 
+  test('an order keeps its item when its listing changes or is removed', () {
+    final held = InventoryItem.fromMap(_inventoryRow(item: _itemRow()));
+    final otherItem = {..._itemRow(name: 'Dirt'), 'id': 8};
+
+    for (final listing in [null, _listingRow(item: otherItem)]) {
+      final order = Order.fromMap({
+        'id': 1,
+        'item': _itemRow(),
+        'product': listing,
+      });
+      expect(order.marketItem.name, 'Oak Log');
+      expect([held].itemForOrder(order), held);
+    }
+  });
+
   testWidgets('an item without a picture shows an icon', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: InventoryItemImage(imageUrl: '')),

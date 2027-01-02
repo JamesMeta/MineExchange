@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:economycraft/classes/mixins/snackbar_service.dart';
 import 'package:economycraft/classes/modals/product.dart';
+import 'package:economycraft/classes/order_placement_result.dart';
 import 'package:economycraft/classes/order_price_breakdown.dart';
 import 'package:economycraft/classes/order_tax_rates.dart';
 import 'package:economycraft/screens/market/widgets/market_shared_widgets.dart';
@@ -33,7 +35,8 @@ class SellProductDialogWidget extends StatefulWidget {
       _SellProductDialogWidgetState();
 }
 
-class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
+class _SellProductDialogWidgetState extends State<SellProductDialogWidget>
+    with SnackbarService {
   /// Null while loading, or if it failed to.
   double? _userBalance;
   bool _balanceFailed = false;
@@ -126,30 +129,35 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
     return 'Your balance is too low to purchase 1 of this item.';
   }
 
-  /// Blank action handler for purchasing a sell listing.
+  /// Buys the selected quantity. If the purchase is refused the dialog stays
+  /// open so the player can try again. Otherwise it closes and the market
+  /// reloads.
   Future<void> _completeSellOrder() async {
     final result = await _purchaseProduct();
-
     if (!mounted) return;
-    if (result) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Order Placed Successfully!'),
-          duration: Duration(seconds: 2),
-        ),
-      );
 
-      context.pop(
-        true,
-      ); // Close the dialog and return true to indicate success.
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Purchase failed. Please try again.'),
-          duration: Duration(seconds: 2),
-        ),
-      );
+    switch (result) {
+      case OrderPlacementResult.placed:
+        showSuccessSnackbar(context, 'Order Placed Successfully!');
+      case OrderPlacementResult.priceChanged:
+        showWarningSnackbar(
+          context,
+          'The price of this listing just changed, so you were not charged. '
+          'Open it again to see the new price.',
+          duration: const Duration(seconds: 6),
+        );
+      case OrderPlacementResult.failed:
+        showErrorSnackbar(context, 'Purchase failed. Please try again.');
+        return;
+      case OrderPlacementResult.unconfirmed:
+        showErrorSnackbar(
+          context,
+          'We could not confirm the purchase. Check your purchases on the '
+          'Orders screen before trying again.',
+          duration: const Duration(seconds: 8),
+        );
     }
+    context.pop(true);
   }
 
   @override
@@ -291,13 +299,11 @@ class _SellProductDialogWidgetState extends State<SellProductDialogWidget> {
     );
   }
 
-  Future<bool> _purchaseProduct() async {
-    final productId = widget.product.id;
-    final quantity = _selectedQuantity;
-
-    final success = await SupabaseHelper.order.createProductBuyOrder({
-      productId: quantity,
-    });
-    return success;
+  Future<OrderPlacementResult> _purchaseProduct() {
+    return SupabaseHelper.order.placeOrder(
+      productId: widget.product.id,
+      quantity: _selectedQuantity,
+      expectedPrice: widget.product.price,
+    );
   }
 }

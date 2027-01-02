@@ -214,7 +214,7 @@ class _OrderRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${order.quantity}× ${order.product?.name ?? 'Order #${order.id}'}',
+                  '${order.quantity}× ${order.marketItem.name}',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,

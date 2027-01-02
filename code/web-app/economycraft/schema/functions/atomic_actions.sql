@@ -1,8 +1,7 @@
 -- Delivering an order, buying a hut and launching an ad campaign.
 --
 -- Run the whole file in the Supabase SQL editor, after inventory_rows.sql. It
--- is safe to run again, and only adds functions, so it can be run before the
--- app is deployed.
+-- is safe to run again, and can be run before the app is deployed.
 --
 -- Each function does the whole action in one transaction: any error undoes
 -- all of it. Players are identified by their login.
@@ -37,8 +36,20 @@ $$;
 -- Moves the items from the seller to the buyer and marks the order delivered.
 -- Only the seller can deliver. Cron jobs (service role) can deliver any order.
 --
+-- The item always comes from the order, never from its listing: the seller can
+-- edit or remove the listing after the order was placed.
+--
 -- refund_order locks the order too, so an order can't be both delivered and
 -- cancelled.
+
+-- Older orders only had the item on their listing. Copy it while the listings
+-- can still be trusted.
+update public.orders o
+set market_item_id = p.market_item_id
+from public.products p
+where p.id = o.product_id
+  and o.market_item_id is null
+  and p.market_item_id is not null;
 
 create or replace function public.deliver_order(p_order_id bigint)
 returns void
@@ -85,13 +96,7 @@ begin
     raise exception 'Order % has an invalid quantity', p_order_id;
   end if;
 
-  -- Older orders only have the item on their listing
   v_market_item_id := v_order.market_item_id;
-  if v_market_item_id is null then
-    select p.market_item_id into v_market_item_id
-    from public.products p
-    where p.id = v_order.product_id;
-  end if;
   if v_market_item_id is null then
     raise exception 'The item for order % is unknown', p_order_id;
   end if;

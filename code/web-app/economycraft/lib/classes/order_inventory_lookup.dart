@@ -4,8 +4,8 @@ import 'package:economycraft/classes/modals/order.dart';
 /// Finds the inventory row holding the item an [Order] is for.
 extension OrderInventoryLookup on Iterable<InventoryItem> {
   InventoryItem? itemForOrder(Order order) {
-    final marketItem = order.product?.marketItem;
-    if (marketItem == null || marketItem.isUnknown) return null;
+    final marketItem = order.marketItem;
+    if (marketItem.isUnknown) return null;
 
     for (final item in this) {
       if (item.marketItem.id == marketItem.id) return item;

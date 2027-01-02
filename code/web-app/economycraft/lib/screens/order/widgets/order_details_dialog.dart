@@ -54,18 +54,16 @@ class OrderDetailsDialog extends StatelessWidget {
   }
 
   Widget _buildTitle(OrderStatus status) {
-    final product = order.product;
-
     return Row(
       children: [
-        OrderItemImage(imageUrl: product?.marketItem.avatarUrl, size: 56),
+        OrderItemImage(imageUrl: order.marketItem.avatarUrl, size: 56),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                product?.name ?? 'Order #${order.id}',
+                order.marketItem.name,
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -82,7 +80,9 @@ class OrderDetailsDialog extends StatelessWidget {
   }
 
   Widget _buildDetails(OrderStatus status) {
-    final product = order.product;
+    final marketItem = order.marketItem;
+    final listingTitle = order.listingTitle;
+    final description = order.product?.description ?? '';
     final sellerName = order.seller?.name;
     final buyerName = order.buyer?.name;
     final unitPrice = order.quantity > 0 ? order.payment / order.quantity : 0;
@@ -104,13 +104,11 @@ class OrderDetailsDialog extends StatelessWidget {
             buyerName != null &&
             buyerName.isNotEmpty)
           _DetailRow(label: 'Buyer', value: buyerName),
-        if (product != null) ...[
-          _DetailRow(label: 'Item', value: product.marketItem.name),
-          _DetailRow(
-            label: 'Minecraft tag',
-            value: product.marketItem.minecraftTag,
-          ),
-        ],
+        _DetailRow(label: 'Item', value: marketItem.name),
+        if (marketItem.minecraftTag.isNotEmpty)
+          _DetailRow(label: 'Minecraft tag', value: marketItem.minecraftTag),
+        if (listingTitle != null)
+          _DetailRow(label: 'Listed as', value: listingTitle),
         _DetailRow(label: 'Quantity', value: '${order.quantity}'),
         _DetailRow(
           label: 'Unit price',
@@ -151,7 +149,7 @@ class OrderDetailsDialog extends StatelessWidget {
         ),
         _DetailRow(label: 'Delivered', value: order.complete ? 'Yes' : 'No'),
         _DetailRow(label: 'Received', value: order.received ? 'Yes' : 'No'),
-        if (product != null && product.description.isNotEmpty) ...[
+        if (description.isNotEmpty) ...[
           const Divider(height: 24, color: AppColors.divider),
           const Text(
             'Listing description',
@@ -159,7 +157,7 @@ class OrderDetailsDialog extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            product.description,
+            description,
             style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
           ),
         ],

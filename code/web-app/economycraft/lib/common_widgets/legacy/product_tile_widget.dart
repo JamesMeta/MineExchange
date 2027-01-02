@@ -676,12 +676,12 @@ class _ProductTileWidgetState extends State<ProductTileWidget> {
   Future<void> _updateProduct() async {
     try {
       await SupabaseHelper.product.updateProduct(
-        widget.product.id,
-        _nameController.text,
-        _descriptionController.text,
-        double.parse(_priceController.text.replaceAll('\$', '')),
-        int.parse(_quantityController.text),
-        _minecraftTagController.text,
+        productId: widget.product.id,
+        name: _nameController.text,
+        description: _descriptionController.text,
+        price: double.parse(_priceController.text.replaceAll('\$', '')),
+        quantity: int.parse(_quantityController.text),
+        expectedQuantity: widget.product.quantity,
       );
 
       if (mounted) {

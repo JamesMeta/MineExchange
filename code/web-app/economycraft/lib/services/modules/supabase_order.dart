@@ -1,6 +1,7 @@
 import 'package:economycraft/services/modules/supabase_player.dart';
 import 'package:economycraft/classes/modals/order.dart';
 import 'package:economycraft/classes/order_delivery_result.dart';
+import 'package:economycraft/classes/order_placement_result.dart';
 import 'package:economycraft/services/rpc_rejection.dart';
 import 'package:economycraft/services/supabase_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,13 +10,15 @@ import 'dart:developer' as developer;
 class SupabaseOrder {
   static final _client = Supabase.instance.client;
 
-  /// Order row (including `sales_tax` and `tariff_tax`) plus its product,
-  /// seller and buyer, aliased to `product`, `seller` and `buyer` so
-  /// [Order.fromMap] can build the nested [Product] and [Player]s.
+  /// Order row (including `sales_tax` and `tariff_tax`) plus its item, seller,
+  /// buyer and listing, aliased to `item`, `seller`, `buyer` and `product` so
+  /// [Order.fromMap] can build the nested models. The listing is null once it
+  /// has been removed.
   static const orderDetailsSelect = '''
     *,
     seller:seller_id(${SupabasePlayer.playerSelect}),
     buyer:user_id(${SupabasePlayer.playerSelect}),
+    item:market_item_id(*),
     product:product_id(
       id,
       created_at,
@@ -30,27 +33,40 @@ class SupabaseOrder {
     )
   ''';
 
-  /// Buys from sell listings: the current player is the buyer.
-  Future<bool> createProductBuyOrder(
-    Map<int, int> products, // <productId, quantity>
-  ) async {
-    return _processOrders(products);
-  }
-
-  /// Sells to buy listings: the current player is the seller.
-  Future<bool> createProductSellOrder(
-    Map<int, int> products, // <productId, quantity>
-  ) async {
-    return _processOrders(products);
-  }
-
-  /// Places one order per listing with the `process_order` RPC, which works
-  /// out from the listing who is buying and who is selling.
+  /// Orders [quantity] items from a listing with the `process_order` RPC,
+  /// which works out from the listing who is buying and who is selling.
   ///
-  /// Each order is its own transaction: it charges the buyer, pays the seller
-  /// and pays both colony owners their taxes, or changes nothing. Stops at the
-  /// first order that fails and returns false; earlier orders stay placed.
-  Future<bool> _processOrders(
+  /// It charges the buyer, pays the seller and pays both colony owners their
+  /// taxes, or changes nothing. [expectedPrice] is the price of one item the
+  /// player was shown; the order is refused if the listing's price differs.
+  Future<OrderPlacementResult> placeOrder({
+    required int productId,
+    required int quantity,
+    required double expectedPrice,
+  }) async {
+    try {
+      final orderId = await _processOrderRpc(
+        productId: productId,
+        quantity: quantity,
+        expectedPrice: expectedPrice,
+      );
+      developer.log('Order $orderId created for product ID: $productId');
+      return OrderPlacementResult.placed;
+    } catch (e) {
+      developer.log('Error ordering from listing $productId: $e');
+      final rejection = RpcRejection.fromError(e);
+      if (!rejection.isConfirmed) return OrderPlacementResult.unconfirmed;
+      return rejection.reason == 'price_changed'
+          ? OrderPlacementResult.priceChanged
+          : OrderPlacementResult.failed;
+    }
+  }
+
+  /// Only used by the deprecated shopping cart; use [placeOrder] instead.
+  ///
+  /// Places one order per sell listing. Stops at the first order that fails
+  /// and returns false; earlier orders stay placed.
+  Future<bool> createProductBuyOrder(
     Map<int, int> products, // <productId, quantity>
   ) async {
     final user = _client.auth.currentUser;
@@ -188,22 +204,31 @@ class SupabaseOrder {
 
   // ── Database functions (RPC) ───────────────────────────────────────────────
 
-  /// Calls `process_order`. Returns the new order's id.
+  /// Calls `process_order`. Returns the new order's id. Without an
+  /// [expectedPrice] the price is not checked.
   Future<int?> _processOrderRpc({
     required int productId,
     required int quantity,
+    double? expectedPrice,
   }) async {
+    // TODO: Rerun schema/functions/order_payments.sql in Supabase before this
+    // version is deployed. Until then buying and selling fail.
     final response = await _client.rpc(
       'process_order',
-      params: {'p_product_id': productId, 'p_quantity': quantity},
+      params: {
+        'p_product_id': productId,
+        'p_quantity': quantity,
+        if (expectedPrice != null) 'p_expected_price': expectedPrice,
+      },
     );
     return response as int?;
   }
 
   /// Calls `deliver_order`, which returns nothing and throws if it failed.
   Future<void> _deliverOrderRpc(int orderId) async {
-    // TODO: Run schema/functions/atomic_actions.sql in Supabase before this
-    // version is deployed. Until then deliveries fail.
+    // TODO: Rerun schema/functions/atomic_actions.sql in Supabase before this
+    // version is deployed. Until then an order without a saved item delivers
+    // whatever item its listing has now.
     await _client.rpc('deliver_order', params: {'p_order_id': orderId});
   }
 

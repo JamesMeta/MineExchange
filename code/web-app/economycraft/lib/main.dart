@@ -18,6 +18,7 @@ import 'package:economycraft/screens/order/order_selection_screen.dart';
 import 'package:economycraft/classes/order_role.dart';
 
 import 'package:economycraft/screens/market/market_screen.dart';
+import 'package:economycraft/screens/market/my_listings_screen.dart';
 import 'package:economycraft/screens/player_profile/player_profile_screen.dart';
 import 'package:economycraft/screens/colony_management/colony_management_screen.dart';
 import 'package:economycraft/screens/server_info_screen.dart';
@@ -110,6 +111,12 @@ final GoRouter _router = GoRouter(
           builder: (BuildContext context, GoRouterState state) {
             return const MarketScreen();
           },
+          routes: [
+            GoRoute(
+              path: 'my_listings',
+              builder: (context, state) => const MyListingsScreen(),
+            ),
+          ],
         ),
 
         GoRoute(
